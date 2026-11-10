@@ -16,7 +16,12 @@ __pycache__/
 test_fec.db
 fec_local.db
 
+# Storage uploads
+storage/uploads/*
+!storage/uploads/.gitkeep
+
 # Logs & temp
 *.log
+*.txt
 .DS_Store
 Thumbs.db
