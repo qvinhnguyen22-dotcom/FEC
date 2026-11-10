@@ -1,0 +1,28 @@
+[99] Xây dựng Trung tâm dữ liệu (Data Center) hỗ trợ nạp Excel/CSV đa sheet, tự động nhận diện schema, kiểm định chất lượng, gắn phiên bản và tạo kịch bản What-If.
+[100] Mở rộng Tích hợp Nâng cao (F01 & F07)
+[171] KPI 6: Tỷ lệ chấp nhận dữ liệu sạch (Data Center)
+[237] Sử dụng Data Center Wizard, ánh xạ cột dữ liệu, cấu hình ngưỡng rủi ro, phân quyền người dùng.
+[239] Quy trình điều hành của FEC 2.1 vận hành theo một chu trình khép kín 7 giai đoạn liên tục (Closed-loop Continuous Operational Flow) [CONFIRMED]:1. Ingestion (Giai đoạn 1 — Tiếp nhận Dữ liệu & Khởi tạo): Quản trị viên nạp hồ sơ kho bãi, đội xe, danh sách đơn hàng qua file Excel/CSV hoặc kích hoạt kịch bản mẫu có sẵn.2. Intelligence (Giai đoạn 2 — Giám sát & Dự báo Ngập Động): Hệ thống tự động thu thập lượng mưa và mực nước triều, chạy mô hình ML Nowcasting dự báo độ sâu ngập trên từng tuyến đường trong 3 giờ tới.3. Valuation (Giai đoạn 3 — Lượng hóa Tổn thất Kinh tế): Economic Engine tính toán tổng tổn thất kinh tế kỳ vọng (TEEL) nếu doanh nghiệp tiếp tục điều hành thụ động.4. Simulation (Giai đoạn 4 — Khởi tạo Kịch bản & Nhận chỉ thị): Người dùng điều chỉnh thông số trong Scenario Builder hoặc chat câu lệnh điều hành bằng tiếng Việt tự nhiên qua Semantic AI Compiler.5. Optimization (Giai đoạn 5 — Tối ưu hóa Toàn diện): Google OR-Tools giải đồng thời bài toán định tuyến đội xe né ngập (VRPTW) và bài toán phân bổ nguồn lực ứng cứu kho bãi (MILP EROE).6. Execution (Giai đoạn 6 — Phê duyệt Con người & Thực thi): Trưởng ca kiểm tra phương án, duyệt lệnh xuất bến sớm hoặc điều máy bơm; hệ thống phát lệnh điều phối xuống hiện trường.7. Audit (Giai đoạn 7 — Kiểm toán & Phân tích Sau sự kiện): Lưu trữ toàn bộ quyết định, số liệu thực tế và xuất báo cáo PDF/CSV chứng minh số tiền đã tiết kiệm được.
+[249] MODE 2: Custom Enterprise Ingestion (Nhập liệu Doanh nghiệp)
+[251] Kéo thả file Excel/CSV qua Data Center Wizard 4 bước; kiểm tra tính hợp lệ dữ liệu và tạo Dataset Version mới.
+[254] Trong quá trình kiểm toán toàn bộ hồ sơ dự án, nhóm chuyên gia phát hiện sự tồn tại song song của hai cách tổ chức chức năng:• Cấu trúc 9 nhóm chức năng (F-01 đến F-09) trong tài liệu kỹ thuật FEC 2.0 / FEC 2.1 Complete Integrated Specification.• Cấu trúc 8 nhóm phân hệ (F01 đến F08) trong các hình ảnh kiến trúc, Chuyên khảo Đồng bộ Dữ liệu và tài liệu tổng hợp.Thay vì lựa chọn cơ học một cấu trúc và loại bỏ cấu trúc còn lại, nhóm chuyên gia chuẩn hóa hai cấu trúc này thành một Kiến trúc Hợp nhất hoàn chỉnh: Cấu trúc 8 phân hệ đại diện cho các Subsystem cấp sản phẩm hướng người dùng (Product Subsystems), trong khi cấu trúc 9 nhóm đại diện cho các Functional Engine & Services lõi bên dưới. Bảng đối chiếu dưới đây chứng minh 100% chức năng từ tất cả tài liệu nguồn được bảo toàn trọn vẹn [CONFIRMED]:
+[260] F-01 Data Ingestion & Quality
+[261] F01. Data Center
+[263] Mở rộng Wizard 4 bước, bổ sung hỗ trợ tệp Excel 7-sheet, cấp Checksum SHA-256.
+[311] F01. Data Center — Trung Tâm Quản Trị Dữ Liệu Doanh Nghiệp
+[528] 5.2. Cấu Trúc Bảy (07) Sheet Chuẩn Hóa Trong Tệp Excel / CSV Ingestion
+[529] Để chuẩn hóa quy trình nhập liệu doanh nghiệp tại Data Center (F01), hệ thống quy định 7 sheet chuẩn hóa [CONFIRMED]:1. nodes: Sheet 1 — Danh mục các nút giao thông và địa điểm quan trọng (node_id, name, lat, lng, elevation_m, node_type).2. edges: Sheet 2 — Danh mục các đoạn đường nối giữa các nút (edge_id, from_node, to_node, distance_km, speed_limit_kmh, base_travel_time_min, road_type).3. facilities: Sheet 3 — Hồ sơ kỹ thuật các kho bãi và trung tâm phân phối (facility_id, name, lat, lng, ground_elevation_offset_cm, total_inventory_value_vnd, fixed_pumps, mobile_pumps_capacity).4. fleet: Sheet 4 — Hồ sơ kỹ thuật đội xe vận tải thương mại (vehicle_id, license_plate, vehicle_type, max_payload_kg, max_wading_depth_cm, fuel_consumption_per_100km, hourly_cost_vnd).5. orders: Sheet 5 — Danh sách đơn hàng giao nhận trong ngày (order_id, destination_node, customer_name, volume_cbm, weight_kg, order_value_vnd, delivery_window_start, delivery_window_end, sla_penalty_rate_vnd_per_hour).6. emergency_resources: Sheet 6 — Danh mục nguồn lực ứng cứu khẩn cấp (resource_id, station_id, station_name, lat, lng, tow_trucks_count, mobile_pumps_count, response_teams_count).7. flood_history: Sheet 7 — Chuỗi dữ liệu quan trắc lịch sử phục vụ đối soát (record_id, timestamp, rainfall_mm, tide_level_m, observed_depth_cm, location_id).
+[673] Theo dõi phiên nạp dữ liệu tại Data Center.
+[736] Data Center (F01)
+[740] Data Center (F01)
+[744] Data Center (F01)
+[748] Data Center (F01)
+[752] Data Center (F01)
+[823] Data Center
+[827] Data Center
+[852] • MUST HAVE (Bắt buộc phải có): Mô hình tính TEEL/NEB, Bộ giải VRPTW-F né ngập, Bộ giải MILP phân bổ máy bơm, Giao diện Dashboard chỉ huy, Bản đồ nhiệt MapLibre GIS, 3 Kịch bản mẫu cài đặt sẵn (MODE 1).• SHOULD HAVE (Nên có trong bản demo hoàn chỉnh): Data Center nạp file Excel 7-sheet (MODE 2), Mô hình LightGBM Nowcasting, Semantic AI Compiler bóc tách khẩu lệnh tiếng Việt, Giao thức phòng vệ Hold & Protect, Xuất báo cáo PDF/CSV.• COULD HAVE (Mở rộng nếu còn thời gian): Tích hợp trực tiếp radar thời tiết động, GPS xe di chuyển thời gian thực qua WebSockets.• OUT OF SCOPE (Ngoài phạm vi MVP): Triển khai phần cứng cảm biến IoT thực tế tại cống thoát nước, kết nối thanh toán ngân hàng trực tiếp.
+[866] Slice 3: Data Center Ingestion
+[867] Xây dựng Wizard 4 bước upload Excel/CSV, trích xuất sheet và kiểm định.
+[888] Cấu trúc module: 9 nhóm (F-01..F-09) vs 8 nhóm (F01..F08).
+[1042] F01. Data Center
+[1115] Tích hợp Data Center, Scenario Builder, Dual-Mode Ingestion và mô hình MILP EROE.

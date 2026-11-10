@@ -39,6 +39,8 @@ class SheetImportResponse(BaseModel):
     batch_id: str
     sheet_name: str
     mapping_config_json: Optional[str] = None
+    profile_json: Optional[str] = None
+    validation_errors_json: Optional[str] = None
     status: str
     row_count: int
     valid_row_count: int

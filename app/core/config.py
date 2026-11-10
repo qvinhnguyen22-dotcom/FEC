@@ -8,6 +8,8 @@ import os
 from typing import List
 from pydantic import BaseModel, Field
 
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 class Settings(BaseModel):
     PROJECT_NAME: str = os.getenv("PROJECT_NAME", "FLOOD ECONOMIC COMMANDER (FEC 2.1)")
     VERSION: str = os.getenv("VERSION", "2.1.0-MVP")
@@ -15,6 +17,12 @@ class Settings(BaseModel):
     API_V1_PREFIX: str = os.getenv("API_V1_PREFIX", "/api/v1")
     API_V1_STR: str = os.getenv("API_V1_PREFIX", "/api/v1")
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "demo")
+    PROJECT_ROOT: str = PROJECT_ROOT
+    
+    # Storage & Uploads
+    UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", os.path.join(PROJECT_ROOT, "storage", "uploads"))
+    MAX_UPLOAD_SIZE_MB: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "25"))
+    ALLOWED_EXTENSIONS: List[str] = [".xlsx", ".xls", ".csv"]
     
     # Security & Auth
     SECRET_KEY: str = os.getenv(
@@ -27,7 +35,7 @@ class Settings(BaseModel):
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        f"sqlite:///{os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'fec_local.db')}"
+        f"sqlite:///{os.path.join(PROJECT_ROOT, 'fec_local.db')}"
     )
     
     # CORS

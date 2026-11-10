@@ -6,7 +6,9 @@ Configures middleware, exception handlers, API routers, and health probes.
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
+import os
 from fastapi.exceptions import RequestValidationError
 from app.core.config import settings
 from app.core.logging import setup_logging, logger
@@ -63,6 +65,16 @@ def create_application() -> FastAPI:
     def root_health(db: Session = Depends(get_db)):
         return health_check(db)
 
+    @app.get("/datacenter", response_class=HTMLResponse, tags=["Frontend"])
+    def datacenter_ui():
+        """Serve the interactive Data Center Web Wizard."""
+        template_path = os.path.join(settings.PROJECT_ROOT, "app", "templates", "datacenter.html")
+        if not os.path.exists(template_path):
+            return HTMLResponse("<h1>Data Center UI not found</h1>", status_code=404)
+        with open(template_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        return HTMLResponse(content=content)
+
     @app.get("/", tags=["Root"])
     def root():
         return {
@@ -70,6 +82,7 @@ def create_application() -> FastAPI:
             "version": settings.PROJECT_VERSION,
             "status": "ONLINE",
             "docs": "/docs",
+            "datacenter_ui": "/datacenter",
             "api_v1": settings.API_V1_STR
         }
 

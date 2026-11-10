@@ -96,6 +96,8 @@ class SheetImport(Base):
     batch_id = Column(String(36), ForeignKey("import_batches.id", ondelete="CASCADE"), nullable=False)
     sheet_name = Column(String(64), nullable=False)
     mapping_config_json = Column(Text, nullable=True)
+    profile_json = Column(Text, nullable=True)
+    validation_errors_json = Column(Text, nullable=True)
     status = Column(String(32), default="PENDING", nullable=False)
     row_count = Column(Integer, default=0, nullable=False)
     valid_row_count = Column(Integer, default=0, nullable=False)
