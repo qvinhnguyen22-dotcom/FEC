@@ -1,7 +1,7 @@
 # IMPLEMENTATION STATUS: FEC 2.1 MVP
 
-**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 4)  
-**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (READY TO START)
+**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 5)  
+**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (READY TO START)
 
 ---
 
@@ -14,10 +14,11 @@
 | **Phase 2** | **Database & Backend Foundation** | Khởi tạo Git repo, cấu trúc source tree, FastAPI app, SQLite local DB, 17 ORM models, Repositories, Services, JWT Auth, RBAC 5 roles, Seed idempotency, Pytest 21/21 tests pass. | **COMPLETED** | `app/core/`<br>`app/models/`<br>`app/schemas/`<br>`app/repositories/`<br>`app/services/`<br>`app/api/`<br>`app/db/seed.py`<br>`tests/` (21/21 PASS) |
 | **Phase 3** | **FEC Data Center Implementation** | Module F01 Data Center: Ingestion Excel/CSV 7-sheet, Data Profiling, Column Mapping, Kiểm định chất lượng 4 tầng, Dataset Version Registry, PII Anonymization NĐ 13, Web UI Wizard `/datacenter`, Pytest 31/31 tests pass. | **COMPLETED** | `app/services/data_profiler.py`<br>`app/services/column_mapper.py`<br>`app/services/data_validator.py`<br>`app/services/dataset_service.py`<br>`app/api/v1/data_center.py`<br>`app/templates/datacenter.html`<br>`sample_data/`<br>`tests/test_data_center.py` (31/31 PASS) |
 | **Phase 4** | **FEC Flood Intelligence Implementation** | Module F02 Flood Intelligence: Mô hình quan sát & trạm ngập, 4 cấp rủi ro (Green/Yellow/Orange/Red), vận tốc suy giảm $v_{factor}$, ML-ready provider interface, Synthetic Benchmark Provider, Rule-based Fallback, LightGBM stub, GeoJSON Map API, Web Map UI Leaflet `/flood-map`, Pytest 43/43 tests pass. | **COMPLETED** | `app/models/schema.py` (`FloodLocation`, `FloodObservation`)<br>`app/schemas/flood.py`<br>`app/services/flood_intelligence/`<br>`app/api/v1/flood.py`<br>`app/templates/flood_map.html`<br>`ml_registry/models/lightgbm_v2_1.json`<br>`tests/test_flood_intelligence.py` (43/43 PASS) |
-| **Phase 5** | **Core Calculation & Optimization Engines** | Triển khai F03 (Economic Math TEEL/NEB), F04 (VRPTW-F né ngập OR-Tools), F05 (MILP EROE phân bổ máy bơm SCIP). | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 5. |
-| **Phase 6** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Tool Calling & Fallback), F07 (Scenario Builder presets). | **QUEUED** | Phụ thuộc Phase 5. |
-| **Phase 7** | **Executive Command Dashboard & GIS UI** | Bảng chỉ huy 4 vùng, MapLibre GL, Time-Slider widget, Dashboard Dark Mode, Duyệt kịch bản Human-in-the-Loop. | **QUEUED** | Phụ thuộc Phase 6. |
-| **Phase 8** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker. | **QUEUED** | Phụ thuộc Phase 7. |
+| **Phase 5** | **Fleet, Orders & Economic Engine** | Quản lý Đội xe (Fleet), Quản lý Đơn hàng (Orders), Cỗ máy Kinh tế Vi mô F03 (TEEL, Avoided Loss, Mitigation Cost, NEB, ROI, Savings Rates), Kiểm chuẩn số học Quận 7 (186.2M vs 34.4M, ROI 88.5x), Pytest 64/64 tests pass. | **COMPLETED** | `app/models/schema.py` (`FleetVehicle`, `LogisticsOrder`, `EconomicLedger`)<br>`app/schemas/fleet.py`<br>`app/schemas/orders.py`<br>`app/schemas/economic.py`<br>`app/services/economic_engine/formulas.py`<br>`app/services/economic_engine/economic_service.py`<br>`app/services/fleet_service.py`<br>`app/services/order_service.py`<br>`app/api/v1/fleet.py`<br>`app/api/v1/orders.py`<br>`app/api/v1/economics.py`<br>`tests/test_fleet.py`<br>`tests/test_orders.py`<br>`tests/test_economic_engine.py` (64/64 PASS) |
+| **Phase 6** | **Logistics Optimization & Resource Response** | Triển khai F04 (VRPTW-F né ngập Google OR-Tools) và F05 (MILP EROE phân bổ máy bơm SCIP & Giao thức Hold & Protect). | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 6. |
+| **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Tool Calling & Fallback), F07 (Scenario Builder presets). | **QUEUED** | Phụ thuộc Phase 6. |
+| **Phase 8** | **Executive Command Dashboard & GIS UI** | Bảng chỉ huy 4 vùng, MapLibre GL, Time-Slider widget, Dashboard Dark Mode, Duyệt kịch bản Human-in-the-Loop. | **QUEUED** | Phụ thuộc Phase 7. |
+| **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker. | **QUEUED** | Phụ thuộc Phase 8. |
 
 ---
 
@@ -50,5 +51,21 @@
 | **GeoJSON GIS Engine** | Trích xuất chuẩn GeoJSON FeatureCollection (Point cho trạm ngập, LineString cho đoạn đường) phục vụ trực quan hóa bản đồ GIS | `app/services/flood_intelligence/flood_analyzer.py` | `VERIFIED_PASS` |
 | **RESTful APIs** | `/api/v1/forecast/depth`, `/api/v1/flood/realtime-map`, `/api/v1/flood/locations`, `/api/v1/flood/locations/{id}/history`, `/api/v1/flood/providers` | `app/api/v1/flood.py` | `VERIFIED_PASS` |
 | **Interactive Map UI** | Bản đồ Leaflet Vector Dark Mode tại `/flood-map`, Time-Slider (+30m..+180m), bộ lọc cấp rủi ro & nguồn dữ liệu, Drawer chi tiết trạm | `app/templates/flood_map.html` | `VERIFIED_PASS` |
-| **Database Seed** | 10 trạm quan trắc thực tế Quận 7, 9 cung đường huyết mạch, dữ liệu quan trắc lịch sử triều cường rằm tháng Chín | `app/db/seed.py` | `VERIFIED_PASS` |
-| **Automated Testing** | 12 tests chuyên sâu (phân loại, suy giảm vận tốc, 3 providers, fallback pipeline, GeoJSON features, history API), tổng 43 tests | `tests/test_flood_intelligence.py` | `43/43 PASSED` (100%) |
+
+---
+
+## 4. Bảng Theo Dõi Chi Tiết Fleet, Orders & Economic Engine (Phase 5)
+
+| Hạng Mục Kỹ Thuật | Thành Phần Hiện Thực | File Nguồn | Trạng Thái |
+|---|---|---|---|
+| **Fleet Management** | Entity `FleetVehicle`, tải trọng (kg), thể tích (m3), mức tiêu hao, chi phí giờ & km, trạng thái vận hành (`AVAILABLE`, `IN_TRANSIT`, `MAINTENANCE`, `STALLED_FLOOD`), tọa độ live | `app/models/schema.py`<br>`app/schemas/fleet.py`<br>`app/services/fleet_service.py` | `VERIFIED_PASS` |
+| **Wading Safety Check** | Đánh giá lội nước 4 cấp: `PASS` ($\le 20$cm), `CAUTION_SLOW` (20-30cm), `REROUTE_MANDATORY` ($>30$cm), `HOLD_AND_PROTECT` (vượt quá giới hạn xe) | `app/services/fleet_service.py`<br>`app/api/v1/fleet.py` | `VERIFIED_PASS` |
+| **Orders Management** | Entity `LogisticsOrder`, giá trị (VNĐ), khung giờ giao nhận, hạn chót SLA, phạt theo giờ, phân loại ưu tiên (`CRITICAL`, `HIGH`, `NORMAL`), trạng thái đơn | `app/models/schema.py`<br>`app/schemas/orders.py`<br>`app/services/order_service.py` | `VERIFIED_PASS` |
+| **Microeconomic Math** | Thư viện toán học thuần túy: $P(\text{stall})$, $\Phi(d)$ Depth-Damage curve, $C_{\text{fuel}}$, $C_{\text{SLA}}$, $C_{\text{stall}}$, $C_{\text{logistics}}$, $C_{\text{inventory}}$, $C_{\text{opportunity}}$ | `app/services/economic_engine/formulas.py` | `VERIFIED_PASS` |
+| **TEEL Formulation** | $TEEL = C_{\text{logistics}} + C_{\text{inventory}} + C_{\text{opportunity}}$ (Quy tắc 1: Tuyệt đối không cộng chi phí can thiệp vào TEEL) | `app/services/economic_engine/formulas.py` | `VERIFIED_PASS` |
+| **Avoided Loss & NEB** | $\text{Gross Avoided Loss} = TEEL_{\text{base}} - TEEL_{\text{opt}}$, $\text{NEB} = \text{Avoided Loss} - C_{\text{mitigation}}$ (Quy tắc chống trừ 2 lần) | `app/services/economic_engine/formulas.py` | `VERIFIED_PASS` |
+| **ROI & Savings Rates** | $\text{ROI Multiplier} = \frac{\text{Avoided Loss}}{C_{\text{mitigation}}}$, Gross Savings Rate (81.5%), Net Savings Rate (80.6%), BCR | `app/services/economic_engine/formulas.py` | `VERIFIED_PASS` |
+| **District 7 Benchmark** | Kiểm chuẩn số học độc lập Quận 7 (20/10/2023) khớp 100%: Base 186.2tr vs Opt 34.4tr, Avoided 151.8tr, Mit 1.715tr, NEB 150.085tr, ROI 88.5x | `app/services/economic_engine/economic_service.py`<br>`app/api/v1/economics.py` | `VERIFIED_PASS` |
+| **Dataset Evaluation** | Tích hợp tự động đánh giá tài chính bằng liên kết thực thể DB (Đội xe + Đơn hàng + Kho + Ngập), ghi nhận sổ cái `economic_ledgers` | `app/services/economic_engine/economic_service.py`<br>`app/api/v1/economics.py` | `VERIFIED_PASS` |
+| **RESTful APIs** | `/api/v1/fleet`, `/api/v1/orders`, `/api/v1/economics/teel`, `/api/v1/economics/compare`, `/api/v1/economics/q7-benchmark`, `/api/v1/economics/evaluate-dataset`, `/api/v1/economics/ledgers` | `app/api/v1/fleet.py`<br>`app/api/v1/orders.py`<br>`app/api/v1/economics.py` | `VERIFIED_PASS` |
+| **Automated Testing** | 21 test cases mới (5 fleet, 4 orders, 12 economic engine), nâng tổng số tests toàn hệ thống lên 64 tests | `tests/test_fleet.py`<br>`tests/test_orders.py`<br>`tests/test_economic_engine.py` | `64/64 PASSED` (100%) |

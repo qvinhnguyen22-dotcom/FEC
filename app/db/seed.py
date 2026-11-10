@@ -16,7 +16,11 @@ from app.models.schema import (
     Scenario,
     RoadSegment,
     FloodLocation,
-    FloodObservation
+    FloodObservation,
+    FleetVehicle,
+    LogisticsOrder,
+    Facility,
+    EconomicLedger,
 )
 from app.schemas.auth import UserRole
 
@@ -315,6 +319,205 @@ def seed_demo_data(db: Session = None) -> dict:
                 db.add(obs)
                 db.commit()
                 results["observations_created"] += 1
+
+        # 9. Seed Warehouse Facility if empty
+        stmt = select(Facility).where(Facility.dataset_version_id == version.id)
+        if not db.scalars(stmt).first():
+            depot = Facility(
+                dataset_version_id=version.id,
+                name="Kho Tổng Logistics Quận 7",
+                lat=10.7325,
+                lng=106.7215,
+                ground_elevation_offset_cm=0.0,
+                inventory_value_vnd=182000000,
+                fixed_pumps=1,
+                mobile_pumps_capacity=2,
+            )
+            db.add(depot)
+            db.commit()
+            results["facilities_created"] = 1
+
+        # 10. Seed Demo Fleet Vehicles if empty
+        stmt = select(FleetVehicle).where(FleetVehicle.dataset_version_id == version.id)
+        if not db.scalars(stmt).first():
+            demo_vehicles = [
+                {
+                    "plate_no_hash": "a1b2c3d4e5f60001",
+                    "vehicle_type": "LIGHT_TRUCK",
+                    "max_payload_kg": 1500.0,
+                    "capacity_volume_m3": 8.5,
+                    "max_wading_depth_cm": 35.0,
+                    "fuel_consumption_per_100km": 11.5,
+                    "hourly_cost_vnd": 150000,
+                    "operating_cost_per_km_vnd": 12000,
+                    "current_status": "AVAILABLE",
+                    "current_lat": 10.7325,
+                    "current_lng": 106.7215,
+                },
+                {
+                    "plate_no_hash": "a1b2c3d4e5f60002",
+                    "vehicle_type": "LIGHT_TRUCK",
+                    "max_payload_kg": 1500.0,
+                    "capacity_volume_m3": 8.5,
+                    "max_wading_depth_cm": 35.0,
+                    "fuel_consumption_per_100km": 11.5,
+                    "hourly_cost_vnd": 150000,
+                    "operating_cost_per_km_vnd": 12000,
+                    "current_status": "AVAILABLE",
+                    "current_lat": 10.7340,
+                    "current_lng": 106.7230,
+                },
+                {
+                    "plate_no_hash": "a1b2c3d4e5f60003",
+                    "vehicle_type": "MEDIUM_TRUCK",
+                    "max_payload_kg": 3500.0,
+                    "capacity_volume_m3": 16.0,
+                    "max_wading_depth_cm": 45.0,
+                    "fuel_consumption_per_100km": 15.0,
+                    "hourly_cost_vnd": 220000,
+                    "operating_cost_per_km_vnd": 18000,
+                    "current_status": "IN_TRANSIT",
+                    "current_lat": 10.7420,
+                    "current_lng": 106.7280,
+                },
+                {
+                    "plate_no_hash": "a1b2c3d4e5f60004",
+                    "vehicle_type": "VAN",
+                    "max_payload_kg": 850.0,
+                    "capacity_volume_m3": 5.0,
+                    "max_wading_depth_cm": 25.0,
+                    "fuel_consumption_per_100km": 8.5,
+                    "hourly_cost_vnd": 110000,
+                    "operating_cost_per_km_vnd": 9500,
+                    "current_status": "AVAILABLE",
+                    "current_lat": 10.7310,
+                    "current_lng": 106.7190,
+                },
+                {
+                    "plate_no_hash": "a1b2c3d4e5f60005",
+                    "vehicle_type": "LIGHT_TRUCK",
+                    "max_payload_kg": 1500.0,
+                    "capacity_volume_m3": 8.5,
+                    "max_wading_depth_cm": 35.0,
+                    "fuel_consumption_per_100km": 11.5,
+                    "hourly_cost_vnd": 150000,
+                    "operating_cost_per_km_vnd": 12000,
+                    "current_status": "MAINTENANCE",
+                    "current_lat": 10.7325,
+                    "current_lng": 106.7215,
+                },
+            ]
+            for v_data in demo_vehicles:
+                v = FleetVehicle(dataset_version_id=version.id, **v_data)
+                db.add(v)
+            db.commit()
+            results["vehicles_created"] = len(demo_vehicles)
+
+        # 11. Seed Demo Logistics Orders if empty
+        stmt = select(LogisticsOrder).where(LogisticsOrder.dataset_version_id == version.id)
+        if not db.scalars(stmt).first():
+            demo_orders = [
+                {
+                    "destination_node": "NODE_Q7_01",
+                    "customer_node_code": "CUST_LOTTE_01",
+                    "order_value_vnd": 25000000,
+                    "deadline_hour": 10.5,
+                    "sla_penalty_rate_vnd_per_hour": 500000,
+                    "priority": "CRITICAL",
+                    "delivery_lat": 10.7530,
+                    "delivery_lng": 106.7050,
+                    "time_window_start_hour": 7.0,
+                    "time_window_end_hour": 10.5,
+                    "order_status": "PENDING",
+                    "weight_kg": 250.0,
+                    "volume_m3": 1.8,
+                },
+                {
+                    "destination_node": "NODE_Q7_02",
+                    "customer_node_code": "CUST_PHUMY_02",
+                    "order_value_vnd": 15000000,
+                    "deadline_hour": 11.0,
+                    "sla_penalty_rate_vnd_per_hour": 500000,
+                    "priority": "HIGH",
+                    "delivery_lat": 10.7350,
+                    "delivery_lng": 106.7200,
+                    "time_window_start_hour": 8.0,
+                    "time_window_end_hour": 11.0,
+                    "order_status": "PENDING",
+                    "weight_kg": 180.0,
+                    "volume_m3": 1.2,
+                },
+                {
+                    "destination_node": "NODE_Q7_03",
+                    "customer_node_code": "CUST_TANTHUAN_03",
+                    "order_value_vnd": 32000000,
+                    "deadline_hour": 10.0,
+                    "sla_penalty_rate_vnd_per_hour": 750000,
+                    "priority": "CRITICAL",
+                    "delivery_lat": 10.7620,
+                    "delivery_lng": 106.7280,
+                    "time_window_start_hour": 7.5,
+                    "time_window_end_hour": 10.0,
+                    "order_status": "PENDING",
+                    "weight_kg": 400.0,
+                    "volume_m3": 2.5,
+                },
+                {
+                    "destination_node": "NODE_Q7_04",
+                    "customer_node_code": "CUST_HUPHA_04",
+                    "order_value_vnd": 8500000,
+                    "deadline_hour": 12.0,
+                    "sla_penalty_rate_vnd_per_hour": 300000,
+                    "priority": "NORMAL",
+                    "delivery_lat": 10.7450,
+                    "delivery_lng": 106.7350,
+                    "time_window_start_hour": 9.0,
+                    "time_window_end_hour": 12.0,
+                    "order_status": "PENDING",
+                    "weight_kg": 95.0,
+                    "volume_m3": 0.8,
+                },
+                {
+                    "destination_node": "NODE_Q7_07",
+                    "customer_node_code": "CUST_CRISENT_05",
+                    "order_value_vnd": 18000000,
+                    "deadline_hour": 11.5,
+                    "sla_penalty_rate_vnd_per_hour": 500000,
+                    "priority": "HIGH",
+                    "delivery_lat": 10.7280,
+                    "delivery_lng": 106.7180,
+                    "time_window_start_hour": 8.5,
+                    "time_window_end_hour": 11.5,
+                    "order_status": "PENDING",
+                    "weight_kg": 210.0,
+                    "volume_m3": 1.5,
+                },
+            ]
+            for o_data in demo_orders:
+                o = LogisticsOrder(dataset_version_id=version.id, **o_data)
+                db.add(o)
+            db.commit()
+            results["orders_created"] = len(demo_orders)
+
+        # 12. Seed Audited Baseline Economic Ledger if empty
+        stmt = select(EconomicLedger).where(EconomicLedger.dataset_version_id == version.id)
+        if not db.scalars(stmt).first():
+            ledger = EconomicLedger(
+                dataset_version_id=version.id,
+                scenario_id=scenario.id,
+                baseline_teel_vnd=186200000,
+                optimized_teel_vnd=34400000,
+                gross_avoided_loss_vnd=151800000,
+                total_mitigation_cost_vnd=1715000,
+                net_economic_benefit_vnd=150085000,
+                roi_multiplier="88.5x",
+                savings_rate_percent=81.525,
+                net_savings_rate_percent=80.604,
+                provenance="[AUDITED_CALCULATION]",
+            )
+            db.add(ledger)
+            db.commit()
+            results["ledgers_created"] = 1
 
         return results
 

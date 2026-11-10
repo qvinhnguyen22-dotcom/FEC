@@ -75,3 +75,18 @@ def auth_headers(client: TestClient):
         return {"Authorization": f"Bearer {token}"}
 
     return _get_headers
+
+
+@pytest.fixture
+def admin_token(auth_headers):
+    return auth_headers("admin", "Admin@2026")["Authorization"].replace("Bearer ", "")
+
+
+@pytest.fixture
+def dispatcher_token(auth_headers):
+    return auth_headers("dispatcher_q7", "Dispatcher@2026")["Authorization"].replace("Bearer ", "")
+
+
+@pytest.fixture
+def cfo_token(auth_headers):
+    return auth_headers("cfo_lead", "Cfo@2026")["Authorization"].replace("Bearer ", "")

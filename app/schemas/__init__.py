@@ -67,6 +67,37 @@ from app.schemas.flood import (
     FloodObservationItem,
     RealtimeMapResponse,
 )
+from app.schemas.fleet import (
+    VehicleStatus,
+    VehicleType,
+    FleetVehicleCreate,
+    FleetVehicleUpdate,
+    WadingSafetyCheck,
+    FleetSummary,
+)
+from app.schemas.orders import (
+    OrderStatus,
+    OrderPriority,
+    LogisticsOrderCreate,
+    LogisticsOrderUpdate,
+    OrdersBatchSummary,
+)
+from app.schemas.economic import (
+    FuelCostInput,
+    SlaDelayInput,
+    StallRiskInput,
+    WarehouseInventoryInput,
+    OpportunityLossInput,
+    MitigationCostInput,
+    DirectTeelCalculationRequest,
+    ScenarioComparisonRequest,
+    LogisticsLossDetail,
+    InventoryLossDetail,
+    OpportunityLossDetail,
+    TeelBreakdown,
+    MitigationCostBreakdown,
+    EconomicLedgerComparison,
+)
 
 __all__ = [
     "ProvenanceLabel",

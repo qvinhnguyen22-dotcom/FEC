@@ -209,7 +209,8 @@ class EconomicLedgerResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    run_id: str
+    run_id: Optional[str] = None
+    dataset_version_id: Optional[str] = None
     baseline_teel_vnd: int
     optimized_teel_vnd: int
     gross_avoided_loss_vnd: int
@@ -217,6 +218,7 @@ class EconomicLedgerResponse(BaseModel):
     net_economic_benefit_vnd: int
     roi_multiplier: str
     savings_rate_percent: float
+    net_savings_rate_percent: float = 0.0
     created_at: datetime
 
 

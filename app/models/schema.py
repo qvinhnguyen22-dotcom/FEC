@@ -193,9 +193,14 @@ class FleetVehicle(Base):
     plate_no_hash = Column(String(64), nullable=False)
     vehicle_type = Column(String(32), default="LIGHT_TRUCK", nullable=False)
     max_payload_kg = Column(Float, default=1500.0, nullable=False)
+    capacity_volume_m3 = Column(Float, default=8.0, nullable=False)
     max_wading_depth_cm = Column(Float, nullable=False)
     fuel_consumption_per_100km = Column(Float, default=11.5, nullable=False)
     hourly_cost_vnd = Column(Integer, default=150000, nullable=False)
+    operating_cost_per_km_vnd = Column(Integer, default=12000, nullable=False)
+    current_status = Column(String(32), default="AVAILABLE", nullable=False)  # AVAILABLE, IN_TRANSIT, MAINTENANCE, STALLED_FLOOD
+    current_lat = Column(Float, default=10.7325, nullable=False)
+    current_lng = Column(Float, default=106.7215, nullable=False)
 
     # Relationships
     dataset_version = relationship("DatasetVersion", back_populates="fleet_vehicles")
@@ -212,6 +217,14 @@ class LogisticsOrder(Base):
     order_value_vnd = Column(BigInteger, nullable=False)
     deadline_hour = Column(Float, nullable=False)
     sla_penalty_rate_vnd_per_hour = Column(Integer, default=500000, nullable=False)
+    priority = Column(String(16), default="NORMAL", nullable=False)  # CRITICAL, HIGH, NORMAL
+    delivery_lat = Column(Float, default=10.7350, nullable=False)
+    delivery_lng = Column(Float, default=106.7250, nullable=False)
+    time_window_start_hour = Column(Float, default=7.0, nullable=False)
+    time_window_end_hour = Column(Float, default=11.0, nullable=False)
+    order_status = Column(String(32), default="PENDING", nullable=False)  # PENDING, DISPATCHED, DELIVERED, DELAYED, CANCELLED
+    weight_kg = Column(Float, default=50.0, nullable=False)
+    volume_m3 = Column(Float, default=0.5, nullable=False)
 
     # Relationships
     dataset_version = relationship("DatasetVersion", back_populates="logistics_orders")
@@ -359,7 +372,9 @@ class EconomicLedger(Base):
     __tablename__ = "economic_ledgers"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
-    run_id = Column(String(36), ForeignKey("optimization_runs.id", ondelete="CASCADE"), nullable=False, unique=True)
+    run_id = Column(String(36), ForeignKey("optimization_runs.id", ondelete="CASCADE"), nullable=True)
+    scenario_id = Column(String(36), ForeignKey("scenarios.id", ondelete="SET NULL"), nullable=True)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True)
     baseline_teel_vnd = Column(BigInteger, nullable=False)
     optimized_teel_vnd = Column(BigInteger, nullable=False)
     gross_avoided_loss_vnd = Column(BigInteger, nullable=False)
@@ -367,6 +382,9 @@ class EconomicLedger(Base):
     net_economic_benefit_vnd = Column(BigInteger, nullable=False)
     roi_multiplier = Column(String(16), nullable=False)
     savings_rate_percent = Column(Float, nullable=False)
+    net_savings_rate_percent = Column(Float, default=0.0, nullable=False)
+    breakdown_json = Column(Text, nullable=True)
+    provenance = Column(String(32), default="[AUDITED_CALCULATION]", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships
