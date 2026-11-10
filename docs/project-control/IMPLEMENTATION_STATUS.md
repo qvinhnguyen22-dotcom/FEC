@@ -1,7 +1,7 @@
 # IMPLEMENTATION STATUS: FEC 2.1 MVP
 
-**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 6)  
-**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (READY TO START)
+**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 7)  
+**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (100% COMPLETE) | Phase 8 (READY TO START)
 
 ---
 
@@ -16,8 +16,8 @@
 | **Phase 4** | **FEC Flood Intelligence Implementation** | Module F02 Flood Intelligence: Mô hình quan sát & trạm ngập, 4 cấp rủi ro (Green/Yellow/Orange/Red), vận tốc suy giảm $v_{factor}$, ML-ready provider interface, Synthetic Benchmark Provider, Rule-based Fallback, LightGBM stub, GeoJSON Map API, Web Map UI Leaflet `/flood-map`, Pytest 43/43 tests pass. | **COMPLETED** | `app/models/schema.py` (`FloodLocation`, `FloodObservation`)<br>`app/schemas/flood.py`<br>`app/services/flood_intelligence/`<br>`app/api/v1/flood.py`<br>`app/templates/flood_map.html`<br>`ml_registry/models/lightgbm_v2_1.json`<br>`tests/test_flood_intelligence.py` (43/43 PASS) |
 | **Phase 5** | **Fleet, Orders & Economic Engine** | Quản lý Đội xe (Fleet), Quản lý Đơn hàng (Orders), Cỗ máy Kinh tế Vi mô F03 (TEEL, Avoided Loss, Mitigation Cost, NEB, ROI, Savings Rates), Kiểm chuẩn số học Quận 7 (186.2M vs 34.4M, ROI 88.5x), Pytest 64/64 tests pass. | **COMPLETED** | `app/models/schema.py` (`FleetVehicle`, `LogisticsOrder`, `EconomicLedger`)<br>`app/schemas/fleet.py`<br>`app/schemas/orders.py`<br>`app/schemas/economic.py`<br>`app/services/economic_engine/formulas.py`<br>`app/services/economic_engine/economic_service.py`<br>`app/services/fleet_service.py`<br>`app/services/order_service.py`<br>`app/api/v1/fleet.py`<br>`app/api/v1/orders.py`<br>`app/api/v1/economics.py`<br>`tests/test_fleet.py`<br>`tests/test_orders.py`<br>`tests/test_economic_engine.py` (64/64 PASS) |
 | **Phase 6** | **Logistics Optimization & Resource Response** | Triển khai F04 (VRPTW-F né ngập Google OR-Tools routing solver) và F05 (MILP EROE phân bổ máy bơm SCIP solver & Giao thức Hold & Protect), tích hợp Economic Engine F03, Pytest 74/74 tests pass. | **COMPLETED** | `app/services/optimization/vrptw_solver.py`<br>`app/services/optimization/milp_resource_allocator.py`<br>`app/services/optimization/optimization_orchestrator.py`<br>`app/api/v1/optimization.py`<br>`tests/test_optimization.py` (74/74 PASS) |
-| **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Tool Calling & Fallback), F07 (Scenario Builder presets). | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 7. |
-| **Phase 8** | **Executive Command Dashboard & GIS UI** | Bảng chỉ huy 4 vùng, MapLibre GL, Time-Slider widget, Dashboard Dark Mode, Duyệt kịch bản Human-in-the-Loop. | **QUEUED** | Phụ thuộc Phase 7. |
+| **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Gemini Tool Calling + Local Regex Fallback, Safety Guardrails) và F07 (Scenario Builder presets, mô phỏng What-If toàn trình, so sánh đa kịch bản), Pytest 89/89 tests pass. | **COMPLETED** | `app/schemas/ai.py`<br>`app/schemas/scenario.py`<br>`app/services/ai_compiler/`<br>`app/services/scenario_service.py`<br>`app/api/v1/ai.py`<br>`app/api/v1/scenarios.py`<br>`tests/test_ai_compiler.py`<br>`tests/test_scenarios.py` (89/89 PASS) |
+| **Phase 8** | **Executive Command Dashboard & GIS UI** | Bảng chỉ huy 4 vùng, MapLibre GL, Time-Slider widget, Dashboard Dark Mode, Duyệt kịch bản Human-in-the-Loop. | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 8. |
 | **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker. | **QUEUED** | Phụ thuộc Phase 8. |
 
 ---
@@ -84,3 +84,19 @@
 | **Optimization Orchestrator** | Phối hợp đồng bộ giải thuật Định tuyến VRPTW-F + Phân bổ MILP EROE + Tính toán đối chuẩn Baseline vs Optimized TEEL qua Economic Engine F03, lưu trữ `OptimizationRun`, `DispatchPlan`, `EconomicLedger` | `app/services/optimization/optimization_orchestrator.py` | `VERIFIED_PASS` |
 | **RESTful APIs** | `/api/v1/optimize/dispatch`, `/api/v1/optimize/resources`, `/api/v1/optimize/full-run`, `/api/v1/emergency/hold-and-protect`, `/api/v1/dispatch/plans/{run_id}`, `/api/v1/optimize/runs` | `app/api/v1/optimization.py` | `VERIFIED_PASS` |
 | **Automated Testing** | 10 test cases mới chuyên biệt giải thuật OR-Tools (tính khả thi, ràng buộc ngân sách chặt chẽ, contingency hold & protect, persistence sổ cái, REST endpoints), nâng tổng số tests toàn hệ thống lên 74 tests | `tests/test_optimization.py` | `74/74 PASSED` (100%) |
+
+---
+
+## 6. Bảng Theo Dõi Chi Tiết Semantic AI Compiler & Scenario Builder (Phase 7)
+
+| Hạng Mục Kỹ Thuật | Thành Phần Hiện Thực | File Nguồn | Trạng Thái |
+|---|---|---|---|
+| **Semantic AI Compiler Pipeline** | Quy trình trích xuất chỉ huy tiếng Việt tự nhiên: Tiếng Việt -> Ý định điều hành -> Ràng buộc (đơn ưu tiên, deadline, độ sâu lội nước, trần ngân sách) -> Pydantic Structured JSON | `app/services/ai_compiler/` | `VERIFIED_PASS` |
+| **Google Gemini Integration** | Tích hợp Gemini 1.5 Flash thông qua REST client `httpx` (timeout 5s, controlled retries với exponential backoff, system prompt ép khuôn JSON, Pydantic guardrails) | `app/services/ai_compiler/llm_compiler.py` | `VERIFIED_PASS` |
+| **Deterministic Regex Fallback** | Cỗ máy phân tích ngữ pháp tiếng Việt quy tắc độc lập: Nhận diện 5 loại ý định, bóc tách giờ hạn chót (16h30 -> 16.5), quy đổi ngân sách (20 triệu -> 20.000.000 VNĐ), phản hồi tức thì <10ms | `app/services/ai_compiler/regex_fallback_compiler.py` | `VERIFIED_PASS` |
+| **Safety Guardrails** | Kiểm duyệt biên an toàn: Chặn ngân sách âm, cảnh báo lội nước >80cm, kiểm tra phân quyền người ra lệnh, ngăn ngừa rủi ro vận hành | `app/services/ai_compiler/semantic_compiler_service.py` | `VERIFIED_PASS` |
+| **Scenario Presets (Demo 3 phút)** | 3 Kịch bản mẫu cấu hình sẵn: Triều cường lịch sử 20/10 (85mm, 1.68m, 10tr), Mưa cực đoan đỉnh triều kỷ lục (150mm, 1.80m, 25tr), Cắt giảm ngân sách khẩn cấp (60mm, 1.65m, 2tr) | `app/services/scenario_service.py` | `VERIFIED_PASS` |
+| **End-to-End Scenario Simulation** | Mô phỏng toàn trình What-If: Nowcasting dự báo ngập 5 horizon -> Giải thuật OR-Tools VRPTW-F + SCIP MILP -> Hạch toán Sổ cái Economic Ledger | `app/services/scenario_service.py` | `VERIFIED_PASS` |
+| **Multi-Scenario Comparison** | So sánh song song từ 2 đến 10 kịch bản trên cùng hệ thống chỉ số (Baseline TEEL, Optimized TEEL, Avoided Loss, NEB, ROI, Tỷ lệ tiết kiệm), xác định kịch bản tối ưu nhất | `app/services/scenario_service.py` | `VERIFIED_PASS` |
+| **RESTful APIs** | `/api/v1/ai/compile-directive`, `/api/v1/ai/execute-directive`, `/api/v1/scenarios/presets`, `/api/v1/scenarios`, `/api/v1/scenarios/{id}`, `/api/v1/scenarios/{id}/execute`, `/api/v1/scenarios/compare` | `app/api/v1/ai.py`<br>`app/api/v1/scenarios.py` | `VERIFIED_PASS` |
+| **Automated Testing** | 15 test cases mới chuyên biệt (8 test Semantic AI Compiler, 7 test Scenario Builder), nâng tổng số tests toàn hệ thống lên 89 tests | `tests/test_ai_compiler.py`<br>`tests/test_scenarios.py` | `89/89 PASSED` (100%) |

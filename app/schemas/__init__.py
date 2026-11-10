@@ -40,6 +40,24 @@ from app.schemas.entities import (
     EconomicLedgerResponse,
     AuditLogResponse,
 )
+from app.schemas.ai import (
+    DirectiveIntent,
+    DeadlineOverride,
+    CompiledDirectiveData,
+    CompileDirectiveRequest,
+    CompileDirectiveResponse,
+    ExecuteDirectiveRequest,
+    ExecuteDirectiveResponse,
+)
+from app.schemas.scenario import (
+    ScenarioPresetItem,
+    ScenarioCreateRequest,
+    ScenarioUpdateRequest,
+    ScenarioExecutionResult,
+    ScenarioComparisonRequest,
+    ScenarioMetricItem,
+    ScenarioComparisonResponse,
+)
 from app.schemas.data_center import (
     ColumnProfile,
     SheetProfile,
@@ -147,4 +165,18 @@ __all__ = [
     "DispatchPlanResponse",
     "EconomicLedgerResponse",
     "AuditLogResponse",
+    "DirectiveIntent",
+    "DeadlineOverride",
+    "CompiledDirectiveData",
+    "CompileDirectiveRequest",
+    "CompileDirectiveResponse",
+    "ExecuteDirectiveRequest",
+    "ExecuteDirectiveResponse",
+    "ScenarioPresetItem",
+    "ScenarioCreateRequest",
+    "ScenarioUpdateRequest",
+    "ScenarioExecutionResult",
+    "ScenarioComparisonRequest",
+    "ScenarioMetricItem",
+    "ScenarioComparisonResponse",
 ]
