@@ -1,0 +1,13 @@
+﻿order_id,destination_node,customer_name,order_value_vnd,deadline_hour,sla_penalty_rate_vnd_per_hour
+ORD_NEW_01,NODE_Q7_01,Trung Tâm Y Tế Dự Phòng Quận 7,45000000,16.0,1200000
+ORD_NEW_02,NODE_Q7_03,Bệnh Viện FV Pháp Việt,85000000,15.5,2500000
+ORD_NEW_03,NODE_Q7_05,Bệnh Viện Tim Tâm Đức,60000000,16.5,1800000
+ORD_NEW_04,NODE_Q7_07,Siêu Thị Co.opmart Huỳnh Tấn Phát,38000000,17.0,800000
+ORD_NEW_05,NODE_Q7_09,Đại Siêu Thị Lotte Mart Nam Sài Gòn,92000000,16.0,1500000
+ORD_NEW_06,NODE_Q7_11,Trung Tâm Thương Mại SC VivoCity,54000000,17.5,900000
+ORD_NEW_07,NODE_Q7_13,Kho Dược Phẩm Phano Pharmacy Q7,42000000,16.5,1100000
+ORD_NEW_08,NODE_Q7_14,Cửa Hàng Tiện Lợi WinMart+ Lâm Văn Bền,18000000,18.0,400000
+ORD_NEW_09,NODE_Q7_02,Chuỗi Bách Hóa Xanh Trần Xuân Soạn,26000000,16.5,600000
+ORD_NEW_10,NODE_Q7_04,Cửa Hàng Circle K Nguyễn Thị Thập,15000000,17.0,350000
+ORD_NEW_11,NODE_Q7_08,Trường Quốc Tế Nam Sài Gòn (SSIS),32000000,15.0,750000
+ORD_NEW_12,NODE_Q7_12,Kho Thực Phẩm Đông Lạnh Phú Mỹ,110000000,16.0,3000000

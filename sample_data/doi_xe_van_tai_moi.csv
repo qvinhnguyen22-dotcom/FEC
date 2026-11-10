@@ -1,0 +1,7 @@
+﻿vehicle_id,license_plate,vehicle_type,max_payload_kg,max_wading_depth_cm,fuel_consumption_per_100km,hourly_cost_vnd
+TRK_NEW_01,51C-987.65,Xe tải nhẹ 1.5 tấn,1500,30.0,9.5,180000
+TRK_NEW_02,51C-876.54,Xe tải thùng kín 2.5 tấn,2500,35.0,12.0,220000
+TRK_NEW_03,51D-765.43,Xe tải chuyên dụng 3.5 tấn,3500,45.0,15.0,280000
+TRK_NEW_04,51D-654.32,Xe tải gầm cao cứu hộ 5.0 tấn,5000,55.0,18.0,350000
+TRK_NEW_05,50E-123.89,Xe tải điện EV gầm cao,2000,40.0,8.0,200000
+TRK_NEW_06,51C-345.67,Xe tải nhẹ trung chuyển 1.25 tấn,1250,28.0,8.5,160000
