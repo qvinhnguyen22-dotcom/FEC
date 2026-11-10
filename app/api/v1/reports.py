@@ -17,6 +17,38 @@ router = APIRouter(prefix="/reports", tags=["F08 - Reporting & Data Export"])
 
 
 @router.get(
+    "/export",
+    summary="Xuất báo cáo tài chính kiểm toán so sánh Baseline vs Optimized (Chapter 7.1)",
+)
+def export_general_report_endpoint(
+    format: str = Query("html", description="Định dạng xuất: 'html', 'pdf', 'routes-csv', 'economics-csv'"),
+    run_id: Optional[str] = Query(None, description="Mã đợt chạy cần xuất"),
+    ledger_id: Optional[str] = Query(None, description="Mã sổ cái cần xuất"),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role(UserRole.ADMIN, UserRole.DISPATCHER, UserRole.CFO, UserRole.WH_MGR, UserRole.EMERGENCY)),
+):
+    """Xuất báo cáo tổng hợp theo đúng đặc tả GET /api/v1/reports/export trong Chương 7.1."""
+    service = ReportingService(db)
+    if format in ["routes-csv", "routes"]:
+        csv_content = service.export_dispatch_routes_csv(run_id)
+        return Response(
+            content=csv_content,
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=fec_dispatch_routes_{run_id or 'latest'}.csv"},
+        )
+    elif format in ["economics-csv", "economics", "csv"]:
+        csv_content = service.export_economic_ledger_csv(ledger_id)
+        return Response(
+            content=csv_content,
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=fec_economic_ledger_{ledger_id or 'all'}.csv"},
+        )
+    else:
+        html_content = service.export_executive_summary_html(run_id)
+        return HTMLResponse(content=html_content)
+
+
+@router.get(
     "/export/routes-csv",
     summary="Xuất kế hoạch lộ trình điều xe sang tệp CSV",
 )

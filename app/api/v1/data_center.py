@@ -116,8 +116,9 @@ def list_import_batches(db: Session = Depends(get_db)):
 
 
 @router.get("/imports/{batch_id}", response_model=UnifiedResponse[Dict[str, Any]])
+@router.get("/imports/{batch_id}/sheets", response_model=UnifiedResponse[Dict[str, Any]])
 def get_import_batch_detail(batch_id: str, db: Session = Depends(get_db)):
-    """Fetch complete detail of an import batch including all sheets, profiles and mappings."""
+    """Fetch complete detail of an import batch including all sheets, profiles and mappings (Chapter 7.1)."""
     batch = db.get(ImportBatch, batch_id)
     if not batch:
         raise EntityNotFoundException("ImportBatch", batch_id)
