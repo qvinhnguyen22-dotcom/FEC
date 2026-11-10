@@ -56,6 +56,17 @@ from app.schemas.data_center import (
     DatasetVersionSummary,
     DatasetDetailResponse,
 )
+from app.schemas.flood import (
+    FloodSeverity,
+    SEVERITY_COLORS,
+    ProviderMetadata,
+    ForecastRequest,
+    SegmentPrediction,
+    ForecastResponse,
+    FloodLocationSummary,
+    FloodObservationItem,
+    RealtimeMapResponse,
+)
 
 __all__ = [
     "ProvenanceLabel",

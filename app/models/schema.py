@@ -181,6 +181,7 @@ class RoadSegment(Base):
 
     # Relationships
     flood_predictions = relationship("FloodPrediction", back_populates="road_segment")
+    flood_locations = relationship("FloodLocation", back_populates="road_segment")
 
 
 class FleetVehicle(Base):
@@ -269,6 +270,49 @@ class FloodPrediction(Base):
     # Relationships
     scenario = relationship("Scenario", back_populates="flood_predictions")
     road_segment = relationship("RoadSegment", back_populates="flood_predictions")
+
+
+class FloodLocation(Base):
+    """Specific urban flood observation point, monitoring gauge, or vulnerable location."""
+    __tablename__ = "flood_locations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    segment_id = Column(String(36), ForeignKey("road_segments.id", ondelete="SET NULL"), nullable=True)
+    name = Column(String(128), nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    elevation_m = Column(Float, default=1.2, nullable=False)
+    district = Column(String(64), default="Quận 7", nullable=False)
+    ward = Column(String(64), nullable=True)
+    critical_threshold_cm = Column(Float, default=35.0, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    road_segment = relationship("RoadSegment", back_populates="flood_locations")
+    observations = relationship("FloodObservation", back_populates="location", cascade="all, delete-orphan")
+
+
+class FloodObservation(Base):
+    """Historical or real-time ground flood observation sensor reading."""
+    __tablename__ = "flood_observations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    location_id = Column(String(36), ForeignKey("flood_locations.id", ondelete="CASCADE"), nullable=False)
+    timestamp = Column(DateTime(timezone=True), nullable=False)
+    rainfall_accum_1h_mm = Column(Float, default=0.0, nullable=False)
+    rainfall_accum_3h_mm = Column(Float, default=0.0, nullable=False)
+    tide_level_m = Column(Float, default=1.0, nullable=False)
+    water_depth_cm = Column(Float, default=0.0, nullable=False)
+    severity_level = Column(String(32), default="GREEN_SAFE", nullable=False)
+    source_type = Column(String(32), default="OBSERVED", nullable=False)  # OBSERVED vs SYNTHETIC
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_flood_obs_location_timestamp", "location_id", "timestamp"),
+    )
+
+    # Relationships
+    location = relationship("FloodLocation", back_populates="observations")
 
 
 # ==============================================================================

@@ -75,6 +75,16 @@ def create_application() -> FastAPI:
             content = f.read()
         return HTMLResponse(content=content)
 
+    @app.get("/flood-map", response_class=HTMLResponse, tags=["Frontend"])
+    def flood_map_ui():
+        """Serve the interactive Real-time Flood Intelligence GIS Map."""
+        template_path = os.path.join(settings.PROJECT_ROOT, "app", "templates", "flood_map.html")
+        if not os.path.exists(template_path):
+            return HTMLResponse("<h1>Flood Map UI not found</h1>", status_code=404)
+        with open(template_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        return HTMLResponse(content=content)
+
     @app.get("/", tags=["Root"])
     def root():
         return {
@@ -83,6 +93,7 @@ def create_application() -> FastAPI:
             "status": "ONLINE",
             "docs": "/docs",
             "datacenter_ui": "/datacenter",
+            "flood_map_ui": "/flood-map",
             "api_v1": settings.API_V1_STR
         }
 

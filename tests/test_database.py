@@ -46,6 +46,8 @@ def test_all_17_tables_exist(db_session):
         "emergency_stations",
         "scenarios",
         "flood_predictions",
+        "flood_locations",
+        "flood_observations",
         "optimization_runs",
         "dispatch_plans",
         "economic_ledgers",
