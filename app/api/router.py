@@ -12,6 +12,8 @@ from app.api.v1.economics import router as economics_router
 from app.api.v1.optimization import router as optimization_router
 from app.api.v1.ai import router as ai_router
 from app.api.v1.scenarios import router as scenarios_router
+from app.api.v1.governance import router as governance_router
+from app.api.v1.reports import router as reports_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
@@ -24,3 +26,5 @@ api_v1_router.include_router(economics_router)
 api_v1_router.include_router(optimization_router)
 api_v1_router.include_router(ai_router)
 api_v1_router.include_router(scenarios_router)
+api_v1_router.include_router(governance_router)
+api_v1_router.include_router(reports_router)

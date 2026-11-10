@@ -58,6 +58,14 @@ from app.schemas.scenario import (
     ScenarioMetricItem,
     ScenarioComparisonResponse,
 )
+from app.schemas.governance import (
+    ApprovalAction,
+    ApprovalStatus,
+    PlanApprovalRequest,
+    PlanApprovalResponse,
+    AuditLogEntry,
+    DashboardMetricsResponse,
+)
 from app.schemas.data_center import (
     ColumnProfile,
     SheetProfile,
@@ -179,4 +187,10 @@ __all__ = [
     "ScenarioComparisonRequest",
     "ScenarioMetricItem",
     "ScenarioComparisonResponse",
+    "ApprovalAction",
+    "ApprovalStatus",
+    "PlanApprovalRequest",
+    "PlanApprovalResponse",
+    "AuditLogEntry",
+    "DashboardMetricsResponse",
 ]

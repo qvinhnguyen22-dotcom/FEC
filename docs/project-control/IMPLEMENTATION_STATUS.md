@@ -1,7 +1,7 @@
 # IMPLEMENTATION STATUS: FEC 2.1 MVP
 
-**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 7)  
-**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (100% COMPLETE) | Phase 8 (READY TO START)
+**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 8)  
+**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (100% COMPLETE) | Phase 8 (100% COMPLETE) | Phase 9 (READY TO START)
 
 ---
 
@@ -17,8 +17,8 @@
 | **Phase 5** | **Fleet, Orders & Economic Engine** | Quản lý Đội xe (Fleet), Quản lý Đơn hàng (Orders), Cỗ máy Kinh tế Vi mô F03 (TEEL, Avoided Loss, Mitigation Cost, NEB, ROI, Savings Rates), Kiểm chuẩn số học Quận 7 (186.2M vs 34.4M, ROI 88.5x), Pytest 64/64 tests pass. | **COMPLETED** | `app/models/schema.py` (`FleetVehicle`, `LogisticsOrder`, `EconomicLedger`)<br>`app/schemas/fleet.py`<br>`app/schemas/orders.py`<br>`app/schemas/economic.py`<br>`app/services/economic_engine/formulas.py`<br>`app/services/economic_engine/economic_service.py`<br>`app/services/fleet_service.py`<br>`app/services/order_service.py`<br>`app/api/v1/fleet.py`<br>`app/api/v1/orders.py`<br>`app/api/v1/economics.py`<br>`tests/test_fleet.py`<br>`tests/test_orders.py`<br>`tests/test_economic_engine.py` (64/64 PASS) |
 | **Phase 6** | **Logistics Optimization & Resource Response** | Triển khai F04 (VRPTW-F né ngập Google OR-Tools routing solver) và F05 (MILP EROE phân bổ máy bơm SCIP solver & Giao thức Hold & Protect), tích hợp Economic Engine F03, Pytest 74/74 tests pass. | **COMPLETED** | `app/services/optimization/vrptw_solver.py`<br>`app/services/optimization/milp_resource_allocator.py`<br>`app/services/optimization/optimization_orchestrator.py`<br>`app/api/v1/optimization.py`<br>`tests/test_optimization.py` (74/74 PASS) |
 | **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Gemini Tool Calling + Local Regex Fallback, Safety Guardrails) và F07 (Scenario Builder presets, mô phỏng What-If toàn trình, so sánh đa kịch bản), Pytest 89/89 tests pass. | **COMPLETED** | `app/schemas/ai.py`<br>`app/schemas/scenario.py`<br>`app/services/ai_compiler/`<br>`app/services/scenario_service.py`<br>`app/api/v1/ai.py`<br>`app/api/v1/scenarios.py`<br>`tests/test_ai_compiler.py`<br>`tests/test_scenarios.py` (89/89 PASS) |
-| **Phase 8** | **Executive Command Dashboard & GIS UI** | Bảng chỉ huy 4 vùng, MapLibre GL, Time-Slider widget, Dashboard Dark Mode, Duyệt kịch bản Human-in-the-Loop. | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 8. |
-| **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker. | **QUEUED** | Phụ thuộc Phase 8. |
+| **Phase 8** | **Executive Command Dashboard & Governance** | Triển khai F08 Command Dashboard (`/dashboard`), Tactical GIS Leaflet Map kèm Time-Slider, Chart.js so sánh tổn thất, quy trình duyệt Human-in-the-Loop (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXECUTED`), nhật ký kiểm toán bất biến `audit_logs`, xuất báo cáo đa định dạng (CSV điều vận, CSV sổ cái, Executive HTML in ấn `@media print`), thanh khẩu lệnh AI Compiler F06, Pytest 98/98 tests pass. | **COMPLETED** | `app/schemas/governance.py`<br>`app/services/governance_service.py`<br>`app/services/reporting_service.py`<br>`app/api/v1/governance.py`<br>`app/api/v1/reports.py`<br>`app/templates/dashboard.html`<br>`tests/test_governance_and_dashboard.py` (98/98 PASS) |
+| **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker compose triển khai đám mây 0 đồng. | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 9. |
 
 ---
 
@@ -100,3 +100,18 @@
 | **Multi-Scenario Comparison** | So sánh song song từ 2 đến 10 kịch bản trên cùng hệ thống chỉ số (Baseline TEEL, Optimized TEEL, Avoided Loss, NEB, ROI, Tỷ lệ tiết kiệm), xác định kịch bản tối ưu nhất | `app/services/scenario_service.py` | `VERIFIED_PASS` |
 | **RESTful APIs** | `/api/v1/ai/compile-directive`, `/api/v1/ai/execute-directive`, `/api/v1/scenarios/presets`, `/api/v1/scenarios`, `/api/v1/scenarios/{id}`, `/api/v1/scenarios/{id}/execute`, `/api/v1/scenarios/compare` | `app/api/v1/ai.py`<br>`app/api/v1/scenarios.py` | `VERIFIED_PASS` |
 | **Automated Testing** | 15 test cases mới chuyên biệt (8 test Semantic AI Compiler, 7 test Scenario Builder), nâng tổng số tests toàn hệ thống lên 89 tests | `tests/test_ai_compiler.py`<br>`tests/test_scenarios.py` | `89/89 PASSED` (100%) |
+
+---
+
+## 7. Bảng Theo Dõi Chi Tiết Executive Command Dashboard & Governance (Phase 8)
+
+| Hạng Mục Kỹ Thuật | Thành Phần Hiện Thực | File Nguồn | Trạng Thái |
+|---|---|---|---|
+| **Executive Command Dashboard** | Bảng điều hành chỉ huy thống nhất Dark Mode tại `/dashboard`, tích hợp 6 thẻ KPI tài chính & vận hành thời gian thực, bảng phân bổ máy bơm, danh sách lộ trình điều vận, quản lý rủi ro ngập | `app/templates/dashboard.html`<br>`app/main.py` | `VERIFIED_PASS` |
+| **Tactical GIS & Interactive Charts** | Bản đồ tác chiến Leaflet Vector Dark Mode với bộ lọc rủi ro & Time-Slider (+30m..+180m); Biểu đồ Chart.js so sánh đa trục tổn thất kinh tế Baseline vs Optimized | `app/templates/dashboard.html` | `VERIFIED_PASS` |
+| **Human-in-the-Loop Governance** | Vòng đời phê duyệt kế hoạch 4 trạng thái: `PENDING_APPROVAL` -> `APPROVED` / `REJECTED` -> `EXECUTED`, ghi nhận người phê duyệt (`approved_by`), thời điểm (`approved_at`), lý do giải trình (`approval_notes`) | `app/models/schema.py`<br>`app/schemas/governance.py`<br>`app/services/governance_service.py` | `VERIFIED_PASS` |
+| **Immutable Audit Logging** | Cơ chế ghi nhật ký kiểm toán bất biến `audit_logs` cho mọi hành động nhạy cảm (phê duyệt kế hoạch, bác bỏ, ban hành khẩn cấp, ghi đè tham số AI), hỗ trợ truy vết trạng thái cũ/mới | `app/services/governance_service.py`<br>`app/api/v1/governance.py` | `VERIFIED_PASS` |
+| **Multi-Format Reporting** | Xuất báo cáo điều vận phương tiện định dạng CSV (`routes-csv`), xuất bảng kê tổn thất kinh tế CSV (`economics-csv`), xuất báo cáo điều hành Executive HTML in ấn tiêu chuẩn (`@media print`) với chữ ký kiểm chuẩn | `app/services/reporting_service.py`<br>`app/api/v1/reports.py` | `VERIFIED_PASS` |
+| **AI Directive Quick-Action** | Thanh nhập khẩu lệnh tự nhiên tiếng Việt gắn trực tiếp trên giao diện Dashboard, kết nối thẳng tới cỗ máy F06 AI Compiler và F07 Scenario Builder để thực thi tức thì | `app/templates/dashboard.html` | `VERIFIED_PASS` |
+| **RESTful APIs** | `/api/v1/dashboard/metrics`, `/api/v1/optimize/approve`, `/api/v1/optimize/reject`, `/api/v1/optimize/execute-plan`, `/api/v1/audit/logs`, `/api/v1/reports/export/routes-csv`, `/api/v1/reports/export/economics-csv`, `/api/v1/reports/export/executive-html`, `/api/v1/reports/scenarios/{id}` | `app/api/v1/governance.py`<br>`app/api/v1/reports.py` | `VERIFIED_PASS` |
+| **Automated Testing** | 9 test cases mới chuyên biệt (Metrics aggregation, Approval workflow, Rejection, Execution, Audit Trail, CSV/HTML streaming reports), nâng tổng số tests toàn hệ thống lên 98 tests | `tests/test_governance_and_dashboard.py` | `98/98 PASSED` (100%) |

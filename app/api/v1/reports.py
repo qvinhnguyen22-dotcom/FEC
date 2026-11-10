@@ -1,0 +1,94 @@
+# -*- coding: utf-8 -*-
+"""API Router for Reports & Data Export (CSV, Executive Printable HTML, Scenario Reports)."""
+
+from typing import Optional
+from fastapi import APIRouter, Depends, Query, Response, status, HTTPException
+from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.api.dependencies import require_role
+from app.schemas.auth import UserRole
+from app.schemas.common import UnifiedResponse
+from app.services.reporting_service import ReportingService
+from app.services.scenario_service import ScenarioService
+
+router = APIRouter(prefix="/reports", tags=["F08 - Reporting & Data Export"])
+
+
+@router.get(
+    "/export/routes-csv",
+    summary="Xuất kế hoạch lộ trình điều xe sang tệp CSV",
+)
+def export_routes_csv_endpoint(
+    run_id: Optional[str] = Query(None, description="Mã đợt chạy cần xuất (mặc định lấy đợt mới nhất)"),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role(UserRole.ADMIN, UserRole.DISPATCHER, UserRole.CFO, UserRole.WH_MGR, UserRole.EMERGENCY)),
+):
+    """Xuất danh sách lộ trình, tài xế, trạm dừng và thời gian khởi hành sang định dạng CSV."""
+    service = ReportingService(db)
+    csv_content = service.export_dispatch_routes_csv(run_id)
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=fec_dispatch_routes_{run_id or 'latest'}.csv"},
+    )
+
+
+@router.get(
+    "/export/economics-csv",
+    summary="Xuất sổ cái hạch toán kinh tế vi mô sang tệp CSV",
+)
+def export_economics_csv_endpoint(
+    ledger_id: Optional[str] = Query(None, description="Mã sổ cái cần xuất"),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role(UserRole.ADMIN, UserRole.DISPATCHER, UserRole.CFO)),
+):
+    """Xuất các chỉ số tài chính (TEEL, Avoided Loss, NEB, ROI) sang định dạng CSV kiểm toán."""
+    service = ReportingService(db)
+    csv_content = service.export_economic_ledger_csv(ledger_id)
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=fec_economic_ledger_{ledger_id or 'all'}.csv"},
+    )
+
+
+@router.get(
+    "/export/executive-html",
+    response_class=HTMLResponse,
+    summary="Xuất báo cáo tài chính kiểm toán hoàn chỉnh (Bản in PDF / Trình chiếu)",
+)
+def export_executive_html_endpoint(
+    run_id: Optional[str] = Query(None, description="Mã đợt chạy cần xuất"),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role(UserRole.ADMIN, UserRole.DISPATCHER, UserRole.CFO, UserRole.WH_MGR, UserRole.EMERGENCY)),
+):
+    """
+    Tạo trang HTML báo cáo chỉ huy điều hành cao cấp định dạng chuẩn in ấn (Print CSS).
+    Người dùng có thể bấm Ctrl+P / In để lưu thành PDF hoàn chỉnh có chữ ký của Dispatcher và CFO.
+    """
+    service = ReportingService(db)
+    html_content = service.export_executive_summary_html(run_id)
+    return HTMLResponse(content=html_content)
+
+
+@router.get(
+    "/scenarios/{scenario_id}",
+    summary="Lấy báo cáo tổng hợp chi tiết kịch bản mô phỏng",
+)
+def get_scenario_report_endpoint(
+    scenario_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role(UserRole.ADMIN, UserRole.DISPATCHER, UserRole.CFO)),
+):
+    """Truy xuất báo cáo chi tiết về một kịch bản kèm lịch sử các đợt chạy và sổ cái hạch toán."""
+    scenario_service = ScenarioService(db)
+    try:
+        sc = scenario_service.get_scenario(scenario_id)
+        return UnifiedResponse(
+            data=sc,
+            message="Tải báo cáo kịch bản thành công.",
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

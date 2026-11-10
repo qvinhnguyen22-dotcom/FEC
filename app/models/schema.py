@@ -340,6 +340,10 @@ class OptimizationRun(Base):
     scenario_id = Column(String(36), ForeignKey("scenarios.id"), nullable=False)
     solver_status = Column(String(32), nullable=False)  # OPTIMAL, FEASIBLE, INFEASIBLE, TIMEOUT
     solve_time_ms = Column(Integer, nullable=False)
+    approval_status = Column(String(32), default="PENDING_APPROVAL", nullable=False)  # PENDING_APPROVAL, APPROVED, REJECTED, EXECUTED
+    approved_by = Column(String(64), nullable=True)
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    approval_notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships
