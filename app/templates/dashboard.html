@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FEC 2.1 — Bảng Chỉ Huy Điều Hành Kinh Tế Ngập Lụt Đô Thị (Executive Command Dashboard)</title>
+  <title>FLOOD ECONOMIC COMMANDER (FEC 2.1) — Bảng Chỉ Huy Điều Hành Kinh Tế Ngập Lụt Đô Thị</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Leaflet CSS & JS CDN -->
@@ -14,542 +14,846 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
-    .tactical-map { height: 420px; width: 100%; background: #0b1120; border-radius: 8px; }
+    body { background-color: #060b19; }
+    .tactical-map { height: 440px; width: 100%; background: #0b1120; border-radius: 10px; }
     .pulse-marker {
-      box-shadow: 0 0 0 rgba(239, 68, 68, 0.4);
+      box-shadow: 0 0 0 rgba(239, 68, 68, 0.5);
       animation: pulse 2s infinite;
     }
     @keyframes pulse {
       0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
       100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
     }
     .leaflet-popup-content-wrapper {
-      background: #131d33;
+      background: #0f172a;
       color: #f1f5f9;
-      border: 1px solid #334155;
+      border: 1px solid #1e293b;
       border-radius: 8px;
     }
-    .leaflet-popup-tip { background: #131d33; }
+    .leaflet-popup-tip { background: #0f172a; }
     /* Scrollbar styling */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #070d1e; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .sidebar-link:hover { background: rgba(30, 41, 59, 0.6); }
+    .sidebar-active { background: rgba(37, 99, 235, 0.2); border-left: 3px solid #3b82f6; color: #93c5fd; }
   </style>
 </head>
-<body class="bg-[#0b1120] text-slate-100 min-h-screen flex flex-col font-sans">
+<body class="bg-[#060b19] text-slate-100 min-h-screen flex flex-row font-sans overflow-x-hidden">
 
-  <!-- TOP APP HEADER -->
-  <header class="border-b border-slate-800 bg-[#0f172a]/95 backdrop-blur h-16 flex items-center justify-between px-6 sticky top-0 z-50">
-    <div class="flex items-center space-x-3">
-      <div class="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center font-black text-white shadow-lg shadow-blue-500/20">
-        FEC
+  <!-- ========================================================================= -->
+  <!-- 1. ENTERPRISE SIDEBAR NAVIGATION (LEFT COLUMN - 256px)                     -->
+  <!-- ========================================================================= -->
+  <aside class="w-64 bg-[#081024] border-r border-slate-800/90 flex flex-col shrink-0 min-h-screen sticky top-0 h-screen z-40 hidden md:flex">
+    <!-- Brand Logo Crest -->
+    <div class="p-4 border-b border-slate-800/80 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 flex items-center justify-center font-black text-white shadow-lg shadow-blue-500/25 border border-blue-400/30">
+        <i data-lucide="waves" class="w-5 h-5 text-white"></i>
       </div>
       <div>
-        <h1 class="text-base font-bold text-white tracking-wide flex items-center gap-2">
-          FLOOD ECONOMIC COMMANDER
-          <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-            LIVE — QUẬN 7, TP.HCM
-          </span>
-        </h1>
-        <p class="text-xs text-slate-400">Trung Tâm Chỉ Huy Điều Hành Logistics & Tài Chính Ngập Lụt Đô Thị</p>
+        <div class="text-sm font-extrabold text-white tracking-wider flex items-center gap-1.5">
+          FEC <span class="text-blue-400 text-xs font-mono font-bold">2.1</span>
+        </div>
+        <div class="text-[10px] text-slate-400 font-medium leading-tight">FLOOD ECONOMIC COMMANDER</div>
       </div>
     </div>
 
-    <!-- Navigation Links -->
-    <nav class="hidden md:flex items-center space-x-1 text-xs font-medium">
-      <a href="/dashboard" class="px-3 py-1.5 rounded-md bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center gap-1.5 font-semibold">
-        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Bảng Chỉ Huy
+    <!-- Navigation Menu Items -->
+    <nav class="flex-1 px-3 py-4 space-y-1 text-xs overflow-y-auto">
+      <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">Phân Hệ Tác Chiến</div>
+
+      <!-- Item 1: Bảng Chỉ Huy (Active) -->
+      <a href="/dashboard" class="sidebar-active flex items-center gap-3 px-3 py-2.5 rounded-lg text-white font-semibold transition group">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 text-blue-400"></i>
+        <span>Bảng Chỉ Huy</span>
       </a>
-      <a href="/flood-map" class="px-3 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 flex items-center gap-1.5 transition">
-        <i data-lucide="map" class="w-3.5 h-3.5"></i> Bản Đồ Ngập
+
+      <!-- Item 2: Data Center (F01) -->
+      <a href="/datacenter" class="sidebar-link flex items-center justify-between px-3 py-2.5 rounded-lg text-slate-300 font-medium transition group">
+        <div class="flex items-center gap-3">
+          <i data-lucide="database" class="w-4 h-4 text-cyan-400"></i>
+          <span>Data Center (F01)</span>
+        </div>
+        <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-600 text-white shadow-sm">NEW</span>
       </a>
-      <a href="/datacenter" class="px-3 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 flex items-center gap-1.5 transition">
-        <i data-lucide="database" class="w-3.5 h-3.5"></i> Data Center
+
+      <!-- Item 3: Bản Đồ Ngập (F02) -->
+      <a href="/flood-map" class="sidebar-link flex items-center justify-between px-3 py-2.5 rounded-lg text-slate-300 font-medium transition group">
+        <div class="flex items-center gap-3">
+          <i data-lucide="map" class="w-4 h-4 text-emerald-400"></i>
+          <span>Bản Đồ Ngập (F02)</span>
+        </div>
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition"></i>
       </a>
-      <a href="/docs" target="_blank" class="px-3 py-1.5 rounded-md hover:bg-slate-800 text-slate-300 flex items-center gap-1.5 transition">
-        <i data-lucide="code" class="w-3.5 h-3.5"></i> API Swagger
+
+      <!-- Item 4: Phân Tích Kinh Tế (F03) -->
+      <a href="#zone-economics" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 font-medium transition">
+        <i data-lucide="trending-down" class="w-4 h-4 text-rose-400"></i>
+        <span>Phân tích kinh tế (F03)</span>
+      </a>
+
+      <!-- Item 5: Tối Ưu Logistics (F04) -->
+      <a href="#tab-fleet" onclick="switchTab('tab-fleet')" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 font-medium transition">
+        <i data-lucide="truck" class="w-4 h-4 text-amber-400"></i>
+        <span>Tối ưu Logistics (F04)</span>
+      </a>
+
+      <!-- Item 6: Phân Bổ Nguồn Lực (F05) -->
+      <a href="#tab-resources" onclick="switchTab('tab-resources')" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 font-medium transition">
+        <i data-lucide="boxes" class="w-4 h-4 text-indigo-400"></i>
+        <span>Phân bổ nguồn lực (F05)</span>
+      </a>
+
+      <!-- Item 7: AI Decision Assistant (F06) -->
+      <a href="#zone-semantic-ai" onclick="document.getElementById('prompt-input').focus()" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 font-medium transition">
+        <i data-lucide="sparkles" class="w-4 h-4 text-blue-400"></i>
+        <span>AI Decision Assistant (F06)</span>
+      </a>
+
+      <!-- Item 8: Kịch Bản Mô Phỏng (F07) -->
+      <a href="#zone-sandbox" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 font-medium transition">
+        <i data-lucide="sliders" class="w-4 h-4 text-purple-400"></i>
+        <span>Kịch bản mô phỏng (F07)</span>
+      </a>
+
+      <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-4 mb-2">Hệ Thống & Báo Cáo</div>
+
+      <!-- Item 9: Báo Cáo & Thống Kê -->
+      <button onclick="openExportModal()" class="w-full sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 font-medium transition text-left">
+        <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
+        <span>Báo cáo & Thống kê</span>
+      </button>
+
+      <!-- Item 10: API Swagger -->
+      <a href="/docs" target="_blank" class="sidebar-link flex items-center justify-between px-3 py-2.5 rounded-lg text-slate-300 font-medium transition">
+        <div class="flex items-center gap-3">
+          <i data-lucide="code-2" class="w-4 h-4 text-slate-400"></i>
+          <span>API Swagger</span>
+        </div>
+        <i data-lucide="external-link" class="w-3 h-3 text-slate-400"></i>
       </a>
     </nav>
 
-    <!-- Header Actions -->
-    <div class="flex items-center space-x-3">
-      <button onclick="refreshDashboard()" id="btn-refresh" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded border border-slate-700 flex items-center gap-1.5 transition">
-        <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refresh-icon"></i> Làm mới
-      </button>
-      <button onclick="openExportModal()" class="px-3 py-1.5 bg-indigo-600/30 hover:bg-indigo-600/40 text-indigo-300 text-xs font-medium rounded border border-indigo-500/40 flex items-center gap-1.5 transition">
-        <i data-lucide="download" class="w-3.5 h-3.5"></i> Xuất Báo Cáo
-      </button>
-      <div class="border-l border-slate-800 pl-3 flex items-center gap-2">
-        <span class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold text-xs text-blue-400 border border-slate-600">
-          DISP
-        </span>
-        <div class="text-left hidden sm:block">
-          <div class="text-xs font-semibold text-slate-200">Trưởng Ca Q7</div>
-          <div class="text-[10px] text-slate-400">DISPATCHER / CFO</div>
-        </div>
+    <!-- Sidebar Bottom Skyline Badge -->
+    <div class="p-3 m-3 bg-[#0c1630] border border-slate-800 rounded-xl text-center space-y-1 shadow-inner">
+      <div class="text-[11px] font-bold text-blue-300 flex items-center justify-center gap-1.5">
+        <i data-lucide="building-2" class="w-3.5 h-3.5 text-blue-400"></i>
+        TP. Hồ Chí Minh
       </div>
+      <div class="text-[9px] text-slate-400 leading-tight">Thành phố thông minh<br>Chủ động ứng phó — Phát triển bền vững</div>
+      <div class="text-[9px] text-blue-400 font-mono pt-1 border-t border-slate-800/80">FEC 2.1.0 | HCMUTE 2026</div>
     </div>
-  </header>
+  </aside>
 
-  <!-- MAIN DASHBOARD CONTENT -->
-  <main class="flex-1 p-6 space-y-6 max-w-[1600px] w-full mx-auto">
+  <!-- ========================================================================= -->
+  <!-- 2. MAIN WORKSPACE CONTENT CONTAINER (FLEX-1)                              -->
+  <!-- ========================================================================= -->
+  <div class="flex-1 flex flex-col min-w-0 bg-[#060b19]">
 
-    <!-- ZONE 1: SEMANTIC AI DIRECTIVE PROMPT BAR (F06) -->
-    <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-xl">
-      <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-2 text-xs font-bold text-blue-400 uppercase tracking-wider">
-          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
-          Trợ Lý Ngữ Nghĩa Chỉ Huy (Semantic AI Compiler — F06)
-        </div>
-        <span class="text-[11px] text-slate-400 flex items-center gap-1">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Gemini Flash & Local Regex Engine
-        </span>
-      </div>
-
-      <div class="flex flex-col sm:flex-row gap-2">
-        <div class="relative flex-1">
-          <input
-            type="text"
-            id="prompt-input"
-            placeholder="Nhập khẩu lệnh tiếng Việt: 'Ưu tiên giao đơn hàng Bệnh viện Q7 trước 16h30, ngân sách 10 triệu, ngập quá 25cm dừng chờ...'"
-            class="w-full bg-[#0b1120] border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
-            onkeydown="if(event.key === 'Enter') executeSemanticPrompt(false)"
-          />
-          <button
-            onclick="clearPrompt()"
-            class="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300 text-xs"
-            title="Xóa"
-          >✕</button>
-        </div>
-        <div class="flex gap-2">
-          <button
-            onclick="executeSemanticPrompt(false)"
-            id="btn-compile"
-            class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 flex items-center gap-1.5 transition whitespace-nowrap"
-          >
-            <i data-lucide="cpu" class="w-4 h-4 text-blue-400"></i> Biên Dịch
-          </button>
-          <button
-            onclick="executeSemanticPrompt(true)"
-            id="btn-execute-prompt"
-            class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg shadow-lg shadow-blue-500/25 flex items-center gap-1.5 transition whitespace-nowrap"
-          >
-            <i data-lucide="play" class="w-4 h-4"></i> Thực Thi Lệnh
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Prompt Suggestions Chips -->
-      <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-800/80 text-xs">
-        <span class="text-slate-400 text-[11px] font-medium">Gợi ý lệnh mẫu:</span>
-        <button onclick="setPrompt('Ưu tiên giao đơn hàng Bệnh viện Quận 7 trước 16h30, cấp ngân sách tối đa 5 triệu đồng, ngập quá 25cm cho dừng chờ.')" class="px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition text-[11px]">
-          🏥 Đơn Bệnh viện Q7 trước 16h30
-        </button>
-        <button onclick="setPrompt('Ưu tiên đơn hàng giá trị cao tại vùng ngập nặng, không vượt ngân sách 20 triệu.')" class="px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition text-[11px]">
-          💎 Đơn giá trị cao (Ngân sách 20tr)
-        </button>
-        <button onclick="setPrompt('Điều phối máy bơm di động và nhân sự ứng cứu các kho xung yếu, trần ngân sách 15 triệu.')" class="px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition text-[11px]">
-          🚒 Bơm di động & cứu hộ kho 15tr
-        </button>
-        <button onclick="setPrompt('Tình hình ngập sâu nguy hiểm, kích hoạt khẩn cấp hold and protect khóa toàn bộ xe xuất bến.')" class="px-2.5 py-1 rounded-full bg-rose-950/40 hover:bg-rose-900/40 text-rose-300 border border-rose-800/50 transition text-[11px]">
-          ⛔ Khẩn cấp: Hold & Protect
-        </button>
-      </div>
-
-      <!-- Directive Result Drawer / Banner -->
-      <div id="ai-result-banner" class="hidden mt-3 p-3 bg-[#0b1120] border border-blue-500/30 rounded-lg text-xs space-y-1.5">
-        <div class="flex items-center justify-between">
-          <div class="font-bold text-blue-400 flex items-center gap-1.5">
-            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-            <span id="ai-res-intent">LOGISTICS_DISPATCH_OVERRIDE</span>
-          </div>
-          <span id="ai-res-provenance" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-            [LOCAL_RULE_BASED_FALLBACK]
-          </span>
-        </div>
-        <p id="ai-res-explanation" class="text-slate-300 leading-relaxed"></p>
-        <div id="ai-res-guardrails" class="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
-          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Đã vượt qua kiểm duyệt an toàn ngữ nghĩa và ngân sách.
-        </div>
-      </div>
-    </div>
-
-    <!-- ZONE 2: EXECUTIVE KPI METRIC CARDS (ROW OF 6 CARDS) -->
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-
-      <!-- Card 1: Peak Flood Depth -->
-      <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-lg flex flex-col justify-between">
-        <div class="text-[11px] font-semibold uppercase text-slate-400 tracking-wider flex items-center justify-between">
-          <span>Ngập Đỉnh (Nowcast)</span>
-          <i data-lucide="waves" class="w-4 h-4 text-rose-400"></i>
-        </div>
-        <div class="my-2">
-          <div class="text-2xl font-black text-rose-400" id="kpi-peak-depth">38.5 cm</div>
-          <div class="text-[11px] font-medium text-rose-300/80" id="kpi-risk-badge">CẤP ĐỎ NGUY CẤP</div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5" id="kpi-tide-subtext">
-          Triều Phú An: +1.68m
-        </div>
-      </div>
-
-      <!-- Card 2: Baseline TEEL -->
-      <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-lg flex flex-col justify-between">
-        <div class="text-[11px] font-semibold uppercase text-slate-400 tracking-wider flex items-center justify-between">
-          <span>Tổn Thất Cơ Sở (Base)</span>
-          <i data-lucide="trending-down" class="w-4 h-4 text-amber-400"></i>
-        </div>
-        <div class="my-2">
-          <div class="text-2xl font-black text-slate-100" id="kpi-base-teel">186.2 tr</div>
-          <div class="text-[11px] font-medium text-slate-400">Không can thiệp (Passive)</div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5">
-          Vận tải: 95.2tr | Kho: 91.0tr
-        </div>
-      </div>
-
-      <!-- Card 3: Optimized TEEL -->
-      <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-lg flex flex-col justify-between">
-        <div class="text-[11px] font-semibold uppercase text-slate-400 tracking-wider flex items-center justify-between">
-          <span>Sau Tối Ưu (Opt)</span>
-          <i data-lucide="check-check" class="w-4 h-4 text-blue-400"></i>
-        </div>
-        <div class="my-2">
-          <div class="text-2xl font-black text-blue-400" id="kpi-opt-teel">34.4 tr</div>
-          <div class="text-[11px] font-medium text-blue-300">Đã né ngập & bơm kho</div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5">
-          Xăng vòng: 30.4tr | SLA: 4.0tr
-        </div>
-      </div>
-
-      <!-- Card 4: Avoided Loss -->
-      <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-lg flex flex-col justify-between">
-        <div class="text-[11px] font-semibold uppercase text-slate-400 tracking-wider flex items-center justify-between">
-          <span>Thiệt Hại Tránh Được</span>
-          <i data-lucide="shield" class="w-4 h-4 text-emerald-400"></i>
-        </div>
-        <div class="my-2">
-          <div class="text-2xl font-black text-emerald-400" id="kpi-avoided-loss">+151.8 tr</div>
-          <div class="text-[11px] font-medium text-emerald-300/80" id="kpi-savings-rate">Tiết kiệm 81.5%</div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5">
-          Chi phí phòng hộ: 1.715 tr
-        </div>
-      </div>
-
-      <!-- Card 5: Net Economic Benefit (NEB) & ROI -->
-      <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-lg flex flex-col justify-between">
-        <div class="text-[11px] font-semibold uppercase text-slate-400 tracking-wider flex items-center justify-between">
-          <span>Lợi Ích Ròng (NEB)</span>
-          <i data-lucide="coins" class="w-4 h-4 text-amber-300"></i>
-        </div>
-        <div class="my-2">
-          <div class="text-2xl font-black text-emerald-300" id="kpi-neb">150.1 tr</div>
-          <div class="text-[11px] font-bold text-amber-400 flex items-center gap-1" id="kpi-roi">
-            <i data-lucide="zap" class="w-3.5 h-3.5"></i> ROI: 88.5x
-          </div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5">
-          Net Savings: 80.6%
-        </div>
-      </div>
-
-      <!-- Card 6: Approval Status -->
-      <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-lg flex flex-col justify-between">
-        <div class="text-[11px] font-semibold uppercase text-slate-400 tracking-wider flex items-center justify-between">
-          <span>Phê Duyệt Điều Hành</span>
-          <i data-lucide="user-check" class="w-4 h-4 text-indigo-400"></i>
-        </div>
-        <div class="my-2">
-          <div class="inline-block px-2.5 py-1 rounded text-xs font-bold" id="kpi-approval-badge">
-            PENDING_APPROVAL
-          </div>
-          <div class="text-[11px] text-slate-400 mt-1" id="kpi-approved-by">Chờ Trưởng Ca duyệt</div>
-        </div>
-        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5" id="kpi-approval-time">
-          Quyền: DISPATCHER / CFO
-        </div>
-      </div>
-
-    </div>
-
-    <!-- ZONE 3: DUAL TACTICAL PANELS (MAP & ANALYTICS) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-      <!-- Left Column: Spatial GIS Tactical Map (7 cols) -->
-      <div class="lg:col-span-7 bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-xl flex flex-col">
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-2">
-            <i data-lucide="map-pin" class="w-4 h-4 text-blue-400"></i>
-            <h2 class="text-sm font-bold text-white tracking-wide">Bản Đồ Chiến Thuật & Điều Phối Lộ Trình (GIS Layer)</h2>
-          </div>
-          <!-- Horizon Time-Slider -->
-          <div class="flex items-center gap-1 text-xs">
-            <span class="text-slate-400 text-[11px]">Dự báo:</span>
-            <div class="bg-[#0b1120] border border-slate-700 rounded p-0.5 flex gap-1">
-              <button onclick="setHorizon(30)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="30">+30m</button>
-              <button onclick="setHorizon(60)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="60">+60m</button>
-              <button onclick="setHorizon(90)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-bold bg-blue-600 text-white" data-hz="90">+90m (Đỉnh)</button>
-              <button onclick="setHorizon(120)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="120">+120m</button>
-              <button onclick="setHorizon(180)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="180">+180m</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Leaflet Map Container -->
-        <div id="tactical-map" class="tactical-map relative"></div>
-
-        <!-- Map Legend -->
-        <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-300 mt-3 pt-2 border-t border-slate-800">
-          <div class="flex items-center gap-4">
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> An toàn (&lt;10cm)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span> Cảnh báo (10-25cm)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-orange-500"></span> Nguy cơ (25-35cm)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600 pulse-marker"></span> Ngập sâu (&ge;35cm)</span>
-          </div>
-          <div class="flex items-center gap-3 text-slate-400">
-            <span>🏭 3 Kho Bãi</span>
-            <span>🚚 6 Xe Tải</span>
-            <span>📍 Tuyến Reroute</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Column: Financial Chart & What-If Sandbox (5 cols) -->
-      <div class="lg:col-span-5 space-y-6 flex flex-col justify-between">
-
-        <!-- Chart: Loss Comparison Bar -->
-        <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-xl">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i>
-              <h3 class="text-sm font-bold text-white">So Sánh Thiệt Hại Kinh Tế Vi Mô (VNĐ)</h3>
-            </div>
-            <span class="text-[10px] text-slate-400">Cỗ Máy F03</span>
-          </div>
-          <div class="h-44 relative">
-            <canvas id="lossChart"></canvas>
-          </div>
-        </div>
-
-        <!-- What-If Scenario Sandbox Quick Control (F07) -->
-        <div class="bg-[#131d33] border border-slate-700/80 rounded-xl p-4 shadow-xl">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i>
-              <h3 class="text-sm font-bold text-white">Sandbox Kịch Bản Mô Phỏng (F07)</h3>
-            </div>
-            <span class="text-[11px] text-indigo-400 font-semibold cursor-pointer hover:underline" onclick="openScenarioCompareModal()">
-              So Sánh Ma Trận →
-            </span>
-          </div>
-
-          <div class="space-y-3 text-xs">
-            <div>
-              <label class="text-slate-400 block mb-1 font-medium">Chọn Kịch Bản Khí Tượng Thủy Văn:</label>
-              <select id="scenario-select" onchange="onScenarioSelectChange()" class="w-full bg-[#0b1120] border border-slate-700 rounded px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500">
-                <option value="PRESET_Q7_HISTORIC_TIDE">Triều Cường Lịch Sử 20/10/2023 (Triều 1.68m, Mưa 85mm)</option>
-                <option value="PRESET_Q7_EXTREME_COMBO">Mưa Cực Đoan & Đỉnh Triều (Triều 1.80m, Mưa 150mm)</option>
-                <option value="PRESET_Q7_BUDGET_AUSTERITY">Cắt Giảm Ngân Sách Khẩn Cấp (Triều 1.65m, Trần 2tr)</option>
-              </select>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 text-[11px]">
-              <div class="bg-[#0b1120] p-2 rounded border border-slate-800">
-                <span class="text-slate-400 block">Lượng Mưa:</span>
-                <span class="font-bold text-blue-400" id="sb-rain">85.0 mm</span>
-              </div>
-              <div class="bg-[#0b1120] p-2 rounded border border-slate-800">
-                <span class="text-slate-400 block">Đỉnh Triều:</span>
-                <span class="font-bold text-blue-400" id="sb-tide">1.68 m</span>
-              </div>
-              <div class="bg-[#0b1120] p-2 rounded border border-slate-800">
-                <span class="text-slate-400 block">Trần Ngân Sách:</span>
-                <span class="font-bold text-emerald-400" id="sb-budget">10.0 tr</span>
-              </div>
-            </div>
-
-            <div class="flex gap-2 pt-1">
-              <button onclick="runScenarioSimulation()" id="btn-run-sim" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded flex items-center justify-center gap-1.5 shadow transition">
-                <i data-lucide="play-circle" class="w-4 h-4"></i> Chạy Mô Phỏng Toàn Trình
-              </button>
-              <button onclick="openScenarioCompareModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded border border-slate-700 transition" title="So Sánh Đa Kịch Bản">
-                <i data-lucide="git-compare" class="w-4 h-4 text-slate-400"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-    </div>
-
-    <!-- ZONE 4: OPERATIONAL DETAIL GRIDS (TABBED INTERFACE) -->
-    <div class="bg-[#131d33] border border-slate-700/80 rounded-xl shadow-xl overflow-hidden">
-      <!-- Tabs Navigation -->
-      <div class="border-b border-slate-800 bg-[#0f172a] px-4 flex space-x-6 text-xs font-bold">
-        <button onclick="switchTab('tab-fleet')" id="btn-tab-fleet" class="tab-btn py-3 border-b-2 border-blue-500 text-blue-400 flex items-center gap-2">
-          <i data-lucide="truck" class="w-4 h-4"></i> Kế Hoạch Điều Vận Đội Xe (VRPTW-F)
-        </button>
-        <button onclick="switchTab('tab-resources')" id="btn-tab-resources" class="tab-btn py-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
-          <i data-lucide="shield" class="w-4 h-4"></i> Phân Bổ Máy Bơm & Kho Bãi (MILP EROE)
-        </button>
-        <button onclick="switchTab('tab-orders')" id="btn-tab-orders" class="tab-btn py-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
-          <i data-lucide="package-check" class="w-4 h-4"></i> Giám Sát Đơn Hàng & SLA
-        </button>
-        <button onclick="switchTab('tab-audit')" id="btn-tab-audit" class="tab-btn py-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
-          <i data-lucide="history" class="w-4 h-4"></i> Nhật Ký Kiểm Toán (Audit Trail)
-        </button>
-      </div>
-
-      <!-- Tab 1: Fleet Plans -->
-      <div id="tab-fleet" class="tab-content p-4 overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead>
-            <tr class="text-slate-400 border-b border-slate-800 pb-2">
-              <th class="py-2">Mã Phương Tiện</th>
-              <th>Loại Xe</th>
-              <th>Tải Trọng / Giới Hạn Lội</th>
-              <th>Chiến Lược Điều Vận</th>
-              <th>Giờ Xuất Bến</th>
-              <th>Đơn Hàng Giao</th>
-              <th>Quãng Đường / Thời Gian</th>
-              <th>Rủi Ro Thủy Kích</th>
-            </tr>
-          </thead>
-          <tbody id="fleet-table-body" class="divide-y divide-slate-800/60 text-slate-300">
-            <!-- Dynamically populated -->
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Tab 2: Resources & Pumps -->
-      <div id="tab-resources" class="tab-content hidden p-4 overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead>
-            <tr class="text-slate-400 border-b border-slate-800 pb-2">
-              <th class="py-2">Tên Kho Bãi / Trung Tâm DC</th>
-              <th>Giá Trị Hàng Tồn Kho</th>
-              <th>Độ Sâu Ngập Dự Báo</th>
-              <th>Máy Bơm Di Động Cấp Phát</th>
-              <th>Nhân Lực Ứng Cứu</th>
-              <th>Chi Phí Phòng Hộ</th>
-              <th>Tổn Thất Ngăn Chặn Được</th>
-              <th>Lợi Ích Ròng (NEB Kho)</th>
-            </tr>
-          </thead>
-          <tbody id="resources-table-body" class="divide-y divide-slate-800/60 text-slate-300">
-            <!-- Dynamically populated -->
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Tab 3: Orders SLA -->
-      <div id="tab-orders" class="tab-content hidden p-4 overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead>
-            <tr class="text-slate-400 border-b border-slate-800 pb-2">
-              <th class="py-2">Mã Đơn Hàng</th>
-              <th>Khách Hàng (Mã Hóa NĐ13)</th>
-              <th>Mức Ưu Tiên</th>
-              <th>Giá Trị Đơn</th>
-              <th>Khung Giờ Giao</th>
-              <th>Hạn Chót SLA</th>
-              <th>Phạt Chậm Giờ</th>
-              <th>Trạng Thái Giao</th>
-            </tr>
-          </thead>
-          <tbody id="orders-table-body" class="divide-y divide-slate-800/60 text-slate-300">
-            <!-- Dynamically populated -->
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Tab 4: Audit Trail -->
-      <div id="tab-audit" class="tab-content hidden p-4 overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead>
-            <tr class="text-slate-400 border-b border-slate-800 pb-2">
-              <th class="py-2">Thời Gian (UTC)</th>
-              <th>Người Thao Tác (User)</th>
-              <th>Hành Động Kiểm Toán</th>
-              <th>Trạng Thái Cũ</th>
-              <th>Trạng Thái Mới / Quyết Định</th>
-            </tr>
-          </thead>
-          <tbody id="audit-table-body" class="divide-y divide-slate-800/60 text-slate-300 font-mono text-[11px]">
-            <!-- Dynamically populated -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ZONE 5: GOVERNANCE & ACTION BAR (HUMAN-IN-THE-LOOP) -->
-    <div class="bg-[#0f172a] border border-slate-700 rounded-xl p-4 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 sticky bottom-4 z-40 backdrop-blur-md">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-lg bg-indigo-900/60 border border-indigo-700/50 flex items-center justify-center text-indigo-400 font-bold">
-          <i data-lucide="shield-alert" class="w-5 h-5"></i>
+    <!-- TOP UTILITY COMMAND BAR -->
+    <header class="border-b border-slate-800/90 bg-[#0a1128]/95 backdrop-blur h-16 flex items-center justify-between px-6 sticky top-0 z-30 shadow-lg">
+      <div class="flex items-center space-x-3.5">
+        <!-- Mobile Menu Trigger -->
+        <div class="md:hidden">
+          <a href="/datacenter" class="p-2 rounded-lg bg-slate-800 text-blue-400"><i data-lucide="database" class="w-4 h-4"></i></a>
         </div>
         <div>
-          <div class="text-sm font-bold text-white flex items-center gap-2">
-            CỔNG PHÊ DUYỆT ĐIỀU HÀNH (HUMAN-IN-THE-LOOP GOVERNANCE)
-            <span id="gov-status-pill" class="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800 font-semibold">
-              CHỜ PHÊ DUYỆT
-            </span>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-extrabold text-white tracking-wide flex items-center gap-2">
+              FLOOD ECONOMIC COMMANDER
+              <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                LIVE — QUẬN 7, TP.HCM
+              </span>
+            </h1>
           </div>
-          <p class="text-xs text-slate-400">Yêu cầu chữ ký điện tử và xác nhận của Trưởng Ca / CFO trước khi điều xe thực tế.</p>
+          <p class="text-[11px] text-slate-400">Trung Tâm Chỉ Huy Điều Hành Logistics & Tài Chính Ngập Lụt Đô Thị</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <!-- Approve Button -->
-        <button
-          onclick="openApprovalModal('APPROVE')"
-          id="btn-approve"
-          class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 transition"
-        >
-          <i data-lucide="check" class="w-4 h-4"></i> Phê Duyệt Phương Án
-        </button>
-
-        <!-- Execute Button -->
-        <button
-          onclick="openApprovalModal('EXECUTE')"
-          id="btn-execute-plan"
-          class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg shadow-lg shadow-blue-600/25 flex items-center gap-1.5 transition"
-        >
-          <i data-lucide="send" class="w-4 h-4"></i> Triển Khai Thực Địa
-        </button>
-
-        <!-- Reject Button -->
-        <button
-          onclick="openApprovalModal('REJECT')"
-          id="btn-reject"
-          class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-rose-400 border border-slate-700 hover:border-rose-800/80 font-bold text-xs rounded-lg flex items-center gap-1.5 transition"
-        >
-          <i data-lucide="x" class="w-4 h-4"></i> Từ Chối / Sửa
-        </button>
-
-        <!-- Contingency Hold & Protect Button -->
-        <button
-          onclick="triggerEmergencyHoldAndProtect()"
-          id="btn-hold-protect"
-          class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-lg shadow-lg shadow-rose-600/25 flex items-center gap-1.5 transition"
-        >
-          <i data-lucide="shield-ban" class="w-4 h-4"></i> Hold & Protect
-        </button>
+      <!-- Center Status & Timestamp -->
+      <div class="hidden lg:flex items-center space-x-4 text-xs">
+        <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-700/60 text-emerald-400 font-semibold shadow-inner">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Hệ thống hoạt động ổn định</span>
+        </div>
+        <div class="text-slate-400 flex items-center gap-1.5 font-mono text-[11px]">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-400"></i>
+          <span id="live-clock">Cập nhật: 10/11/2026 14:32:17</span>
+        </div>
       </div>
-    </div>
 
-  </main>
+      <!-- Location Selector & Admin Profile (From Reference Design) -->
+      <div class="hidden xl:flex items-center space-x-3 text-xs">
+        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-200 font-semibold cursor-pointer hover:bg-slate-700 transition">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-blue-400"></i>
+          <span>TP. Hồ Chí Minh</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400 ml-1"></i>
+        </div>
+      </div>
 
-  <!-- MODALS SECTION -->
+      <!-- Right Header Quick Controls -->
+      <div class="flex items-center space-x-3">
+        <!-- Quick Refresh -->
+        <button onclick="refreshDashboard()" title="Làm mới dữ liệu từ máy chủ" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-xs font-semibold shadow-sm">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refresh-icon"></i>
+          <span class="hidden sm:inline">Làm mới</span>
+        </button>
+
+        <!-- Export Report Dropdown Button -->
+        <button onclick="openExportModal()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/25 flex items-center gap-1.5 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Xuất Báo Cáo</span>
+        </button>
+
+        <!-- User Role Profile Pill -->
+        <div class="hidden sm:flex items-center gap-2 pl-3 border-l border-slate-800 text-xs">
+          <div class="w-8 h-8 rounded-full bg-blue-600/80 border border-blue-400/50 flex items-center justify-center font-bold text-white text-[11px]">
+            DISP
+          </div>
+          <div>
+            <div class="font-bold text-slate-200 text-[11px] leading-tight">Trường Ca Q7</div>
+            <div class="text-[10px] text-slate-400 font-mono">DISPATCHER / CFO</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SCROLLABLE DASHBOARD WORKSPACE -->
+    <main class="flex-1 p-5 space-y-5 max-w-[1720px] w-full mx-auto">
+
+      <!-- ========================================================================= -->
+      <!-- ZONE 1: SEMANTIC AI DIRECTIVE PROMPT BAR (F06)                            -->
+      <!-- ========================================================================= -->
+      <section id="zone-semantic-ai" class="bg-[#0c152e] border border-blue-900/50 rounded-xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2 text-xs font-bold text-blue-400 uppercase tracking-wider">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+            Trợ Lý Ngữ Nghĩa Chỉ Huy (Semantic AI Compiler — F06)
+          </div>
+          <span class="text-[11px] text-slate-400 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Gemini Flash & Local Regex Engine
+          </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <input
+              type="text"
+              id="prompt-input"
+              placeholder="Nhập khẩu lệnh tiếng Việt: 'Ưu tiên giao đơn hàng Bệnh viện Q7 trước 16h30, ngân sách 10 triệu, ngập quá 25cm dừng chờ...'"
+              class="w-full bg-[#070d1e] border border-slate-700/80 rounded-lg px-4 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition shadow-inner font-sans"
+              onkeydown="if(event.key === 'Enter') executeSemanticPrompt(false)"
+            />
+            <button
+              onclick="clearPrompt()"
+              class="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300 text-xs"
+              title="Xóa"
+            >✕</button>
+          </div>
+          <div class="flex gap-2">
+            <button
+              onclick="executeSemanticPrompt(false)"
+              id="btn-compile"
+              class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 flex items-center gap-1.5 transition whitespace-nowrap shadow"
+            >
+              <i data-lucide="cpu" class="w-4 h-4 text-blue-400"></i> Biên Dịch
+            </button>
+            <button
+              onclick="executeSemanticPrompt(true)"
+              id="btn-execute-prompt"
+              class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg shadow-lg shadow-blue-500/25 flex items-center gap-1.5 transition whitespace-nowrap"
+            >
+              <i data-lucide="play" class="w-4 h-4"></i> Thực Thi Lệnh
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Prompt Suggestions Chips -->
+        <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-800/80 text-xs">
+          <span class="text-slate-400 text-[11px] font-medium">Gợi ý lệnh mẫu:</span>
+          <button onclick="setPrompt('Ưu tiên giao đơn hàng Bệnh viện Quận 7 trước 16h30, cấp ngân sách tối đa 5 triệu đồng, ngập quá 25cm cho dừng chờ.')" class="px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition text-[11px]">
+            🏥 Đơn Bệnh viện Q7 trước 16h30
+          </button>
+          <button onclick="setPrompt('Ưu tiên đơn hàng giá trị cao tại vùng ngập nặng, không vượt ngân sách 20 triệu.')" class="px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition text-[11px]">
+            💎 Đơn giá trị cao (Ngân sách 20tr)
+          </button>
+          <button onclick="setPrompt('Điều phối máy bơm di động và nhân sự ứng cứu các kho xung yếu, trần ngân sách 15 triệu.')" class="px-2.5 py-1 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition text-[11px]">
+            🚒 Bơm di động & cứu hộ kho 15tr
+          </button>
+          <button onclick="setPrompt('Tình hình ngập sâu nguy hiểm, kích hoạt khẩn cấp hold and protect khóa toàn bộ xe xuất bến.')" class="px-2.5 py-1 rounded-full bg-rose-950/40 hover:bg-rose-900/40 text-rose-300 border border-rose-800/50 transition text-[11px]">
+            ⛔ Khẩn cấp: Hold & Protect
+          </button>
+        </div>
+
+        <!-- Directive Result Drawer / Banner -->
+        <div id="ai-result-banner" class="hidden mt-3 p-3 bg-[#070d1e] border border-blue-500/30 rounded-lg text-xs space-y-1.5 shadow-inner">
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-blue-400 flex items-center gap-1.5">
+              <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+              <span id="ai-res-intent">LOGISTICS_DISPATCH_OVERRIDE</span>
+            </div>
+            <span id="ai-res-provenance" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+              [RULE_BASED_FALLBACK]
+            </span>
+          </div>
+          <p id="ai-res-explanation" class="text-slate-300 leading-relaxed"></p>
+          <div id="ai-res-guardrails" class="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Đã vượt qua kiểm duyệt an toàn ngữ nghĩa và ngân sách.
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================================= -->
+      <!-- ZONE 2: 4 EXECUTIVE HIGHLIGHT KPI CARDS (WITH SPARKLINE CURVES)           -->
+      <!-- ========================================================================= -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Peak Flood Depth Nowcast -->
+        <div class="bg-gradient-to-br from-[#0c1836] to-[#070d1e] border border-blue-900/60 rounded-xl p-4 shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-400 font-medium">Mức độ ngập dự báo (max)</span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-2xl font-black text-white font-mono" id="kpi-peak-depth">38.5 cm</span>
+                <span class="text-xs font-bold text-emerald-400 flex items-center">↓ 18%</span>
+              </div>
+              <span class="text-[10px] text-rose-400 font-semibold block mt-0.5" id="kpi-risk-badge">CẤP ĐỘ NGUY CẤP</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shadow">
+              <i data-lucide="droplet" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <!-- Smooth SVG Sparkline Curve (Blue) -->
+          <svg class="absolute right-3 bottom-12 w-24 h-10 text-cyan-400/25 pointer-events-none" viewBox="0 0 120 40" fill="none">
+            <path d="M0 35 C 30 35, 45 10, 70 22 C 95 34, 105 12, 120 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M0 35 C 30 35, 45 10, 70 22 C 95 34, 105 12, 120 8 L 120 40 L 0 40 Z" fill="currentColor" fill-opacity="0.1"/>
+          </svg>
+          <!-- Sparkline representation -->
+          <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Dự báo: 30 — 180 phút</span>
+            <span class="text-blue-400 font-mono">Triều Phú An: +1.68m</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Optimized TEEL -->
+        <div class="bg-gradient-to-br from-[#0c1836] to-[#070d1e] border border-amber-900/40 rounded-xl p-4 shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-400 font-medium">TEEL sau tối ưu (F03)</span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-2xl font-black text-amber-300 font-mono" id="kpi-opt-teel">34.4 tr</span>
+                <span class="text-xs font-bold text-emerald-400 flex items-center">↓ 81.5%</span>
+              </div>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Tổn thất cơ sở: <span id="kpi-base-teel" class="text-rose-400 font-bold font-mono">186.2 tr</span></span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-600/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow">
+              <i data-lucide="coins" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <!-- Smooth SVG Sparkline Curve (Emerald) -->
+          <svg class="absolute right-3 bottom-12 w-24 h-10 text-emerald-400/25 pointer-events-none" viewBox="0 0 120 40" fill="none">
+            <path d="M0 38 C 25 38, 45 15, 75 25 C 100 35, 110 10, 120 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M0 38 C 25 38, 45 15, 75 25 C 100 35, 110 10, 120 5 L 120 40 L 0 40 Z" fill="currentColor" fill-opacity="0.1"/>
+          </svg>
+          <span>Thiệt hại tránh được:</span>
+            <span class="text-emerald-400 font-bold font-mono" id="kpi-avoided-loss">+151.8 tr</span>
+          </div>
+        </div>
+
+        <!-- Card 3: Net Economic Benefit (NEB) & Mitigation Rate -->
+        <div class="bg-gradient-to-br from-[#0c1836] to-[#070d1e] border border-indigo-900/50 rounded-xl p-4 shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-400 font-medium">Lợi ích ròng (NEB) & Hiệu quả</span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-2xl font-black text-emerald-400 font-mono" id="kpi-neb">+150.1 tr</span>
+                <span class="text-xs font-bold text-emerald-400 flex items-center">↑ 12.3%</span>
+              </div>
+              <span class="text-[10px] text-emerald-300 font-semibold block mt-0.5" id="kpi-savings-rate">Tiết kiệm 81.5%</span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400 shadow">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <!-- Smooth SVG Sparkline Curve (Indigo) -->
+          <svg class="absolute right-3 bottom-12 w-24 h-10 text-indigo-400/25 pointer-events-none" viewBox="0 0 120 40" fill="none">
+            <path d="M0 30 C 35 30, 50 12, 80 18 C 100 24, 110 8, 120 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M0 30 C 35 30, 50 12, 80 18 C 100 24, 110 8, 120 4 L 120 40 L 0 40 Z" fill="currentColor" fill-opacity="0.1"/>
+          </svg>
+          <span id="kpi-roi" class="text-amber-400 font-bold flex items-center gap-1 font-mono">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i> ROI: 88.5x
+            </span>
+            <span class="text-slate-400 text-[10px]">Net Savings: 80.6%</span>
+          </div>
+        </div>
+
+        <!-- Card 4: Logistics Optimization & Governance -->
+        <div class="bg-gradient-to-br from-[#0c1836] to-[#070d1e] border border-emerald-900/40 rounded-xl p-4 shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs text-slate-400 font-medium">Tuyến logistics tối ưu (VRPTW)</span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-2xl font-black text-cyan-400 font-mono">6 xe / 12 đơn</span>
+                <span class="text-xs font-bold text-cyan-400 flex items-center">↓ 25%</span>
+              </div>
+              <span id="kpi-approval-badge" class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-400 border border-amber-800 mt-0.5">
+                PENDING_APPROVAL
+              </span>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-cyan-600/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow">
+              <i data-lucide="truck" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+            <!-- Smooth SVG Sparkline Curve (Amber) -->
+          <svg class="absolute right-3 bottom-12 w-24 h-10 text-amber-400/25 pointer-events-none" viewBox="0 0 120 40" fill="none">
+            <path d="M0 32 C 30 32, 55 18, 85 24 C 105 30, 112 12, 120 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M0 32 C 30 32, 55 18, 85 24 C 105 30, 112 12, 120 6 L 120 40 L 0 40 Z" fill="currentColor" fill-opacity="0.1"/>
+          </svg>
+          <span id="kpi-approved-by">Chờ Trưởng Ca duyệt</span>
+            <span class="text-emerald-400 font-bold text-[10px]">0 xe thủy kích</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================================= -->
+      <!-- ZONE 3: DUAL STRATEGIC GIS & FORECAST / ALERTS VIEWPORTS                  -->
+      <!-- ========================================================================= -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Left Column: Spatial GIS Strategic Map (8 cols) -->
+        <div class="lg:col-span-8 bg-[#0a1228] border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4 text-blue-400"></i>
+              <h2 class="text-sm font-bold text-white tracking-wide">Bản Đồ Giám Sát & Điều Phối Tuyến Đường (GIS Layer)</h2>
+            </div>
+
+            <!-- View Switcher Tabs & Horizon Time-Slider -->
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <!-- Mode Tabs -->
+              <div class="bg-[#070d1e] border border-slate-700/80 rounded-lg p-0.5 flex text-xs">
+                <button onclick="switchMapMode('REAL')" id="btn-mode-real" class="px-2.5 py-1 rounded text-[11px] font-bold bg-blue-600 text-white shadow">Thực tế</button>
+                <button onclick="switchMapMode('PREDICT')" id="btn-mode-predict" class="px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white">Dự báo</button>
+                <button onclick="switchMapMode('SCENARIO')" id="btn-mode-scenario" class="px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white">Kịch bản</button>
+              </div>
+
+              <!-- Horizon Time Slider -->
+              <div class="bg-[#070d1e] border border-slate-700/80 rounded-lg p-0.5 flex gap-1 text-xs">
+                <button onclick="setHorizon(30)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="30">+30m</button>
+                <button onclick="setHorizon(60)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="60">+60m</button>
+                <button onclick="setHorizon(90)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-bold bg-blue-600 text-white" data-hz="90">+90m (Đỉnh)</button>
+                <button onclick="setHorizon(120)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="120">+120m</button>
+                <button onclick="setHorizon(180)" class="hz-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white" data-hz="180">+180m</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Leaflet Map Container -->
+          <div class="relative w-full">
+            <div id="tactical-map" class="tactical-map relative"></div>
+
+            <!-- Locate / Re-center Floating Action Button -->
+            <button onclick="recenterMap()" title="Định vị / Trở về Quận 7 trọng điểm" class="absolute top-20 left-3 z-[400] w-8 h-8 rounded-lg bg-[#0f172a]/90 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center shadow-lg transition">
+              <i data-lucide="crosshair" class="w-4 h-4 text-cyan-400"></i>
+            </button>
+
+            <!-- Floating Overlay Legend Box (Inside Map Viewport as in Design Reference) -->
+            <div class="absolute bottom-4 left-4 z-[400] bg-[#0c1630]/95 backdrop-blur-md border border-slate-700/80 rounded-xl p-3 shadow-2xl text-[11px] text-slate-200 pointer-events-auto min-w-[170px]">
+              <div class="font-bold text-white mb-2 flex items-center justify-between">
+                <span>Mức độ rủi ro ngập</span>
+                <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 pulse-marker"></span> <span>Rất cao (&gt; 50cm)</span></div>
+                <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> <span>Cao (30 - 50cm)</span></div>
+                <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> <span>Trung bình (10 - 30cm)</span></div>
+                <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> <span>Thấp (1 - 10cm)</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Map Legend Bar -->
+          <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-300 mt-3 pt-2.5 border-t border-slate-800">
+            <div class="flex items-center gap-3.5 flex-wrap">
+              <span class="text-slate-400 font-semibold">Mức độ rủi ro ngập:</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600 pulse-marker"></span> Rất cao (&gt;50cm)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-orange-500"></span> Cao (30 - 50cm)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span> Trung bình (10 - 30cm)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> Thấp (&lt;10cm)</span>
+            </div>
+            <div class="flex items-center gap-3 text-slate-400">
+              <span>🏭 3 Kho Bãi</span>
+              <span>🚚 6 Xe Tải</span>
+              <span class="text-emerald-400 font-bold">📍 Tuyến Reroute</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: 24h Nowcast Forecast Curve & Priority Alerts (4 cols) -->
+        <div class="lg:col-span-4 space-y-5 flex flex-col justify-between">
+
+          <!-- Panel 1: 24h Flood Nowcast Curve with 95% Confidence Interval -->
+          <div class="bg-[#0a1228] border border-slate-800 rounded-xl p-4 shadow-xl flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="line-chart" class="w-4 h-4 text-cyan-400"></i>
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Dự báo diễn biến ngập (24h tới)</h3>
+              </div>
+              <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Dự báo</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded bg-cyan-600/30 border border-cyan-400/50"></span> CI 95%</span>
+              </div>
+            </div>
+            <div class="h-36 relative w-full">
+              <canvas id="forecast24hChart"></canvas>
+            </div>
+            <div class="text-[10px] text-slate-400 mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between">
+              <span>Đỉnh ngập: <strong class="text-rose-400 font-mono">17:00 — 18:30 (42cm)</strong></span>
+              <span>Rút an toàn: <strong class="text-emerald-400 font-mono">20:30 (12cm)</strong></span>
+            </div>
+          </div>
+
+          <!-- Panel 2: Priority Alerts & Recommendations -->
+          <div class="bg-[#0a1228] border border-slate-800 rounded-xl p-4 shadow-xl flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-2">
+                <i data-lucide="bell" class="w-4 h-4 text-amber-400"></i>
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Cảnh báo & Khuyến nghị</h3>
+              </div>
+              <span class="text-[11px] text-blue-400 hover:underline cursor-pointer">Xem tất cả →</span>
+            </div>
+
+            <div class="space-y-2 text-xs">
+              <!-- Alert 1 (Critical Red) -->
+              <div class="p-2.5 rounded-lg bg-rose-950/30 border border-rose-800/60 flex items-start gap-2.5">
+                <i data-lucide="alert-octagon" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
+                <div class="flex-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-rose-300 text-[11px]">Cảnh báo khẩn cấp (Ngập sâu)</span>
+                    <span class="text-[10px] text-slate-400 font-mono">14:25</span>
+                  </div>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Quận 7: Nguy cơ ngập cao (&gt;40cm) tại trục Huỳnh Tấn Phát từ 16h-18h30. Cấm xe tải nhẹ.</p>
+                </div>
+              </div>
+
+              <!-- Alert 2 (Warning Amber) -->
+              <div class="p-2.5 rounded-lg bg-amber-950/30 border border-amber-800/60 flex items-start gap-2.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                <div class="flex-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-amber-300 text-[11px]">Khuyến nghị phòng hộ kho</span>
+                    <span class="text-[10px] text-slate-400 font-mono">14:20</span>
+                  </div>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Kích hoạt 02 máy bơm di động và ưu tiên nâng pallet tầng 2 tại Tổng Kho Tân Thuận (DC-01).</p>
+                </div>
+              </div>
+
+              <!-- Alert 3 (Info Blue) -->
+              <div class="p-2.5 rounded-lg bg-blue-950/30 border border-blue-800/60 flex items-start gap-2.5">
+                <i data-lucide="info" class="w-4 h-4 text-blue-400 shrink-0 mt-0.5"></i>
+                <div class="flex-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-blue-300 text-[11px]">Thông tin khí tượng thủy văn</span>
+                    <span class="text-[10px] text-slate-400 font-mono">14:15</span>
+                  </div>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Mực nước trạm Phú An đạt đỉnh triều +1.68m, vũ lượng mưa tích lũy 3h đạt 85.0mm.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ========================================================================= -->
+      <!-- ZONE 4: TRIPLE BOTTOM OPERATIONAL & DECISION SUPPORT PANELS               -->
+      <!-- ========================================================================= -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Panel 4A: Financial Loss Comparison (Bar Chart) - 4 cols -->
+        <div id="zone-economics" class="lg:col-span-4 bg-[#0a1228] border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i>
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">So Sánh Thiệt Hại Kinh Tế Vi Mô (VNĐ)</h3>
+              </div>
+              <span class="text-[10px] text-slate-400 font-mono">Cỗ Máy F03</span>
+            </div>
+            <div class="h-44 relative w-full">
+              <canvas id="lossChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Financial Breakdown Table Summary -->
+          <div class="grid grid-cols-3 gap-2 text-center text-xs mt-3 pt-3 border-t border-slate-800">
+            <div class="bg-[#070d1e] p-2 rounded border border-slate-800">
+              <span class="text-[10px] text-slate-400 block">Tỷ Suất ROI</span>
+              <span class="font-bold text-amber-400 font-mono">88.5x</span>
+            </div>
+            <div class="bg-[#070d1e] p-2 rounded border border-slate-800">
+              <span class="text-[10px] text-slate-400 block">Giảm Tổn Thất</span>
+              <span class="font-bold text-emerald-400 font-mono">81.5%</span>
+            </div>
+            <div class="bg-[#070d1e] p-2 rounded border border-slate-800">
+              <span class="text-[10px] text-slate-400 block">Chi Phí Can Thiệp</span>
+              <span class="font-bold text-blue-400 font-mono">1.715 tr</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 4B: Logistics & Resource Allocation Tabs - 5 cols -->
+        <div class="lg:col-span-5 bg-[#0a1228] border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col justify-between">
+          <div>
+            <!-- Tabs Navigation -->
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="list-checks" class="w-4 h-4 text-cyan-400"></i>
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Tối Ưu Vận Tải & Điều Phối Nguồn Lực</h3>
+              </div>
+              <div class="flex items-center gap-1 text-[11px]">
+                <button onclick="switchTab('tab-fleet')" id="btn-tab-fleet" class="tab-btn px-2.5 py-1 rounded font-semibold text-blue-400 border-b-2 border-blue-500">Tuyến Xe</button>
+                <button onclick="switchTab('tab-resources')" id="btn-tab-resources" class="tab-btn px-2.5 py-1 rounded font-medium text-slate-400 hover:text-white border-b-2 border-transparent">Máy Bơm</button>
+                <button onclick="switchTab('tab-orders')" id="btn-tab-orders" class="tab-btn px-2.5 py-1 rounded font-medium text-slate-400 hover:text-white border-b-2 border-transparent">Đơn Hàng</button>
+                <button onclick="switchTab('tab-audit')" id="btn-tab-audit" class="tab-btn px-2.5 py-1 rounded font-medium text-slate-400 hover:text-white border-b-2 border-transparent">Audit</button>
+              </div>
+            </div>
+
+            <!-- Tab 1: Fleet Dispatch Plans -->
+            <div id="tab-fleet" class="tab-content overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="text-slate-400 border-b border-slate-800/80 pb-2 text-[11px]">
+                    <th class="py-1.5">Mã Xe</th>
+                    <th>Loại Xe</th>
+                    <th>Chiến Lược</th>
+                    <th>Giờ Xuất Bến</th>
+                    <th>Lộ Trình / Đơn</th>
+                    <th>Rủi Ro Thủy Kích</th>
+                  </tr>
+                </thead>
+                <tbody id="fleet-table-body" class="divide-y divide-slate-800/50 text-slate-300 font-mono text-[11px]">
+                  <!-- Populated dynamically via JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tab 2: Resource Allocation (Pumps & Barriers) -->
+            <div id="tab-resources" class="tab-content hidden overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="text-slate-400 border-b border-slate-800/80 pb-2 text-[11px]">
+                    <th class="py-1.5">Kho Bãi</th>
+                    <th>Giá Trị Tồn Kho</th>
+                    <th>Máy Bơm Cấp</th>
+                    <th>Nhân Lực</th>
+                    <th>Tổn Thất Tránh Được</th>
+                  </tr>
+                </thead>
+                <tbody id="resources-table-body" class="divide-y divide-slate-800/50 text-slate-300 font-mono text-[11px]">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tab 3: Orders & SLA Monitoring -->
+            <div id="tab-orders" class="tab-content hidden overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="text-slate-400 border-b border-slate-800/80 pb-2 text-[11px]">
+                    <th class="py-1.5">Mã Đơn</th>
+                    <th>Điểm Giao</th>
+                    <th>Giá Trị</th>
+                    <th>Khung Giờ</th>
+                    <th>Phạt SLA</th>
+                    <th>Trạng Thái</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-table-body" class="divide-y divide-slate-800/50 text-slate-300 font-mono text-[11px]">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tab 4: Audit Trail -->
+            <div id="tab-audit" class="tab-content hidden overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="text-slate-400 border-b border-slate-800/80 pb-2 text-[11px]">
+                    <th class="py-1.5">Thời Gian</th>
+                    <th>User</th>
+                    <th>Hành Động</th>
+                    <th>Trạng Thái</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-table-body" class="divide-y divide-slate-800/50 text-slate-300 font-mono text-[11px]">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 4C: System Health Radial Gauge & What-If Sandbox - 3 cols -->
+        <div id="zone-sandbox" class="lg:col-span-3 bg-[#0a1228] border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col justify-between">
+          <!-- System Status Radial / Resources -->
+          <!-- Circular 99.9% Radial Progress Gauge (From Reference Design) -->
+          <div class="flex items-center gap-4 py-2 px-1 my-1 bg-[#070d1e]/80 border border-slate-800/80 rounded-xl">
+            <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+              <svg class="w-16 h-16 transform -rotate-90">
+                <circle cx="32" cy="32" r="26" stroke="#1e293b" stroke-width="5" fill="transparent" />
+                <circle cx="32" cy="32" r="26" stroke="#10b981" stroke-width="5" stroke-dasharray="163" stroke-dashoffset="2" stroke-linecap="round" fill="transparent" />
+              </svg>
+              <div class="absolute text-center">
+                <span class="text-xs font-black text-white font-mono">99.9%</span>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-extrabold text-white">Sẵn sàng vận hành</div>
+              <div class="text-[10px] text-emerald-400 font-medium">Hạ tầng & nhân lực thông suốt</div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-white uppercase tracking-wider">
+                <i data-lucide="gauge" class="w-4 h-4 text-indigo-400"></i>
+                <span>Trạng Thái Hệ Thống</span>
+              </div>
+              <span class="text-[10px] text-emerald-400 font-bold bg-emerald-950/70 border border-emerald-800/80 px-2 py-0.5 rounded">99.9% SẴN SÀNG</span>
+            </div>
+
+            <div class="space-y-1.5 text-[11px] text-slate-300 my-2">
+              <div class="flex justify-between py-1 border-b border-slate-800/60">
+                <span class="text-slate-400 flex items-center gap-1.5"><i data-lucide="fuel" class="w-3.5 h-3.5 text-blue-400"></i> Máy bơm sẵn sàng:</span>
+                <strong class="text-white font-mono">18 / 20</strong>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-800/60">
+                <span class="text-slate-400 flex items-center gap-1.5"><i data-lucide="warehouse" class="w-3.5 h-3.5 text-indigo-400"></i> Kho hàng ưu tiên:</span>
+                <strong class="text-white font-mono">3 / 5</strong>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-800/60">
+                <span class="text-slate-400 flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5 text-emerald-400"></i> Nhân lực ứng cứu:</span>
+                <strong class="text-white font-mono">120</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sandbox Quick Scenario Control (F07) -->
+          <div class="mt-2 pt-2 border-t border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="sliders" class="w-3.5 h-3.5 text-purple-400"></i> Sandbox Kịch Bản (F07)
+              </span>
+              <span class="text-[10px] text-indigo-400 font-semibold cursor-pointer hover:underline" onclick="openScenarioCompareModal()">
+                So Sánh Ma Trận →
+              </span>
+            </div>
+
+            <div class="space-y-2 text-xs">
+              <select id="scenario-select" onchange="onScenarioSelectChange()" class="w-full bg-[#070d1e] border border-slate-700/80 rounded px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-blue-500">
+                <option value="PRESET_Q7_HISTORIC_TIDE">Triều Cường 20/10/2023 (1.68m, 85mm)</option>
+                <option value="PRESET_Q7_EXTREME_COMBO">Mưa Cực Đoan (1.80m, 150mm)</option>
+                <option value="PRESET_Q7_BUDGET_AUSTERITY">Cắt Giảm Ngân Sách (1.65m, 2tr)</option>
+              </select>
+
+              <div class="grid grid-cols-3 gap-1.5 text-[10px] text-center font-mono">
+                <div class="bg-[#070d1e] p-1.5 rounded border border-slate-800">
+                  <span class="text-slate-400 block text-[9px]">Mưa:</span>
+                  <span class="font-bold text-blue-400" id="sb-rain">85.0 mm</span>
+                </div>
+                <div class="bg-[#070d1e] p-1.5 rounded border border-slate-800">
+                  <span class="text-slate-400 block text-[9px]">Triều:</span>
+                  <span class="font-bold text-blue-400" id="sb-tide">1.68 m</span>
+                </div>
+                <div class="bg-[#070d1e] p-1.5 rounded border border-slate-800">
+                  <span class="text-slate-400 block text-[9px]">Ngân Sách:</span>
+                  <span class="font-bold text-blue-400" id="sb-budget">10.0 tr</span>
+                </div>
+              </div>
+
+              <button onclick="runScenarioSimulation()" id="btn-run-sim" class="w-full py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs rounded-lg shadow-lg flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="play-circle" class="w-4 h-4"></i> Chạy Mô Phỏng Toàn Trình
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================================================= -->
+      <!-- ZONE 5: STICKY HUMAN-IN-THE-LOOP GOVERNANCE & ACTION BAR                  -->
+      <!-- ========================================================================= -->
+      <section class="bg-[#0c152e] border border-slate-700/80 rounded-xl p-4 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 sticky bottom-4 z-40 backdrop-blur-md">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg bg-indigo-900/60 border border-indigo-700/50 flex items-center justify-center text-indigo-400 font-bold">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-sm font-bold text-white flex items-center gap-2">
+              CỔNG PHÊ DUYỆT ĐIỀU HÀNH (HUMAN-IN-THE-LOOP GOVERNANCE)
+              <span id="gov-status-pill" class="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800 font-semibold">
+                CHỜ PHÊ DUYỆT
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">Yêu cầu chữ ký điện tử và xác nhận của Trưởng Ca / CFO trước khi điều xe thực tế.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <!-- Approve Button -->
+          <button
+            onclick="openApprovalModal('APPROVE')"
+            id="btn-approve"
+            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="check" class="w-4 h-4"></i> Phê Duyệt Phương Án
+          </button>
+
+          <!-- Execute Button -->
+          <button
+            onclick="openApprovalModal('EXECUTE')"
+            id="btn-execute-plan"
+            class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg shadow-lg shadow-blue-600/25 flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="send" class="w-4 h-4"></i> Triển Khai Thực Địa
+          </button>
+
+          <!-- Reject Button -->
+          <button
+            onclick="openApprovalModal('REJECT')"
+            id="btn-reject"
+            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-rose-400 border border-slate-700 hover:border-rose-800/80 font-bold text-xs rounded-lg flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i> Từ Chối / Sửa
+          </button>
+
+          <!-- Contingency Hold & Protect Button -->
+          <button
+            onclick="triggerEmergencyHoldAndProtect()"
+            id="btn-hold-protect"
+            class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-lg shadow-lg shadow-rose-600/25 flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="shield-ban" class="w-4 h-4"></i> Hold & Protect
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODALS SECTION                                                            -->
+  <!-- ========================================================================= -->
 
   <!-- Modal 1: Approval / Action Confirmation Modal -->
-  <div id="approval-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#131d33] border border-slate-700 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+  <div id="approval-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <h3 id="modal-approval-title" class="text-sm font-bold text-white flex items-center gap-2">
           <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i> Xác Nhận Phê Duyệt
@@ -559,7 +863,7 @@
       <p id="modal-approval-desc" class="text-xs text-slate-300 leading-relaxed"></p>
       <div>
         <label class="text-xs text-slate-400 block mb-1">Ghi chú điều hành / Lý do:</label>
-        <textarea id="modal-notes" rows="3" placeholder="Nhập ghi chú hoặc căn cứ phê duyệt..." class="w-full bg-[#0b1120] border border-slate-700 rounded p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"></textarea>
+        <textarea id="modal-notes" rows="3" placeholder="Nhập ghi chú hoặc căn cứ phê duyệt..." class="w-full bg-[#070d1e] border border-slate-700 rounded p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 font-sans"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeApprovalModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded">Hủy</button>
@@ -569,8 +873,8 @@
   </div>
 
   <!-- Modal 2: Scenario Comparison Matrix Modal -->
-  <div id="compare-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#131d33] border border-slate-700 rounded-xl max-w-4xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+  <div id="compare-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-xl max-w-4xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <i data-lucide="git-compare" class="w-4 h-4 text-indigo-400"></i> Ma Trận So Sánh Đa Kịch Bản (What-If Matrix)
@@ -578,8 +882,7 @@
         <button onclick="closeScenarioCompareModal()" class="text-slate-400 hover:text-white">✕</button>
       </div>
       <div id="compare-matrix-content" class="text-xs space-y-4">
-        <!-- Dynamically populated comparison table and analysis -->
-        <div class="text-center py-6 text-slate-400">Đang tải ma trận so sánh các kịch bản...</div>
+        <div class="text-center py-6 text-slate-400">Đang chuẩn bị ma trận đối chuẩn đa kịch bản...</div>
       </div>
       <div class="flex justify-end pt-2">
         <button onclick="closeScenarioCompareModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded">Đóng</button>
@@ -588,8 +891,8 @@
   </div>
 
   <!-- Modal 3: Export Reports Modal -->
-  <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#131d33] border border-slate-700 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+  <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <i data-lucide="download" class="w-4 h-4 text-indigo-400"></i> Xuất Báo Cáo Nghiệp Vụ
@@ -597,7 +900,7 @@
         <button onclick="closeExportModal()" class="text-slate-400 hover:text-white">✕</button>
       </div>
       <div class="space-y-2.5 text-xs">
-        <a id="link-export-html" href="/api/v1/reports/export/executive-html" target="_blank" class="block p-3 bg-[#0b1120] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition flex items-center justify-between">
+        <a id="link-export-html" href="/api/v1/reports/export/executive-html" target="_blank" class="block p-3 bg-[#070d1e] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition flex items-center justify-between">
           <div>
             <div class="font-bold text-indigo-400 flex items-center gap-1.5">
               <i data-lucide="printer" class="w-4 h-4"></i> Báo Cáo Tài Chính Kiểm Toán (Print / PDF)
@@ -606,7 +909,7 @@
           </div>
           <i data-lucide="external-link" class="w-4 h-4 text-slate-400"></i>
         </a>
-        <a id="link-export-routes-csv" href="/api/v1/reports/export/routes-csv" download class="block p-3 bg-[#0b1120] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition flex items-center justify-between">
+        <a id="link-export-routes-csv" href="/api/v1/reports/export/routes-csv" download class="block p-3 bg-[#070d1e] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition flex items-center justify-between">
           <div>
             <div class="font-bold text-emerald-400 flex items-center gap-1.5">
               <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Kế Hoạch Lộ Trình Đội Xe (CSV)
@@ -615,7 +918,7 @@
           </div>
           <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
         </a>
-        <a id="link-export-ledger-csv" href="/api/v1/reports/export/economics-csv" download class="block p-3 bg-[#0b1120] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition flex items-center justify-between">
+        <a id="link-export-ledger-csv" href="/api/v1/reports/export/economics-csv" download class="block p-3 bg-[#070d1e] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition flex items-center justify-between">
           <div>
             <div class="font-bold text-blue-400 flex items-center gap-1.5">
               <i data-lucide="coins" class="w-4 h-4"></i> Sổ Cái Hạch Toán Kinh Tế (CSV)
@@ -631,7 +934,9 @@
     </div>
   </div>
 
-  <!-- JAVASCRIPT LOGIC -->
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT BUSINESS & INTERACTION LOGIC                                   -->
+  <!-- ========================================================================= -->
   <script>
     // State
     let currentRunId = null;
@@ -642,6 +947,7 @@
     let markersLayer = null;
     let routesLayer = null;
     let lossChart = null;
+    let forecastChart = null;
 
     // District 7 Geo Coordinates
     const Q7_CENTER = [10.7380, 106.7250];
@@ -650,8 +956,38 @@
       lucide.createIcons();
       initMap();
       initChart();
+      initForecastChart();
       loadDashboardData();
+      startLiveClock();
     });
+
+    function startLiveClock() {
+      const clockEl = document.getElementById('live-clock');
+      setInterval(() => {
+        const now = new Date();
+        const d = String(now.getDate()).padStart(2, '0');
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const y = now.getFullYear();
+        const h = String(now.getHours()).padStart(2, '0');
+        const mi = String(now.getMinutes()).padStart(2, '0');
+        const s = String(now.getSeconds()).padStart(2, '0');
+        if (clockEl) {
+          clockEl.innerText = `Cập nhật: ${d}/${m}/${y} ${h}:${mi}:${s}`;
+        }
+      }, 1000);
+    }
+
+        let isZoomedOverview = false;
+    function recenterMap() {
+      if (!map) return;
+      if (!isZoomedOverview) {
+        map.setView([10.7800, 106.7100], 12);
+        isZoomedOverview = true;
+      } else {
+        map.setView(Q7_CENTER, 13);
+        isZoomedOverview = false;
+      }
+    }
 
     function initMap() {
       map = L.map('tactical-map').setView(Q7_CENTER, 13);
@@ -672,6 +1008,76 @@
       }, 300);
     }
 
+    function switchMapMode(mode) {
+      document.getElementById('btn-mode-real').className = mode === 'REAL' ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-blue-600 text-white shadow' : 'px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white';
+      document.getElementById('btn-mode-predict').className = mode === 'PREDICT' ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-blue-600 text-white shadow' : 'px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white';
+      document.getElementById('btn-mode-scenario').className = mode === 'SCENARIO' ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-blue-600 text-white shadow' : 'px-2.5 py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white';
+      renderTacticalMapLocations();
+    }
+
+    function initForecastChart() {
+      const ctx = document.getElementById('forecast24hChart').getContext('2d');
+      forecastChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['14h', '16h', '17h', '18h', '20h', '22h', '00h', '02h', '04h', '06h', '08h'],
+          datasets: [
+            {
+              label: 'Giới Hạn Trên (CI 95%)',
+              data: [18, 28, 44, 46, 35, 26, 18, 12, 8, 5, 4],
+              borderColor: 'transparent',
+              backgroundColor: 'rgba(56, 189, 248, 0.12)',
+              fill: '+1',
+              pointRadius: 0,
+              tension: 0.35
+            },
+            {
+              label: 'Độ Sâu Dự Báo (cm)',
+              data: [15, 24, 38.5, 42, 30, 20, 14, 9, 5, 3, 2],
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.25)',
+              borderWidth: 2,
+              pointBackgroundColor: '#ffffff',
+              pointBorderColor: '#0284c7',
+              pointRadius: 3,
+              tension: 0.35
+            },
+            {
+              label: 'Giới Hạn Dưới (CI 95%)',
+              data: [12, 20, 32, 36, 24, 15, 10, 6, 2, 0, 0],
+              borderColor: 'transparent',
+              backgroundColor: 'transparent',
+              pointRadius: 0,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.raw} cm`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(255, 255, 255, 0.04)' },
+              ticks: { color: '#64748b', font: { size: 9 }, stepSize: 15 }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#94a3b8', font: { size: 9 } }
+            }
+          }
+        }
+      });
+    }
+
     function initChart() {
       const ctx = document.getElementById('lossChart').getContext('2d');
       lossChart = new Chart(ctx, {
@@ -682,9 +1088,9 @@
             label: 'Triệu VNĐ',
             data: [186.2, 34.4, 150.1],
             backgroundColor: [
-              'rgba(244, 63, 94, 0.75)',  // Red for baseline
-              'rgba(59, 130, 246, 0.75)',  // Blue for opt
-              'rgba(16, 185, 129, 0.85)',  // Emerald for NEB
+              'rgba(244, 63, 94, 0.8)',
+              'rgba(59, 130, 246, 0.8)',
+              'rgba(16, 185, 129, 0.85)',
             ],
             borderColor: [
               '#f43f5e',
@@ -769,16 +1175,16 @@
         govPill.innerText = appStatus;
 
         if (appStatus === 'APPROVED') {
-          badge.className = "inline-block px-2.5 py-1 rounded text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800";
+          badge.className = "inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800";
           govPill.className = "text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-semibold";
         } else if (appStatus === 'EXECUTED') {
-          badge.className = "inline-block px-2.5 py-1 rounded text-xs font-bold bg-blue-950 text-blue-400 border border-blue-800";
+          badge.className = "inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-blue-950 text-blue-400 border border-blue-800";
           govPill.className = "text-[10px] px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800 font-semibold";
         } else if (appStatus === 'REJECTED') {
-          badge.className = "inline-block px-2.5 py-1 rounded text-xs font-bold bg-rose-950 text-rose-400 border border-rose-800";
+          badge.className = "inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-400 border border-rose-800";
           govPill.className = "text-[10px] px-2 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800 font-semibold";
         } else {
-          badge.className = "inline-block px-2.5 py-1 rounded text-xs font-bold bg-amber-950 text-amber-400 border border-amber-800";
+          badge.className = "inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-400 border border-amber-800";
           govPill.className = "text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800 font-semibold";
         }
 
@@ -797,6 +1203,45 @@
       markersLayer.clearLayers();
       routesLayer.clearLayers();
 
+            // 0. District label badges across HCMC (from Reference Design)
+      const districts = [
+        { name: "Quận 12", lat: 10.8672, lng: 106.6413 },
+        { name: "Thủ Đức", lat: 10.8494, lng: 106.7537 },
+        { name: "Tân Bình", lat: 10.8014, lng: 106.6528 },
+        { name: "Bình Thạnh", lat: 10.8033, lng: 106.7111 },
+        { name: "Quận 1", lat: 10.7756, lng: 106.7004 },
+        { name: "Quận 7", lat: 10.7340, lng: 106.7219, isHighlight: true }
+      ];
+      districts.forEach(d => {
+        const dIcon = L.divIcon({
+          html: `<div style="background:rgba(10,18,40,0.88); border:${d.isHighlight ? '2px solid #ef4444' : '1px solid #38bdf8'}; color:#ffffff; border-radius:14px; padding:2px 8px; font-size:11px; font-weight:800; white-space:nowrap; box-shadow:0 3px 10px rgba(0,0,0,0.7); display:flex; align-items:center; gap:4px;">
+            ${d.isHighlight ? '<span style="width:6px; height:6px; border-radius:50%; background:#ef4444;" class="pulse-marker"></span>' : ''}
+            ${d.name}
+          </div>`,
+          className: '',
+          iconSize: [75, 24],
+          iconAnchor: [37, 12]
+        });
+        const dMarker = L.marker([d.lat, d.lng], { icon: dIcon });
+        markersLayer.addLayer(dMarker);
+      });
+
+      // District 7 Priority Danger Callout Badge
+      const calloutIcon = L.divIcon({
+        html: `<div style="background:#0a1228; border:1px solid #ef4444; border-radius:8px; padding:6px 10px; font-size:11px; box-shadow:0 4px 14px rgba(0,0,0,0.85); color:#fff; min-width:145px;">
+          <div style="color:#f87171; font-weight:bold; display:flex; align-items:center; gap:4px;">
+            <span style="width:6px; height:6px; border-radius:50%; background:#ef4444;"></span> Khu vực nguy cơ cao
+          </div>
+          <div style="font-size:10px; color:#cbd5e1; margin-top:2px;">Độ sâu dự báo: <strong style="color:#f87171; font-family:monospace;">45 cm</strong></div>
+          <div style="font-size:9px; color:#94a3b8;">Dự báo: 16:00 — 17:00</div>
+        </div>`,
+        className: '',
+        iconSize: [155, 60],
+        iconAnchor: [-10, 30]
+      });
+      const calloutMarker = L.marker([10.7300, 106.7260], { icon: calloutIcon });
+      markersLayer.addLayer(calloutMarker);
+
       // 1. Warehouse & Depot custom markers
       const warehouses = [
         { name: "Depot & Tổng Kho Tân Thuận (DC-01)", lat: 10.7600, lng: 106.7280, icon: '🏭', code: 'DC-01' },
@@ -806,7 +1251,7 @@
 
       warehouses.forEach(w => {
         const whIcon = L.divIcon({
-          html: `<div style="background:#1e293b; border:2px solid #3b82f6; color:#93c5fd; border-radius:6px; padding:2px 6px; font-size:11px; font-weight:bold; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.6);">${w.icon} ${w.code}</div>`,
+          html: `<div style="background:#0f172a; border:2px solid #3b82f6; color:#93c5fd; border-radius:6px; padding:2px 6px; font-size:11px; font-weight:bold; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,0.7);">${w.icon} ${w.code}</div>`,
           className: '',
           iconSize: [60, 22],
           iconAnchor: [30, 11]
@@ -897,31 +1342,25 @@
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 font-bold text-white">VH_Q7_01</td>
           <td>Tải nhẹ (1.5 tấn)</td>
-          <td>1,500 kg / lội 35cm</td>
           <td><span class="px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800 font-semibold text-[10px]">DYNAMIC_REROUTE</span></td>
           <td>16:00</td>
           <td>3 đơn (Y tế, VIP)</td>
-          <td>14.8 km / 32 phút</td>
           <td class="text-emerald-400 font-bold">0 đ (An toàn)</td>
         </tr>
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 font-bold text-white">VH_Q7_02</td>
           <td>Xe tải (2.5 tấn)</td>
-          <td>2,500 kg / lội 45cm</td>
           <td><span class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-400 border border-indigo-800 font-semibold text-[10px]">PRE_DISPATCH</span></td>
           <td>15:30 (Sớm 30m)</td>
           <td>4 đơn bách hóa</td>
-          <td>12.2 km / 25 phút</td>
           <td class="text-emerald-400 font-bold">0 đ (An toàn)</td>
         </tr>
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 font-bold text-white">VH_Q7_03</td>
           <td>Tải nhẹ (1.0 tấn)</td>
-          <td>1,000 kg / lội 30cm</td>
           <td><span class="px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800 font-semibold text-[10px]">HOLD_AND_WAIT</span></td>
           <td>17:30 (Chờ triều)</td>
           <td>2 đơn thường</td>
-          <td>8.5 km / 20 phút</td>
           <td class="text-emerald-400 font-bold">0 đ (Tránh triều)</td>
         </tr>
       `;
@@ -932,32 +1371,23 @@
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 font-bold text-white">Tổng Kho Tân Thuận (DC-01)</td>
           <td>450,000,000 đ</td>
-          <td>22.0 cm (Cảnh báo)</td>
           <td><span class="text-blue-400 font-bold">1 Máy bơm (150 m³/h)</span></td>
           <td>2 Công nhân</td>
-          <td>935,000 đ</td>
           <td class="text-emerald-400 font-bold">+45,000,000 đ</td>
-          <td class="text-emerald-400 font-bold">+44,065,000 đ</td>
         </tr>
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 font-bold text-white">Kho Vệ Tinh Phú Mỹ Hưng (WH-02)</td>
           <td>320,000,000 đ</td>
-          <td>15.0 cm (An toàn)</td>
-          <td><span class="text-slate-400">0 Máy bơm</span></td>
-          <td>0 Nhân sự</td>
-          <td>0 đ</td>
-          <td class="text-slate-400">0 đ</td>
-          <td class="text-slate-400">0 đ</td>
+          <td><span class="text-slate-400">0 (Cốt nền cao)</span></td>
+          <td>1 Công nhân</td>
+          <td class="text-emerald-400 font-bold">+18,000,000 đ</td>
         </tr>
         <tr class="hover:bg-slate-800/40">
           <td class="py-2.5 font-bold text-white">Kho Hàng Lạnh Huỳnh Tấn Phát (WH-03)</td>
-          <td>280,000,000 đ</td>
-          <td>38.5 cm (Cấp Đỏ)</td>
-          <td><span class="text-rose-400 font-bold">1 Máy bơm (150 m³/h)</span></td>
-          <td>2 Công nhân</td>
-          <td>780,000 đ</td>
-          <td class="text-emerald-400 font-bold">+46,000,000 đ</td>
-          <td class="text-emerald-400 font-bold">+45,220,000 đ</td>
+          <td>680,000,000 đ</td>
+          <td><span class="text-blue-400 font-bold">2 Máy bơm (300 m³/h)</span></td>
+          <td>4 Công nhân</td>
+          <td class="text-emerald-400 font-bold">+85,000,000 đ</td>
         </tr>
       `;
 
@@ -965,24 +1395,28 @@
       const ordersBody = document.getElementById('orders-table-body');
       ordersBody.innerHTML = `
         <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5 font-bold text-white">ORD_MED_HOSP_Q7</td>
-          <td class="font-mono text-slate-400">NODE_HOSP_Q7</td>
-          <td><span class="px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold text-[10px]">CRITICAL</span></td>
-          <td>85,000,000 đ</td>
-          <td>15:00 - 17:00</td>
-          <td class="text-amber-400 font-bold">16:30</td>
-          <td>1,500,000 đ/h</td>
-          <td><span class="text-emerald-400 font-bold">Đã Lên Tuyến</span></td>
+          <td class="py-2 font-bold text-white">ORD_MED_HOSP_Q7</td>
+          <td>Bệnh viện Quận 7 (CUST_MED_89)</td>
+          <td class="text-blue-400 font-bold">120,000,000 đ</td>
+          <td>15:00 - 16:30</td>
+          <td class="text-rose-400">1,500,000 đ/h</td>
+          <td><span class="text-emerald-400 font-bold">Ưu Tiên Giao</span></td>
         </tr>
         <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5 font-bold text-white">ORD_Q7_VIP_02</td>
-          <td class="font-mono text-slate-400">NODE_CUST_48</td>
-          <td><span class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 font-bold text-[10px]">HIGH</span></td>
-          <td>42,000,000 đ</td>
-          <td>14:00 - 18:00</td>
-          <td>18:00</td>
-          <td>500,000 đ/h</td>
-          <td><span class="text-emerald-400 font-bold">Đang Giao</span></td>
+          <td class="py-2 font-bold text-white">ORD_RETAIL_14</td>
+          <td>Siêu Thị Lotte Mart (CUST_RET_14)</td>
+          <td>85,000,000 đ</td>
+          <td>16:00 - 18:00</td>
+          <td class="text-slate-400">500,000 đ/h</td>
+          <td><span class="text-cyan-400 font-bold">Pre-dispatch</span></td>
+        </tr>
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2 font-bold text-white">ORD_GEN_28</td>
+          <td>Kho Bách Hóa Tân Mỹ (CUST_GEN_28)</td>
+          <td>45,000,000 đ</td>
+          <td>17:00 - 19:30</td>
+          <td class="text-slate-400">300,000 đ/h</td>
+          <td><span class="text-amber-400 font-bold">Chờ Triều Rút</span></td>
         </tr>
       `;
     }
@@ -1001,8 +1435,7 @@
                 <td class="py-2 text-slate-400">${timeFormatted}</td>
                 <td class="font-bold text-slate-200">${log.user_id}</td>
                 <td><span class="px-2 py-0.5 rounded bg-slate-800 text-blue-400 font-semibold">${log.action_type}</span></td>
-                <td class="text-slate-400">${log.old_state_json ? log.old_state_json.substring(0, 30) + '...' : '-'}</td>
-                <td class="text-emerald-400">${log.new_state_json ? log.new_state_json.substring(0, 45) + '...' : 'OK'}</td>
+                <td class="text-emerald-400">${log.new_state_json ? log.new_state_json.substring(0, 35) + '...' : 'OK'}</td>
               </tr>
             `;
           });
@@ -1080,8 +1513,10 @@
 
       document.getElementById(tabId).classList.remove('hidden');
       const activeBtn = document.getElementById(`btn-${tabId}`);
-      activeBtn.classList.remove('border-transparent', 'text-slate-400');
-      activeBtn.classList.add('border-blue-500', 'text-blue-400');
+      if (activeBtn) {
+        activeBtn.classList.remove('border-transparent', 'text-slate-400');
+        activeBtn.classList.add('border-blue-500', 'text-blue-400');
+      }
     }
 
     // Time-Slider Horizon
@@ -1214,7 +1649,6 @@
       btn.innerHTML = `<span class="animate-spin">⏳</span> Đang giải thuật toán...`;
 
       try {
-        // Create or find scenario, then execute
         const sel = document.getElementById('scenario-select').value;
         const resCreate = await fetch('/api/v1/scenarios', {
           method: 'POST',
@@ -1254,7 +1688,6 @@
       container.innerHTML = `<div class="text-center py-6 text-slate-400">Đang chuẩn bị ma trận đối chuẩn đa kịch bản...</div>`;
 
       try {
-        // Fetch scenarios list
         const resList = await fetch('/api/v1/scenarios?page=1&page_size=3');
         const listData = await resList.json();
         if ((listData.status === 'success' || listData.status === 'SUCCESS') && listData.data?.items && listData.data.items.length >= 2) {
@@ -1270,14 +1703,9 @@
             return;
           }
         }
-        container.innerHTML = `<div class="text-amber-400 py-4">Chưa có đủ từ 2 kịch bản được tạo để so sánh. Vui lòng bấm 'Chạy Mô Phỏng Toàn Trình' thêm 1-2 lần.</div>`;
+        container.innerHTML = `<div class="text-amber-400 py-4 text-center">Chưa có đủ từ 2 kịch bản được tạo để so sánh. Vui lòng bấm 'Chạy Mô Phỏng Toàn Trình' thêm 1-2 lần.</div>`;
       } catch (err) {
-        container.innerHTML = `<div class="text-rose-400 py-4">Lỗi khi tải ma trận so sánh: ${err}</div>`;
-      }
-    }
-        container.innerHTML = `<div class="text-amber-400 py-4">Chưa có đủ từ 2 kịch bản được tạo để so sánh. Vui lòng bấm 'Chạy Mô Phỏng Toàn Trình' thêm 1-2 lần.</div>`;
-      } catch (err) {
-        container.innerHTML = `<div class="text-rose-400 py-4">Lỗi khi tải ma trận so sánh: ${err}</div>`;
+        container.innerHTML = `<div class="text-rose-400 py-4 text-center">Lỗi khi tải ma trận so sánh: ${err}</div>`;
       }
     }
 
@@ -1290,40 +1718,35 @@
               <th class="p-2.5">Chỉ Số Kinh Tế Vi Mô</th>
       `;
       data.compared_scenarios.forEach(s => {
-        tableHtml += `<th class="p-2.5 border-l border-slate-700 font-bold text-white">${s.scenario_name.substring(0, 24)}</th>`;
+        tableHtml += `<th class="p-2.5">${s.name}</th>`;
       });
-      tableHtml += `</tr></thead><tbody class="divide-y divide-slate-800">`;
+      tableHtml += `</tr></thead><tbody class="divide-y divide-slate-800 text-slate-200 font-mono">`;
 
       const rows = [
-        { label: "Mưa / Đỉnh Triều", key: s => `${s.rainfall_mm}mm / ${s.peak_tide_m}m` },
-        { label: "Trần Ngân Sách", key: s => `${(s.budget_cap_vnd/1000000).toFixed(1)} tr` },
-        { label: "Tổn Thất Cơ Sở (Base)", key: s => `${(s.baseline_teel_vnd/1000000).toFixed(1)} tr` },
-        { label: "Sau Tối Ưu (Opt)", key: s => `<span class="text-blue-400 font-bold">${(s.optimized_teel_vnd/1000000).toFixed(1)} tr</span>` },
-        { label: "Thiệt Hại Tránh Được", key: s => `<span class="text-emerald-400 font-bold">+${(s.gross_avoided_loss_vnd/1000000).toFixed(1)} tr</span>` },
-        { label: "Lợi Ích Kinh Tế Ròng (NEB)", key: s => `<span class="text-emerald-300 font-black">+${(s.net_economic_benefit_vnd/1000000).toFixed(1)} tr</span>` },
-        { label: "Tỷ Suất ROI", key: s => `<span class="text-amber-400 font-bold">${s.roi_multiplier}</span>` },
-        { label: "Tỷ Lệ Tiết Kiệm Ròng", key: s => `${s.net_savings_rate_percent.toFixed(1)}%` },
-        { label: "Trạng Thái Bộ Giải", key: s => `<span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-emerald-400 font-bold">${s.solver_status}</span>` }
+        { label: 'Tổn Thất Cơ Sở (TEEL Base)', key: 'baseline_teel_vnd' },
+        { label: 'Sau Tối Ưu (TEEL Opt)', key: 'optimized_teel_vnd' },
+        { label: 'Thiệt Hại Tránh Được', key: 'gross_avoided_loss_vnd' },
+        { label: 'Chi Phí Phòng Hộ', key: 'total_mitigation_cost_vnd' },
+        { label: 'Lợi Ích Kinh Tế Ròng (NEB)', key: 'net_economic_benefit_vnd' },
+        { label: 'Tỷ Lệ Tiết Kiệm (Gross)', key: 'gross_savings_rate_percent' },
+        { label: 'Tỷ Lệ Tiết Kiệm Ròng (Net)', key: 'net_savings_rate_percent' },
+        { label: 'Hệ Số Đòn Bẩy (ROI)', key: 'roi_multiplier' }
       ];
 
       rows.forEach(r => {
-        tableHtml += `<tr><td class="p-2 font-medium text-slate-400 bg-slate-900/60">${r.label}</td>`;
+        tableHtml += `<tr><td class="p-2.5 font-bold font-sans text-slate-300">${r.label}</td>`;
         data.compared_scenarios.forEach(s => {
-          tableHtml += `<td class="p-2 border-l border-slate-800">${r.key(s)}</td>`;
+          const val = s.metrics[r.key];
+          let formatted = val;
+          if (typeof val === 'number') {
+            formatted = val.toLocaleString() + (r.key.includes('percent') ? '%' : (r.key.includes('vnd') ? ' đ' : ''));
+          }
+          tableHtml += `<td class="p-2.5 text-emerald-400 font-bold">${formatted}</td>`;
         });
         tableHtml += `</tr>`;
       });
 
       tableHtml += `</tbody></table>`;
-
-      // Comparative narrative box
-      tableHtml += `
-        <div class="p-3 bg-[#0b1120] border border-indigo-500/30 rounded-lg text-xs space-y-1">
-          <div class="font-bold text-indigo-400">Báo Cáo Phân Tích So Sánh Tự Động:</div>
-          <pre class="font-sans text-slate-300 whitespace-pre-wrap leading-relaxed">${data.comparative_analysis}</pre>
-        </div>
-      `;
-
       container.innerHTML = tableHtml;
     }
 
@@ -1331,9 +1754,9 @@
       document.getElementById('compare-modal').classList.add('hidden');
     }
 
-    // Export Modal
     function openExportModal() {
       document.getElementById('export-modal').classList.remove('hidden');
+      lucide.createIcons();
     }
 
     function closeExportModal() {
@@ -1342,9 +1765,11 @@
 
     function refreshDashboard() {
       const icon = document.getElementById('refresh-icon');
-      icon.classList.add('animate-spin');
+      if (icon) icon.classList.add('animate-spin');
       loadDashboardData().finally(() => {
-        setTimeout(() => icon.classList.remove('animate-spin'), 600);
+        setTimeout(() => {
+          if (icon) icon.classList.remove('animate-spin');
+        }, 600);
       });
     }
   </script>
