@@ -1,7 +1,7 @@
 # IMPLEMENTATION STATUS: FEC 2.1 MVP
 
-**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 5)  
-**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (READY TO START)
+**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 6)  
+**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (READY TO START)
 
 ---
 
@@ -15,8 +15,8 @@
 | **Phase 3** | **FEC Data Center Implementation** | Module F01 Data Center: Ingestion Excel/CSV 7-sheet, Data Profiling, Column Mapping, Kiểm định chất lượng 4 tầng, Dataset Version Registry, PII Anonymization NĐ 13, Web UI Wizard `/datacenter`, Pytest 31/31 tests pass. | **COMPLETED** | `app/services/data_profiler.py`<br>`app/services/column_mapper.py`<br>`app/services/data_validator.py`<br>`app/services/dataset_service.py`<br>`app/api/v1/data_center.py`<br>`app/templates/datacenter.html`<br>`sample_data/`<br>`tests/test_data_center.py` (31/31 PASS) |
 | **Phase 4** | **FEC Flood Intelligence Implementation** | Module F02 Flood Intelligence: Mô hình quan sát & trạm ngập, 4 cấp rủi ro (Green/Yellow/Orange/Red), vận tốc suy giảm $v_{factor}$, ML-ready provider interface, Synthetic Benchmark Provider, Rule-based Fallback, LightGBM stub, GeoJSON Map API, Web Map UI Leaflet `/flood-map`, Pytest 43/43 tests pass. | **COMPLETED** | `app/models/schema.py` (`FloodLocation`, `FloodObservation`)<br>`app/schemas/flood.py`<br>`app/services/flood_intelligence/`<br>`app/api/v1/flood.py`<br>`app/templates/flood_map.html`<br>`ml_registry/models/lightgbm_v2_1.json`<br>`tests/test_flood_intelligence.py` (43/43 PASS) |
 | **Phase 5** | **Fleet, Orders & Economic Engine** | Quản lý Đội xe (Fleet), Quản lý Đơn hàng (Orders), Cỗ máy Kinh tế Vi mô F03 (TEEL, Avoided Loss, Mitigation Cost, NEB, ROI, Savings Rates), Kiểm chuẩn số học Quận 7 (186.2M vs 34.4M, ROI 88.5x), Pytest 64/64 tests pass. | **COMPLETED** | `app/models/schema.py` (`FleetVehicle`, `LogisticsOrder`, `EconomicLedger`)<br>`app/schemas/fleet.py`<br>`app/schemas/orders.py`<br>`app/schemas/economic.py`<br>`app/services/economic_engine/formulas.py`<br>`app/services/economic_engine/economic_service.py`<br>`app/services/fleet_service.py`<br>`app/services/order_service.py`<br>`app/api/v1/fleet.py`<br>`app/api/v1/orders.py`<br>`app/api/v1/economics.py`<br>`tests/test_fleet.py`<br>`tests/test_orders.py`<br>`tests/test_economic_engine.py` (64/64 PASS) |
-| **Phase 6** | **Logistics Optimization & Resource Response** | Triển khai F04 (VRPTW-F né ngập Google OR-Tools) và F05 (MILP EROE phân bổ máy bơm SCIP & Giao thức Hold & Protect). | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 6. |
-| **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Tool Calling & Fallback), F07 (Scenario Builder presets). | **QUEUED** | Phụ thuộc Phase 6. |
+| **Phase 6** | **Logistics Optimization & Resource Response** | Triển khai F04 (VRPTW-F né ngập Google OR-Tools routing solver) và F05 (MILP EROE phân bổ máy bơm SCIP solver & Giao thức Hold & Protect), tích hợp Economic Engine F03, Pytest 74/74 tests pass. | **COMPLETED** | `app/services/optimization/vrptw_solver.py`<br>`app/services/optimization/milp_resource_allocator.py`<br>`app/services/optimization/optimization_orchestrator.py`<br>`app/api/v1/optimization.py`<br>`tests/test_optimization.py` (74/74 PASS) |
+| **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Tool Calling & Fallback), F07 (Scenario Builder presets). | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 7. |
 | **Phase 8** | **Executive Command Dashboard & GIS UI** | Bảng chỉ huy 4 vùng, MapLibre GL, Time-Slider widget, Dashboard Dark Mode, Duyệt kịch bản Human-in-the-Loop. | **QUEUED** | Phụ thuộc Phase 7. |
 | **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker. | **QUEUED** | Phụ thuộc Phase 8. |
 
@@ -69,3 +69,18 @@
 | **Dataset Evaluation** | Tích hợp tự động đánh giá tài chính bằng liên kết thực thể DB (Đội xe + Đơn hàng + Kho + Ngập), ghi nhận sổ cái `economic_ledgers` | `app/services/economic_engine/economic_service.py`<br>`app/api/v1/economics.py` | `VERIFIED_PASS` |
 | **RESTful APIs** | `/api/v1/fleet`, `/api/v1/orders`, `/api/v1/economics/teel`, `/api/v1/economics/compare`, `/api/v1/economics/q7-benchmark`, `/api/v1/economics/evaluate-dataset`, `/api/v1/economics/ledgers` | `app/api/v1/fleet.py`<br>`app/api/v1/orders.py`<br>`app/api/v1/economics.py` | `VERIFIED_PASS` |
 | **Automated Testing** | 21 test cases mới (5 fleet, 4 orders, 12 economic engine), nâng tổng số tests toàn hệ thống lên 64 tests | `tests/test_fleet.py`<br>`tests/test_orders.py`<br>`tests/test_economic_engine.py` | `64/64 PASSED` (100%) |
+
+---
+
+## 5. Bảng Theo Dõi Chi Tiết Optimization Engine & Resource Response (Phase 6)
+
+| Hạng Mục Kỹ Thuật | Thành Phần Hiện Thực | File Nguồn | Trạng Thái |
+|---|---|---|---|
+| **VRPTW-F Solver** | Google OR-Tools routing solver: ma trận khoảng cách Haversine, ma trận thời gian di chuyển với hệ số suy giảm $v_{factor}$, callback chi phí cung đường, callback phạt ngập nước ($>15$cm tuyến tính, $>wading$ rào cản vô hạn 100M VND) | `app/services/optimization/vrptw_solver.py` | `VERIFIED_PASS` |
+| **Physical & Operational Dimensions** | Kích thước tải trọng xe (Capacity dimension), Kích thước khung giờ giao nhận (Time Window dimension), chiến lược phân bổ thời gian (`PRE_DISPATCH`, `HOLD_AND_WAIT`, `DYNAMIC_REROUTE`) | `app/services/optimization/vrptw_solver.py` | `VERIFIED_PASS` |
+| **Contingency Protocol** | Giao thức khẩn cấp `HOLD_AND_PROTECT`: Tự động kích hoạt khi solver INFEASIBLE hoặc ngập depot, lập tức khóa xe nhẹ tại kho, dồn toàn bộ nguồn lực phòng ngự, kích hoạt miễn trừ SLA Force Majeure | `app/services/optimization/vrptw_solver.py`<br>`app/api/v1/optimization.py` | `VERIFIED_PASS` |
+| **MILP EROE Solver** | Google OR-Tools SCIP solver tối ưu hóa phân bổ máy bơm di động và nhân sự ứng cứu khẩn cấp cho các kho bãi: tối đa hóa Net Economic Benefit (NEB) = Avoided Loss - Mitigation Cost | `app/services/optimization/milp_resource_allocator.py` | `VERIFIED_PASS` |
+| **MILP Decision Variables & Constraints** | Biến nhị phân $x_i \in \{0, 1\}$ (máy bơm), biến nguyên $y_i \in \{0..4\}$ (nhân sự), ràng buộc tổng bơm ($\sum x_i \le P$), tổng nhân lực ($\sum y_i \le W$), trần ngân sách khẩn cấp ($\sum C_i \le \text{Budget}$), ràng buộc ghép đôi $y_i \le 4 x_i$ | `app/services/optimization/milp_resource_allocator.py` | `VERIFIED_PASS` |
+| **Optimization Orchestrator** | Phối hợp đồng bộ giải thuật Định tuyến VRPTW-F + Phân bổ MILP EROE + Tính toán đối chuẩn Baseline vs Optimized TEEL qua Economic Engine F03, lưu trữ `OptimizationRun`, `DispatchPlan`, `EconomicLedger` | `app/services/optimization/optimization_orchestrator.py` | `VERIFIED_PASS` |
+| **RESTful APIs** | `/api/v1/optimize/dispatch`, `/api/v1/optimize/resources`, `/api/v1/optimize/full-run`, `/api/v1/emergency/hold-and-protect`, `/api/v1/dispatch/plans/{run_id}`, `/api/v1/optimize/runs` | `app/api/v1/optimization.py` | `VERIFIED_PASS` |
+| **Automated Testing** | 10 test cases mới chuyên biệt giải thuật OR-Tools (tính khả thi, ràng buộc ngân sách chặt chẽ, contingency hold & protect, persistence sổ cái, REST endpoints), nâng tổng số tests toàn hệ thống lên 74 tests | `tests/test_optimization.py` | `74/74 PASSED` (100%) |

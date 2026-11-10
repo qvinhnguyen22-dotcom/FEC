@@ -98,6 +98,20 @@ from app.schemas.economic import (
     MitigationCostBreakdown,
     EconomicLedgerComparison,
 )
+from app.schemas.optimization import (
+    SolverStatus,
+    DispatchStrategy,
+    RouteOptimizationRequest,
+    ResourceAllocationRequest,
+    FullOptimizationRequest,
+    RouteWaypoint,
+    VehicleRoutePlan,
+    RouteOptimizationResult,
+    WarehouseAllocationItem,
+    ResourceAllocationResult,
+    OptimizationComparisonSummary,
+    FullOptimizationRunResponse,
+)
 
 __all__ = [
     "ProvenanceLabel",

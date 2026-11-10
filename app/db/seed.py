@@ -21,6 +21,7 @@ from app.models.schema import (
     LogisticsOrder,
     Facility,
     EconomicLedger,
+    EmergencyStation,
 )
 from app.schemas.auth import UserRole
 
@@ -518,6 +519,21 @@ def seed_demo_data(db: Session = None) -> dict:
             db.add(ledger)
             db.commit()
             results["ledgers_created"] = 1
+
+        # 13. Seed Emergency Response Station if empty
+        stmt = select(EmergencyStation)
+        if not db.scalars(stmt).first():
+            station = EmergencyStation(
+                name="Trạm Ứng Phó Khẩn Cấp & Cứu Hộ Quận 7",
+                lat=10.7380,
+                lng=106.7250,
+                tow_trucks_count=2,
+                mobile_pumps_count=3,
+                response_teams_count=8,
+            )
+            db.add(station)
+            db.commit()
+            results["emergency_stations_created"] = 1
 
         return results
 
