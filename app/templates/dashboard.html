@@ -637,6 +637,7 @@
     let currentRunId = null;
     let currentScenarioId = null;
     let currentApprovalAction = 'APPROVE';
+    let currentHorizon = 90;
     let map = null;
     let markersLayer = null;
     let routesLayer = null;
@@ -661,6 +662,14 @@
 
       markersLayer = L.layerGroup().addTo(map);
       routesLayer = L.layerGroup().addTo(map);
+
+      // Render markers immediately on load so map displays tactical points right away
+      renderTacticalMapLocations();
+
+      // Ensure proper Leaflet container sizing
+      setTimeout(() => {
+        if (map) map.invalidateSize();
+      }, 300);
     }
 
     function initChart() {
@@ -716,7 +725,7 @@
       try {
         const res = await fetch('/api/v1/dashboard/metrics');
         const data = await res.json();
-        if (data.status === 'SUCCESS' && data.data) {
+        if ((data.status === 'success' || data.status === 'SUCCESS') && data.data) {
           renderDashboard(data.data);
         }
       } catch (err) {
@@ -783,11 +792,31 @@
       lucide.createIcons();
     }
 
-    function renderTacticalMapLocations() {
-      if (!markersLayer) return;
+    async function renderTacticalMapLocations() {
+      if (!markersLayer || !routesLayer) return;
       markersLayer.clearLayers();
+      routesLayer.clearLayers();
 
-      // Sample key locations in District 7
+      // 1. Warehouse & Depot custom markers
+      const warehouses = [
+        { name: "Depot & Tổng Kho Tân Thuận (DC-01)", lat: 10.7600, lng: 106.7280, icon: '🏭', code: 'DC-01' },
+        { name: "Kho Vệ Tinh Phú Mỹ Hưng (WH-02)", lat: 10.7280, lng: 106.7080, icon: '📦', code: 'WH-02' },
+        { name: "Kho Hàng Lạnh Huỳnh Tấn Phát (WH-03)", lat: 10.7180, lng: 106.7450, icon: '❄️', code: 'WH-03' }
+      ];
+
+      warehouses.forEach(w => {
+        const whIcon = L.divIcon({
+          html: `<div style="background:#1e293b; border:2px solid #3b82f6; color:#93c5fd; border-radius:6px; padding:2px 6px; font-size:11px; font-weight:bold; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.6);">${w.icon} ${w.code}</div>`,
+          className: '',
+          iconSize: [60, 22],
+          iconAnchor: [30, 11]
+        });
+        const whMarker = L.marker([w.lat, w.lng], { icon: whIcon });
+        whMarker.bindPopup(`<strong class="text-xs text-white">${w.name}</strong><br><span class="text-[10px] text-emerald-400">1 Máy bơm (150m³/h) bảo vệ</span>`);
+        markersLayer.addLayer(whMarker);
+      });
+
+      // 2. Sample key locations in District 7 with depth indications
       const floodPoints = [
         { name: "Đường Huỳnh Tấn Phát (Đoạn cầu Phú Xuân)", lat: 10.7250, lng: 106.7380, depth: 38.5, color: "#f43f5e" },
         { name: "Đường Trần Xuân Soạn (Bờ kênh Tẻ)", lat: 10.7510, lng: 106.7120, depth: 35.0, color: "#f43f5e" },
@@ -798,51 +827,67 @@
 
       floodPoints.forEach(p => {
         const marker = L.circleMarker([p.lat, p.lng], {
-          radius: p.depth >= 35 ? 12 : 8,
+          radius: p.depth >= 35 ? 12 : 9,
           fillColor: p.color,
           color: '#ffffff',
-          weight: 1.5,
+          weight: 2,
           opacity: 1,
           fillOpacity: 0.85,
           className: p.depth >= 35 ? 'pulse-marker' : ''
         });
         marker.bindPopup(`
-          <div class="text-xs">
-            <strong class="text-slate-100 block mb-1">${p.name}</strong>
+          <div class="text-xs text-slate-200">
+            <strong class="text-white block mb-1">${p.name}</strong>
             <div class="flex items-center gap-2 mb-1">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:${p.color};color:#fff">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold" style="background:${p.color};color:#fff">
                 ${p.depth} cm
               </span>
-              <span class="text-slate-400 text-[10px]">${p.depth >= 35 ? 'Cấm xe tải nhẹ' : 'Lội được an toàn'}</span>
+              <span class="text-slate-300 text-[11px]">${p.depth >= 35 ? 'Ngập sâu - Cấm xe tải nhẹ' : 'Lội được an toàn'}</span>
             </div>
+            <div class="text-[10px] text-slate-400">Dự báo đỉnh triều: +${currentHorizon}m</div>
           </div>
         `);
         markersLayer.addLayer(marker);
       });
 
-      // Add Depot & Warehouses
-      const warehouses = [
-        { name: "Depot & Tổng Kho Tân Thuận (DC-01)", lat: 10.7600, lng: 106.7280 },
-        { name: "Kho Vệ Tinh Phú Mỹ Hưng (WH-02)", lat: 10.7280, lng: 106.7080 },
-        { name: "Kho Hàng Lạnh Huỳnh Tấn Phát (WH-03)", lat: 10.7180, lng: 106.7450 }
-      ];
-
-      warehouses.forEach(w => {
-        const whMarker = L.marker([w.lat, w.lng]);
-        whMarker.bindPopup(`<strong class="text-xs">${w.name}</strong><br><span class="text-[10px] text-emerald-400">1 Máy bơm (150m³/h) bảo vệ</span>`);
-        markersLayer.addLayer(whMarker);
-      });
-
-      // Draw Sample Safe Route Polyline (Green line avoiding Huỳnh Tấn Phát)
+      // 3. Draw Sample Safe Route Polyline (Green line avoiding Huỳnh Tấn Phát)
       const safeRoute = [
         [10.7600, 106.7280], // Depot Tân Thuận
         [10.7480, 106.7200], // Nguyễn Thị Thập
         [10.7380, 106.7150], // Nguyễn Văn Linh
         [10.7280, 106.7080]  // Phú Mỹ Hưng
       ];
-      const poly = L.polyline(safeRoute, { color: '#10b981', weight: 4, dashArray: '6, 6' });
-      poly.bindPopup("<strong>Lộ Trình Né Ngập Xe VH_01 (DYNAMIC_REROUTE)</strong><br>Độ sâu max: 5.0cm (An toàn 100%)");
+      const poly = L.polyline(safeRoute, { color: '#10b981', weight: 5, dashArray: '6, 8', opacity: 0.9 });
+      poly.bindPopup("<strong class='text-xs text-emerald-400'>Lộ Trình Né Ngập Xe VH_Q7_01 (DYNAMIC_REROUTE)</strong><br><span class='text-xs text-white'>Độ sâu max: 5.0cm (An toàn 100%)</span><br><span class='text-[10px] text-slate-400'>Tiết kiệm: 45,000,000 đ tránh thủy kích</span>");
       routesLayer.addLayer(poly);
+
+      // 4. Fetch dynamic road network GeoJSON from backend
+      try {
+        const res = await fetch(`/api/v1/flood/realtime-map?horizon_min=${currentHorizon}&provider=synthetic`);
+        const json = await res.json();
+        if ((json.status === 'success' || json.status === 'SUCCESS') && json.data) {
+          L.geoJSON(json.data, {
+            filter: (f) => f.geometry.type === 'LineString',
+            style: (f) => ({
+              color: f.properties.color || '#64748b',
+              weight: f.properties.line_weight || 3,
+              opacity: 0.75
+            }),
+            onEachFeature: (f, layer) => {
+              const p = f.properties;
+              layer.bindPopup(`
+                <div class="text-xs text-slate-200">
+                  <strong class="text-white">${p.name || p.segment_id}</strong><br>
+                  <span>Độ sâu dự báo: <b style="color:${p.color}">${p.predicted_depth_cm} cm</b></span><br>
+                  <span class="text-[10px] text-slate-400">Cấp độ: ${p.severity_level} | Dự báo: +${p.horizon_min}m</span>
+                </div>
+              `);
+            }
+          }).addTo(routesLayer);
+        }
+      } catch (err) {
+        console.warn("Could not load dynamic road network GeoJSON:", err);
+      }
     }
 
     async function loadFleetAndOrders() {
@@ -947,7 +992,7 @@
         const res = await fetch('/api/v1/audit/logs?page=1&page_size=5');
         const data = await res.json();
         const tbody = document.getElementById('audit-table-body');
-        if (data.status === 'SUCCESS' && data.data.items) {
+        if ((data.status === 'success' || data.status === 'SUCCESS') && data.data?.items) {
           tbody.innerHTML = '';
           data.data.items.forEach(log => {
             const timeFormatted = log.timestamp.replace('T', ' ').substring(0, 19);
@@ -1002,7 +1047,7 @@
         });
 
         const data = await res.json();
-        if (data.status === 'SUCCESS' && data.data) {
+        if ((data.status === 'success' || data.status === 'SUCCESS') && data.data) {
           const banner = document.getElementById('ai-result-banner');
           banner.classList.remove('hidden');
           document.getElementById('ai-res-intent').innerText = data.data.intent;
@@ -1041,6 +1086,7 @@
 
     // Time-Slider Horizon
     function setHorizon(hz) {
+      currentHorizon = hz;
       document.querySelectorAll('.hz-btn').forEach(btn => {
         btn.classList.remove('bg-blue-600', 'text-white', 'font-bold');
         btn.classList.add('text-slate-400');
@@ -1050,6 +1096,7 @@
         activeBtn.classList.add('bg-blue-600', 'text-white', 'font-bold');
         activeBtn.classList.remove('text-slate-400');
       }
+      renderTacticalMapLocations();
     }
 
     // Human-in-the-Loop Approval Modal
@@ -1107,7 +1154,7 @@
           })
         });
         const data = await res.json();
-        if (data.status === 'SUCCESS') {
+        if (data.status === 'success' || data.status === 'SUCCESS') {
           alert(data.message || "Thao tác phê duyệt thành công!");
           closeApprovalModal();
           loadDashboardData();
@@ -1134,7 +1181,7 @@
           })
         });
         const data = await res.json();
-        if (data.status === 'SUCCESS') {
+        if (data.status === 'success' || data.status === 'SUCCESS') {
           alert("ĐÃ KÍCH HOẠT GIAO THỨC PHÒNG VỆ KHẨN CẤP HOLD & PROTECT! Xe tải nhẹ đã khóa xuất bến 100%.");
           loadDashboardData();
         }
@@ -1180,13 +1227,13 @@
           })
         });
         const scData = await resCreate.json();
-        if (scData.status === 'SUCCESS' && scData.data) {
+        if ((scData.status === 'success' || scData.status === 'SUCCESS') && scData.data) {
           currentScenarioId = scData.data.id;
           const execRes = await fetch(`/api/v1/scenarios/${currentScenarioId}/execute?preferred_provider=synthetic`, {
             method: 'POST'
           });
           const execData = await execRes.json();
-          if (execData.status === 'SUCCESS') {
+          if (execData.status === 'success' || execData.status === 'SUCCESS') {
             alert(`Mô phỏng What-If toàn trình thành công! Lợi ích ròng đạt ${execData.data.optimization_summary.net_economic_benefit_vnd.toLocaleString()} VNĐ.`);
             loadDashboardData();
           }
@@ -1210,7 +1257,7 @@
         // Fetch scenarios list
         const resList = await fetch('/api/v1/scenarios?page=1&page_size=3');
         const listData = await resList.json();
-        if (listData.status === 'SUCCESS' && listData.data.items && listData.data.items.length >= 2) {
+        if ((listData.status === 'success' || listData.status === 'SUCCESS') && listData.data?.items && listData.data.items.length >= 2) {
           const ids = listData.data.items.slice(0, 3).map(s => s.id);
           const cmpRes = await fetch('/api/v1/scenarios/compare', {
             method: 'POST',
@@ -1218,11 +1265,16 @@
             body: JSON.stringify({ scenario_ids: ids })
           });
           const cmpData = await cmpRes.json();
-          if (cmpData.status === 'SUCCESS' && cmpData.data) {
+          if ((cmpData.status === 'success' || cmpData.status === 'SUCCESS') && cmpData.data) {
             renderCompareMatrix(cmpData.data);
             return;
           }
         }
+        container.innerHTML = `<div class="text-amber-400 py-4">Chưa có đủ từ 2 kịch bản được tạo để so sánh. Vui lòng bấm 'Chạy Mô Phỏng Toàn Trình' thêm 1-2 lần.</div>`;
+      } catch (err) {
+        container.innerHTML = `<div class="text-rose-400 py-4">Lỗi khi tải ma trận so sánh: ${err}</div>`;
+      }
+    }
         container.innerHTML = `<div class="text-amber-400 py-4">Chưa có đủ từ 2 kịch bản được tạo để so sánh. Vui lòng bấm 'Chạy Mô Phỏng Toàn Trình' thêm 1-2 lần.</div>`;
       } catch (err) {
         container.innerHTML = `<div class="text-rose-400 py-4">Lỗi khi tải ma trận so sánh: ${err}</div>`;
