@@ -111,6 +111,12 @@ def create_application() -> FastAPI:
     # Include API Routers
     app.include_router(api_v1_router, prefix=settings.API_V1_STR)
 
+    # Mount Static Directory
+    from fastapi.staticfiles import StaticFiles
+    static_dir = os.path.join(os.path.dirname(__file__), "static")
+    if os.path.exists(static_dir):
+        app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
     return app
 
 
