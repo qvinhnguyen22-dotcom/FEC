@@ -127,6 +127,8 @@ class FloodPredictionManager:
             )
 
             for key, depth in depth_dict.items():
+                # TC-ERR-06: Strict physical clamp against negative depth values (Depth >= 0.0)
+                depth = max(0.0, float(depth))
                 parts = key.split("->")
                 from_n = parts[0] if len(parts) > 1 else key
                 to_n = parts[1] if len(parts) > 1 else key

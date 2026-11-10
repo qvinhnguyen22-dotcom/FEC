@@ -126,6 +126,7 @@ class ResourceAllocationResult(BaseModel):
     total_avoided_inventory_loss_vnd: int
     total_net_economic_benefit_vnd: int
     allocations: List[WarehouseAllocationItem]
+    advisory_notes: Optional[str] = None
 
 
 # ------------------------------------------------------------------------------

@@ -85,6 +85,17 @@ class OrderService:
             return None
 
         update_dict = data.model_dump(exclude_unset=True)
+
+        # TC-ERR-10: If destination node is updated after optimization, invalidate active plans
+        if "destination_node" in update_dict and update_dict["destination_node"] != getattr(order, "destination_node"):
+            from app.models.schema import OptimizationRun
+            active_runs = self.db.query(OptimizationRun).filter(
+                OptimizationRun.approval_status.in_(["PENDING_APPROVAL", "APPROVED"])
+            ).all()
+            for r in active_runs:
+                r.approval_status = "STALE_REOPTIMIZE_REQUIRED"
+                r.approval_notes = f"Kế hoạch bị hủy do đơn hàng {order_id} đổi đích đến {update_dict['destination_node']}. Cần chạy lại OR-Tools."
+
         for key, val in update_dict.items():
             if hasattr(val, "value"):
                 setattr(order, key, val.value)

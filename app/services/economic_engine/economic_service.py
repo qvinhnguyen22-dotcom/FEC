@@ -5,6 +5,7 @@ import json
 from typing import Optional, List, Dict, Any, Tuple
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import ValidationException
 from app.models.schema import (
     EconomicLedger,
     FleetVehicle,
@@ -147,6 +148,13 @@ class EconomicEngineService:
         base_teel = base_breakdown.total_teel_vnd
         opt_teel = opt_breakdown.total_teel_vnd
         mit_cost = mit_breakdown.total_mitigation_cost_vnd
+
+        # TC-ERR-08: Economic paradox prevention (Optimized TEEL > Baseline TEEL)
+        if opt_teel > base_teel:
+            raise ValidationException(
+                f"Nghịch lý kinh tế phát hiện: Tổn thất phương án tối ưu ({opt_teel:,} VNĐ) "
+                f"lớn hơn Baseline ({base_teel:,} VNĐ). Hệ thống từ chối kết quả và kích hoạt cơ chế kiểm toán an toàn."
+            )
 
         avoided_loss = calculate_gross_avoided_loss(base_teel, opt_teel)
         neb = calculate_neb(avoided_loss, mit_cost)

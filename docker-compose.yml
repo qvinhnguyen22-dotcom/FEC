@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  fec-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fec-commander-mvp
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - PROJECT_NAME=FLOOD ECONOMIC COMMANDER (FEC 2.1)
+      - ENVIRONMENT=production
+      - DEBUG=false
+      - SQLITE_DB_PATH=/app/storage/fec_production.db
+      - JWT_SECRET=fec_production_secret_key_2026_district7_logistics
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - fec-data:/app/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  fec-data:
+    driver: local

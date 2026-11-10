@@ -196,3 +196,22 @@ class SemanticCompilerService:
         if data.intent == DirectiveIntent.TRIGGER_EMERGENCY_HOLD and role in ("ROLE_VIEWER", "ROLE_AUDITOR"):
             data.guardrails_passed = False
             data.guardrail_warnings.append("Vai trò hiện tại không có quyền kích hoạt Giao thức Phòng vệ Khẩn cấp.")
+
+        # 4. Ambiguous / vague directive check (TC-ERR-07)
+        has_specific_constraints = bool(
+            data.priority_order_ids
+            or data.priority_criteria
+            or data.deadline_overrides
+            or (data.max_allowable_wading_depth_cm is not None)
+            or (data.overtime_budget_cap_vnd is not None)
+            or (data.mitigation_budget_cap_vnd is not None)
+            or data.hold_policy_if_flooded
+            or (data.rainfall_override_mm is not None)
+            or (data.tide_override_m is not None)
+        )
+        if not has_specific_constraints and data.intent == DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE:
+            data.guardrails_passed = False
+            data.guardrail_warnings.append(
+                "Khẩu lệnh quá mơ hồ hoặc chưa có ràng buộc điều hành cụ thể (đơn hàng, thời hạn SLA, "
+                "mực nước lội xe, hoặc trần ngân sách). Vui lòng cung cấp chỉ thị chi tiết hơn."
+            )

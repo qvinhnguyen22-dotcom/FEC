@@ -57,7 +57,11 @@ class MilpResourceAllocator:
         # 1. Determine available resources (either from request override or emergency stations in DB)
         total_pumps = req.available_mobile_pumps
         total_workers = req.available_workers
-        budget_cap = req.mitigation_budget_cap_vnd or scenario.mitigation_budget_cap_vnd or 10000000
+        budget_cap = (
+            req.mitigation_budget_cap_vnd
+            if req.mitigation_budget_cap_vnd is not None
+            else (scenario.mitigation_budget_cap_vnd if scenario.mitigation_budget_cap_vnd is not None else 10000000)
+        )
 
         unit_pump_cost = req.unit_pump_cost_vnd
         unit_worker_cost = req.unit_worker_cost_vnd
@@ -178,6 +182,15 @@ class MilpResourceAllocator:
 
         tot_neb = tot_avoided_loss - tot_mit_cost
 
+        # TC-ERR-03: Insufficient pump resources warning & manual mitigation recommendation
+        advisory = None
+        if total_pumps == 0 and any(a.water_depth_cm > 15.0 for a in allocations):
+            advisory = (
+                "Cảnh báo thiếu hụt nguồn lực máy bơm (0 máy sẵn sàng). "
+                "Đề xuất kích hoạt phương án phòng thủ thủ công: kê nâng pallet hàng hóa tối thiểu 30cm "
+                "và đắp đê bao cát chắn nước tại các cửa kho."
+            )
+
         return ResourceAllocationResult(
             solver_status=solver_status_enum,
             solve_time_ms=solve_time_ms,
@@ -187,4 +200,5 @@ class MilpResourceAllocator:
             total_avoided_inventory_loss_vnd=tot_avoided_loss,
             total_net_economic_benefit_vnd=tot_neb,
             allocations=allocations,
+            advisory_notes=advisory,
         )

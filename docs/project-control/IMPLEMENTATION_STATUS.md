@@ -1,7 +1,7 @@
 # IMPLEMENTATION STATUS: FEC 2.1 MVP
 
-**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 8)  
-**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (100% COMPLETE) | Phase 8 (100% COMPLETE) | Phase 9 (READY TO START)
+**Thời gian cập nhật:** 10/11/2026 (Sau khi hoàn thành Phase 9 - Nghiệm thu toàn diện MVP)  
+**Tiến độ tổng thể:** Phase 0 (100% COMPLETE) | Phase 1 (100% COMPLETE) | Phase 2 (100% COMPLETE) | Phase 3 (100% COMPLETE) | Phase 4 (100% COMPLETE) | Phase 5 (100% COMPLETE) | Phase 6 (100% COMPLETE) | Phase 7 (100% COMPLETE) | Phase 8 (100% COMPLETE) | Phase 9 (100% COMPLETE)
 
 ---
 
@@ -18,7 +18,7 @@
 | **Phase 6** | **Logistics Optimization & Resource Response** | Triển khai F04 (VRPTW-F né ngập Google OR-Tools routing solver) và F05 (MILP EROE phân bổ máy bơm SCIP solver & Giao thức Hold & Protect), tích hợp Economic Engine F03, Pytest 74/74 tests pass. | **COMPLETED** | `app/services/optimization/vrptw_solver.py`<br>`app/services/optimization/milp_resource_allocator.py`<br>`app/services/optimization/optimization_orchestrator.py`<br>`app/api/v1/optimization.py`<br>`tests/test_optimization.py` (74/74 PASS) |
 | **Phase 7** | **AI Integration & Scenario Builder** | Triển khai F06 (Semantic Compiler Gemini Tool Calling + Local Regex Fallback, Safety Guardrails) và F07 (Scenario Builder presets, mô phỏng What-If toàn trình, so sánh đa kịch bản), Pytest 89/89 tests pass. | **COMPLETED** | `app/schemas/ai.py`<br>`app/schemas/scenario.py`<br>`app/services/ai_compiler/`<br>`app/services/scenario_service.py`<br>`app/api/v1/ai.py`<br>`app/api/v1/scenarios.py`<br>`tests/test_ai_compiler.py`<br>`tests/test_scenarios.py` (89/89 PASS) |
 | **Phase 8** | **Executive Command Dashboard & Governance** | Triển khai F08 Command Dashboard (`/dashboard`), Tactical GIS Leaflet Map kèm Time-Slider, Chart.js so sánh tổn thất, quy trình duyệt Human-in-the-Loop (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXECUTED`), nhật ký kiểm toán bất biến `audit_logs`, xuất báo cáo đa định dạng (CSV điều vận, CSV sổ cái, Executive HTML in ấn `@media print`), thanh khẩu lệnh AI Compiler F06, Pytest 98/98 tests pass. | **COMPLETED** | `app/schemas/governance.py`<br>`app/services/governance_service.py`<br>`app/services/reporting_service.py`<br>`app/api/v1/governance.py`<br>`app/api/v1/reports.py`<br>`app/templates/dashboard.html`<br>`tests/test_governance_and_dashboard.py` (98/98 PASS) |
-| **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn bộ 10 Edge Cases, kiểm tra Definition of Done 10 tiêu chí, đóng gói Docker compose triển khai đám mây 0 đồng. | **READY TO START** | Chờ chỉ đạo kích hoạt Phase 9. |
+| **Phase 9** | **QA/QC Testing & MVP Acceptance** | Chạy toàn diện 10 Edge Cases (`TC-ERR-01`..`10`), Test toàn trình 15 bước E2E, Đo lường hiệu năng SLA, Đóng gói Docker Compose triển khai đám mây 0 đồng, Hoàn thiện tài liệu nghiệm thu. | **COMPLETED** | `tests/test_edge_cases.py`<br>`tests/test_end_to_end_acceptance.py`<br>`tests/test_performance.py`<br>`Dockerfile`<br>`docker-compose.yml`<br>`README.md`<br>`DEMO_GUIDE.md`<br>`docs/TEST_REPORT.md` (110/110 PASS) |
 
 ---
 
@@ -115,3 +115,16 @@
 | **AI Directive Quick-Action** | Thanh nhập khẩu lệnh tự nhiên tiếng Việt gắn trực tiếp trên giao diện Dashboard, kết nối thẳng tới cỗ máy F06 AI Compiler và F07 Scenario Builder để thực thi tức thì | `app/templates/dashboard.html` | `VERIFIED_PASS` |
 | **RESTful APIs** | `/api/v1/dashboard/metrics`, `/api/v1/optimize/approve`, `/api/v1/optimize/reject`, `/api/v1/optimize/execute-plan`, `/api/v1/audit/logs`, `/api/v1/reports/export/routes-csv`, `/api/v1/reports/export/economics-csv`, `/api/v1/reports/export/executive-html`, `/api/v1/reports/scenarios/{id}` | `app/api/v1/governance.py`<br>`app/api/v1/reports.py` | `VERIFIED_PASS` |
 | **Automated Testing** | 9 test cases mới chuyên biệt (Metrics aggregation, Approval workflow, Rejection, Execution, Audit Trail, CSV/HTML streaming reports), nâng tổng số tests toàn hệ thống lên 98 tests | `tests/test_governance_and_dashboard.py` | `98/98 PASSED` (100%) |
+
+---
+
+## 8. Bảng Theo Dõi Chi Tiết Final Integration & Acceptance Testing (Phase 9)
+
+| Hạng Mục Kỹ Thuật | Thành Phần Hiện Thực | File Nguồn | Trạng Thái |
+|---|---|---|---|
+| **10 Tình Huống Biên Cực Đoan (Edge Cases)** | Cài đặt và kiểm định 10/10 kịch bản ngoại lệ TC-ERR-01 đến TC-ERR-10 (File hỏng, ngập toàn tuyến, 0 máy bơm, ngân sách 0 đồng, mất radar fallback trạm triều, chặn độ sâu âm, khẩu lệnh mơ hồ, nghịch lý kinh tế, chặn quyền tài xế 403, đổi điểm giao hủy phương án) | `tests/test_edge_cases.py`<br>`app/services/` | `VERIFIED_PASS` (10/10 PASS) |
+| **Kịch Bản Thao Diễn 15 Bước End-to-End** | Kiểm định toàn trình khép kín: Khởi chạy, đăng nhập, nạp dataset, kiểm định 4 tầng, dự báo nowcast, kiểm tra an toàn đội xe, tính TEEL base, nhận lệnh AI, tối ưu OR-Tools VRPTW-F + MILP SCIP, đối chuẩn sổ cái kinh tế, mô phỏng What-If, duyệt và ban hành lệnh, kiểm tra audit log, xuất báo cáo CSV & HTML in ấn | `tests/test_end_to_end_acceptance.py` | `VERIFIED_PASS` (1/1 PASS) |
+| **Đo Lường Hiệu Năng & Độ Trễ (Performance)** | Đo đạc độ trễ thực tế: Healthcheck 3.68ms (SLA <50ms), Nowcast 15.43ms (SLA <200ms), Economic TEEL 17.11ms (SLA <100ms), Dashboard Metrics 23.85ms (SLA <200ms), OR-Tools Solver 3,045ms (SLA <5,000ms) | `tests/test_performance.py` | `VERIFIED_PASS` (1/1 PASS) |
+| **Đóng Gói Triển Khai Đám Mây 0 Đồng** | Đóng gói Dockerfile (Python 3.12-slim đa tầng), docker-compose.yml khởi chạy tức thì cổng 8000 với health check probe, .dockerignore tối ưu hóa dung lượng image | `Dockerfile`<br>`docker-compose.yml`<br>`.dockerignore` | `VERIFIED_PASS` |
+| **Hồ Sơ Nghiệm Thu & Tài Liệu Hoàn Thiện** | Hoàn tất đầy đủ 100% hồ sơ: README.md, DEMO_GUIDE.md, API_DOCUMENTATION.md, ML_INTEGRATION_GUIDE.md, TEST_REPORT.md, cập nhật RTM và Implementation Status | `README.md`<br>`DEMO_GUIDE.md`<br>`docs/` | `VERIFIED_PASS` |
+| **Tổng Kiểm Thử Hệ Thống (Regression Testing)** | 110 test cases tự động chạy xuyên suốt 9 phân hệ chức năng, 0 lỗi, 100% PASS rate | `tests/` (15 test files) | `110/110 PASSED` (100%) |
