@@ -1,0 +1,22 @@
+# Environments
+.venv/
+env/
+venv/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+
+# Databases
+*.db
+*.sqlite3
+test_fec.db
+fec_local.db
+
+# Logs & temp
+*.log
+.DS_Store
+Thumbs.db

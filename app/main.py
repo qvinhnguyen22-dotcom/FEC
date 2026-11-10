@@ -1,0 +1,82 @@
+# -*- coding: utf-8 -*-
+"""
+Main FastAPI Application Entrypoint for FLOOD ECONOMIC COMMANDER (FEC).
+Configures middleware, exception handlers, API routers, and health probes.
+"""
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from app.core.config import settings
+from app.core.logging import setup_logging, logger
+from app.core.exceptions import (
+    FECBaseException,
+    fec_exception_handler,
+    validation_exception_handler,
+    generic_exception_handler
+)
+from app.api.router import api_v1_router
+from app.api.v1.health import health_check
+from app.core.database import get_db
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan context manager for startup and shutdown procedures."""
+    setup_logging()
+    logger.info(f"Starting {settings.PROJECT_NAME} v{settings.PROJECT_VERSION} in {settings.ENVIRONMENT} mode...")
+    yield
+    logger.info(f"Shutting down {settings.PROJECT_NAME}...")
+
+
+def create_application() -> FastAPI:
+    """FastAPI application factory."""
+    app = FastAPI(
+        title=settings.PROJECT_NAME,
+        version=settings.PROJECT_VERSION,
+        description="Hệ thống hỗ trợ ra quyết định thông minh kết hợp dữ liệu ngập lụt, kinh tế và logistics.",
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url="/redoc",
+        openapi_url="/openapi.json"
+    )
+
+    # Configure CORS
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # Register Exception Handlers
+    app.add_exception_handler(FECBaseException, fec_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(Exception, generic_exception_handler)
+
+    # Root Health Check (Supports root-level probes)
+    @app.get("/health", tags=["Health"], include_in_schema=False)
+    def root_health(db: Session = Depends(get_db)):
+        return health_check(db)
+
+    @app.get("/", tags=["Root"])
+    def root():
+        return {
+            "system": settings.PROJECT_NAME,
+            "version": settings.PROJECT_VERSION,
+            "status": "ONLINE",
+            "docs": "/docs",
+            "api_v1": settings.API_V1_STR
+        }
+
+    # Include API Routers
+    app.include_router(api_v1_router, prefix=settings.API_V1_STR)
+
+    return app
+
+
+app = create_application()

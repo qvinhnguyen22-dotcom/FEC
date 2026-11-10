@@ -1,0 +1,347 @@
+# -*- coding: utf-8 -*-
+"""
+FEC Database Models - SQLAlchemy 2.0 ORM Schema.
+Complies with 16 core entities specified in FEC Master Specification and Database Design.
+Supports SQLite (Local Demo) and PostgreSQL 16 + PostGIS (Cloud).
+"""
+
+import uuid
+from datetime import datetime, timezone
+from sqlalchemy import (
+    Column,
+    String,
+    Integer,
+    BigInteger,
+    Float,
+    Boolean,
+    DateTime,
+    Text,
+    ForeignKey,
+    Index,
+    UniqueConstraint
+)
+from sqlalchemy.orm import relationship
+from app.core.database import Base
+
+
+def generate_uuid() -> str:
+    """Generate 36-char UUID string."""
+    return str(uuid.uuid4())
+
+
+def utc_now() -> datetime:
+    """Get current UTC timestamp."""
+    return datetime.now(timezone.utc)
+
+
+# ==============================================================================
+# AUTHENTICATION & ACCESS CONTROL
+# ==============================================================================
+
+class User(Base):
+    """System user with Role-Based Access Control (RBAC)."""
+    __tablename__ = "users"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    username = Column(String(64), unique=True, nullable=False, index=True)
+    email = Column(String(128), unique=True, nullable=False, index=True)
+    hashed_password = Column(String(255), nullable=False)
+    full_name = Column(String(128), nullable=False)
+    role = Column(String(32), nullable=False, default="ROLE_DISPATCHER")
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+# ==============================================================================
+# MODULE F01: DATA CENTER & INGESTION ENTITIES
+# ==============================================================================
+
+class FileAsset(Base):
+    """Raw uploaded file metadata with SHA-256 immutability audit."""
+    __tablename__ = "file_assets"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    original_name = Column(String(255), nullable=False)
+    storage_key = Column(String(512), nullable=False)
+    checksum_sha256 = Column(String(64), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    uploaded_by = Column(String(64), default="admin", nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    import_batches = relationship("ImportBatch", back_populates="file_asset", cascade="all, delete-orphan")
+
+
+class ImportBatch(Base):
+    """Lifecycle tracking for multi-sheet ingestion batch."""
+    __tablename__ = "import_batches"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    file_asset_id = Column(String(36), ForeignKey("file_assets.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(32), default="PROCESSING", nullable=False)
+    total_files = Column(Integer, default=1, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    file_asset = relationship("FileAsset", back_populates="import_batches")
+    sheet_imports = relationship("SheetImport", back_populates="batch", cascade="all, delete-orphan")
+
+
+class SheetImport(Base):
+    """Per-sheet mapping configuration, validation results, and anomaly flags."""
+    __tablename__ = "sheet_imports"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    batch_id = Column(String(36), ForeignKey("import_batches.id", ondelete="CASCADE"), nullable=False)
+    sheet_name = Column(String(64), nullable=False)
+    mapping_config_json = Column(Text, nullable=True)
+    status = Column(String(32), default="PENDING", nullable=False)
+    row_count = Column(Integer, default=0, nullable=False)
+    valid_row_count = Column(Integer, default=0, nullable=False)
+    rejected_row_count = Column(Integer, default=0, nullable=False)
+
+    # Relationships
+    batch = relationship("ImportBatch", back_populates="sheet_imports")
+
+
+class Dataset(Base):
+    """Business dataset catalog entry."""
+    __tablename__ = "datasets"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    name = Column(String(128), nullable=False)
+    domain = Column(String(64), default="LOGISTICS_Q7", nullable=False)
+    current_version_no = Column(Integer, default=1, nullable=False)
+    readiness_status = Column(String(32), default="READY", nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    versions = relationship("DatasetVersion", back_populates="dataset", cascade="all, delete-orphan")
+
+
+class DatasetVersion(Base):
+    """Immutable data snapshot version ensuring 100% experiment reproducibility."""
+    __tablename__ = "dataset_versions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_id = Column(String(36), ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    checksum_sha256 = Column(String(64), nullable=False)
+    provenance_json = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("dataset_id", "version_no", name="uq_dataset_version"),
+    )
+
+    # Relationships
+    dataset = relationship("Dataset", back_populates="versions")
+    facilities = relationship("Facility", back_populates="dataset_version", cascade="all, delete-orphan")
+    fleet_vehicles = relationship("FleetVehicle", back_populates="dataset_version", cascade="all, delete-orphan")
+    logistics_orders = relationship("LogisticsOrder", back_populates="dataset_version", cascade="all, delete-orphan")
+    scenarios = relationship("Scenario", back_populates="dataset_version")
+
+
+# ==============================================================================
+# PHYSICAL INFRASTRUCTURE & NETWORK ENTITIES
+# ==============================================================================
+
+class Facility(Base):
+    """Warehouse / logistics depot profile and inventory exposure values."""
+    __tablename__ = "facilities"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String(128), nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    ground_elevation_offset_cm = Column(Float, default=0.0, nullable=False)
+    inventory_value_vnd = Column(BigInteger, nullable=False)
+    fixed_pumps = Column(Integer, default=1, nullable=False)
+    mobile_pumps_capacity = Column(Integer, default=2, nullable=False)
+
+    # Relationships
+    dataset_version = relationship("DatasetVersion", back_populates="facilities")
+
+
+class RoadSegment(Base):
+    """Urban road graph edge with elevation and geometric representation."""
+    __tablename__ = "road_segments"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    from_node = Column(String(64), nullable=False)
+    to_node = Column(String(64), nullable=False)
+    distance_km = Column(Float, nullable=False)
+    elevation_m = Column(Float, nullable=False)
+    speed_limit_kmh = Column(Integer, default=40, nullable=False)
+    geom = Column(Text, nullable=True)  # LineString coordinates (GeoJSON / WKT)
+
+    # Relationships
+    flood_predictions = relationship("FloodPrediction", back_populates="road_segment")
+
+
+class FleetVehicle(Base):
+    """Commercial vehicle specification with hashed plate (Decree 13/2023/ND-CP)."""
+    __tablename__ = "fleet_vehicles"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
+    plate_no_hash = Column(String(64), nullable=False)
+    vehicle_type = Column(String(32), default="LIGHT_TRUCK", nullable=False)
+    max_payload_kg = Column(Float, default=1500.0, nullable=False)
+    max_wading_depth_cm = Column(Float, nullable=False)
+    fuel_consumption_per_100km = Column(Float, default=11.5, nullable=False)
+    hourly_cost_vnd = Column(Integer, default=150000, nullable=False)
+
+    # Relationships
+    dataset_version = relationship("DatasetVersion", back_populates="fleet_vehicles")
+
+
+class LogisticsOrder(Base):
+    """Daily delivery orders with SLA commitment and anonymized customer node."""
+    __tablename__ = "logistics_orders"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
+    destination_node = Column(String(64), nullable=False)
+    customer_node_code = Column(String(64), nullable=False)
+    order_value_vnd = Column(BigInteger, nullable=False)
+    deadline_hour = Column(Float, nullable=False)
+    sla_penalty_rate_vnd_per_hour = Column(Integer, default=500000, nullable=False)
+
+    # Relationships
+    dataset_version = relationship("DatasetVersion", back_populates="logistics_orders")
+
+
+class EmergencyStation(Base):
+    """Emergency rescue station inventory (tow trucks, high-capacity mobile pumps)."""
+    __tablename__ = "emergency_stations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    name = Column(String(128), nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    tow_trucks_count = Column(Integer, default=2, nullable=False)
+    mobile_pumps_count = Column(Integer, default=3, nullable=False)
+    response_teams_count = Column(Integer, default=6, nullable=False)
+
+
+# ==============================================================================
+# SCENARIO SIMULATION & PREDICTION ENTITIES
+# ==============================================================================
+
+class Scenario(Base):
+    """What-If environmental scenario and mitigation budget parameters."""
+    __tablename__ = "scenarios"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id"), nullable=False)
+    name = Column(String(128), nullable=False)
+    rainfall_accum_3h_mm = Column(Float, default=85.0, nullable=False)
+    peak_tide_level_m = Column(Float, default=1.68, nullable=False)
+    mitigation_budget_cap_vnd = Column(Integer, default=10000000, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    dataset_version = relationship("DatasetVersion", back_populates="scenarios")
+    flood_predictions = relationship("FloodPrediction", back_populates="scenario", cascade="all, delete-orphan")
+    optimization_runs = relationship("OptimizationRun", back_populates="scenario", cascade="all, delete-orphan")
+
+
+class FloodPrediction(Base):
+    """Dynamic road inundation forecast per horizon (Nowcasting)."""
+    __tablename__ = "flood_predictions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    scenario_id = Column(String(36), ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=False)
+    segment_id = Column(String(36), ForeignKey("road_segments.id"), nullable=False)
+    horizon_min = Column(Integer, nullable=False)
+    predicted_depth_cm = Column(Float, nullable=False)
+    severity_level = Column(String(32), nullable=False)
+
+    __table_args__ = (
+        Index("idx_flood_pred_scenario_horizon", "scenario_id", "horizon_min"),
+    )
+
+    # Relationships
+    scenario = relationship("Scenario", back_populates="flood_predictions")
+    road_segment = relationship("RoadSegment", back_populates="flood_predictions")
+
+
+# ==============================================================================
+# OPTIMIZATION, DISPATCH & ECONOMIC LEDGER ENTITIES
+# ==============================================================================
+
+class OptimizationRun(Base):
+    """Execution session of Google OR-Tools solver."""
+    __tablename__ = "optimization_runs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    scenario_id = Column(String(36), ForeignKey("scenarios.id"), nullable=False)
+    solver_status = Column(String(32), nullable=False)  # OPTIMAL, FEASIBLE, INFEASIBLE, TIMEOUT
+    solve_time_ms = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    scenario = relationship("Scenario", back_populates="optimization_runs")
+    dispatch_plans = relationship("DispatchPlan", back_populates="optimization_run", cascade="all, delete-orphan")
+    economic_ledger = relationship("EconomicLedger", back_populates="optimization_run", uselist=False, cascade="all, delete-orphan")
+
+
+class DispatchPlan(Base):
+    """Fleet schedule, timing strategy, and waypoint route path."""
+    __tablename__ = "dispatch_plans"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    run_id = Column(String(36), ForeignKey("optimization_runs.id", ondelete="CASCADE"), nullable=False)
+    vehicle_id = Column(String(36), nullable=False)
+    planned_departure = Column(String(16), nullable=False)
+    dispatch_strategy = Column(String(32), nullable=False)  # PRE_DISPATCH, HOLD_AND_WAIT, DYNAMIC_REROUTE
+    route_path_json = Column(Text, nullable=False)
+
+    __table_args__ = (
+        Index("idx_dispatch_plans_run", "run_id"),
+    )
+
+    # Relationships
+    optimization_run = relationship("OptimizationRun", back_populates="dispatch_plans")
+
+
+class EconomicLedger(Base):
+    """Financial ledger balancing TEEL baseline, optimized, avoided loss, and ROI."""
+    __tablename__ = "economic_ledgers"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    run_id = Column(String(36), ForeignKey("optimization_runs.id", ondelete="CASCADE"), nullable=False, unique=True)
+    baseline_teel_vnd = Column(BigInteger, nullable=False)
+    optimized_teel_vnd = Column(BigInteger, nullable=False)
+    gross_avoided_loss_vnd = Column(BigInteger, nullable=False)
+    total_mitigation_cost_vnd = Column(BigInteger, nullable=False)
+    net_economic_benefit_vnd = Column(BigInteger, nullable=False)
+    roi_multiplier = Column(String(16), nullable=False)
+    savings_rate_percent = Column(Float, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    optimization_run = relationship("OptimizationRun", back_populates="economic_ledger")
+
+
+# ==============================================================================
+# AUDITABILITY & GOVERNANCE
+# ==============================================================================
+
+class AuditLog(Base):
+    """Append-only audit trail logging Human-in-the-Loop decisions."""
+    __tablename__ = "audit_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(64), nullable=False)
+    action_type = Column(String(64), nullable=False)
+    old_state_json = Column(Text, nullable=True)
+    new_state_json = Column(Text, nullable=True)
+    timestamp = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_audit_logs_timestamp_desc", timestamp.desc()),
+    )
