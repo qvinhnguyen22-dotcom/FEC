@@ -4,24 +4,44 @@ env/
 venv/
 ENV/
 
-# Python cache
+# Python cache & artifacts
 __pycache__/
 *.py[cod]
 *$py.class
-*.pytest_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
 
-# Databases
+# Environment Variables & Secrets (NEVER COMMIT REAL SECRETS)
+.env
+.env.*
+*.env
+!.env.example
+
+# Databases & local state
 *.db
+*.sqlite
 *.sqlite3
 test_fec.db
 fec_local.db
 
-# Storage uploads
+# Storage & Uploads
 storage/uploads/*
 !storage/uploads/.gitkeep
 
-# Logs & temp
+# Logs & Temporary Files
 *.log
 *.txt
+scratch/
+scratch_*
+
+# Operating System & IDE Files
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

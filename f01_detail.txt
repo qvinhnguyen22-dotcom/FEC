@@ -1,6 +1,0 @@
-F01. Data Center
-Tiếp nhận file CSV/Excel, kiểm tra schema, phát hiện lỗi, làm sạch tọa độ, quản lý Dataset Registry.
-Mở rộng Wizard 4 bước, bổ sung hỗ trợ tệp Excel 7-sheet, cấp Checksum SHA-256.
-CONFIRMED
-F-02 Flood Risk & Map
-F02. Flood Intelligence
