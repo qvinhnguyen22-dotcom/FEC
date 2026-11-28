@@ -51,5 +51,6 @@ class DashboardMetricsResponse(BaseModel):
     fleet_kpi: Dict[str, Any]
     orders_kpi: Dict[str, Any]
     latest_optimization: Optional[Dict[str, Any]] = None
+    operational_details: Optional[Dict[str, Any]] = None
     contingency_active: bool = False
     timestamp: str

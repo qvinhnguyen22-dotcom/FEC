@@ -21,6 +21,7 @@ from app.models.schema import (
     OptimizationRun,
     DispatchPlan,
     EconomicLedger,
+    SosIncident,
     AuditLog,
 )
 
@@ -44,5 +45,6 @@ __all__ = [
     "OptimizationRun",
     "DispatchPlan",
     "EconomicLedger",
+    "SosIncident",
     "AuditLog",
 ]

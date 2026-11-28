@@ -29,6 +29,8 @@ router = APIRouter(tags=["F08 - Governance, Approvals & Command Dashboard"])
     summary="Lấy toàn bộ chỉ số KPI thời gian thực cho Bảng Chỉ Huy (Dashboard)",
 )
 def get_dashboard_metrics_endpoint(
+    scenario_id: Optional[str] = Query(default=None, description="Mã kịch bản cụ thể cần hiển thị KPI (mặc định: kịch bản mới nhất)"),
+    dataset_version_id: Optional[str] = Query(default=None, description="Mã phiên bản bộ dữ liệu để tự động tải đúng kịch bản & cụm kho bãi của bộ dữ liệu đó"),
     db: Session = Depends(get_db),
 ):
     """
@@ -40,7 +42,7 @@ def get_dashboard_metrics_endpoint(
     - Kế hoạch điều phối và trạng thái phê duyệt Human-in-the-Loop.
     """
     service = GovernanceService(db)
-    metrics = service.get_dashboard_summary()
+    metrics = service.get_dashboard_summary(scenario_id=scenario_id, dataset_version_id=dataset_version_id)
     return UnifiedResponse[DashboardMetricsResponse](
         data=metrics,
         message="Tải thành công các chỉ số chỉ huy điều hành.",

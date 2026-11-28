@@ -20,7 +20,7 @@ from app.core.exceptions import (
 )
 from app.api.router import api_v1_router
 from app.api.v1.health import health_check
-from app.core.database import get_db
+from app.core.database import get_db, ensure_schema_migrations
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 async def lifespan(app: FastAPI):
     """Application lifespan context manager for startup and shutdown procedures."""
     setup_logging()
+    ensure_schema_migrations()
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.PROJECT_VERSION} in {settings.ENVIRONMENT} mode...")
     yield
     logger.info(f"Shutting down {settings.PROJECT_NAME}...")
@@ -95,6 +96,16 @@ def create_application() -> FastAPI:
             content = f.read()
         return HTMLResponse(content=content)
 
+    @app.get("/sos", response_class=HTMLResponse, tags=["Frontend"])
+    def sos_mobile_ui():
+        """Serve the Mobile Citizen & Driver SOS Emergency Portal (F08)."""
+        template_path = os.path.join(settings.PROJECT_ROOT, "app", "templates", "sos_mobile.html")
+        if not os.path.exists(template_path):
+            return HTMLResponse("<h1>SOS Mobile Portal not found</h1>", status_code=404)
+        with open(template_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        return HTMLResponse(content=content)
+
     @app.get("/", tags=["Root"])
     def root():
         return {
@@ -103,6 +114,7 @@ def create_application() -> FastAPI:
             "status": "ONLINE",
             "docs": "/docs",
             "dashboard_ui": "/dashboard",
+            "sos_mobile_ui": "/sos",
             "datacenter_ui": "/datacenter",
             "flood_map_ui": "/flood-map",
             "api_v1": settings.API_V1_STR
@@ -111,11 +123,15 @@ def create_application() -> FastAPI:
     # Include API Routers
     app.include_router(api_v1_router, prefix=settings.API_V1_STR)
 
-    # Mount Static Directory
+    # Mount Static & Uploaded Media Directories
     from fastapi.staticfiles import StaticFiles
     static_dir = os.path.join(os.path.dirname(__file__), "static")
     if os.path.exists(static_dir):
         app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    sos_upload_dir = os.path.join(settings.UPLOAD_DIR, "sos")
+    os.makedirs(sos_upload_dir, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
     return app
 

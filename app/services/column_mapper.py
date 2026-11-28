@@ -74,6 +74,20 @@ TARGET_SHEET_SCHEMAS: Dict[str, TargetSheetSchema] = {
                 description="Khả năng tiếp nhận máy bơm di động tối đa (mặc định 2)",
                 aliases=["suc_chua_may_bom", "mobile_pumps_cap", "max_mobile_pumps"]
             ),
+            TargetColumnSpec(
+                name="facility_type",
+                data_type="STRING",
+                required=False,
+                description="Loại hình cơ sở: WAREHOUSE, FACTORY, EPZ_HUB, PORT_DEPOT",
+                aliases=["loai_co_so", "facility_type", "loai_hinh", "category"]
+            ),
+            TargetColumnSpec(
+                name="hourly_downtime_loss_vnd",
+                data_type="INTEGER",
+                required=False,
+                description="Chi phí ngừng dây chuyền sản xuất mỗi giờ khi bị ngập (VNĐ/giờ)",
+                aliases=["chi_phi_ngung_chuyen", "hourly_downtime_loss_vnd", "downtime_loss_vnd", "ton_that_ngung_xuong"]
+            ),
         ]
     ),
     "fleet": TargetSheetSchema(
@@ -121,7 +135,7 @@ TARGET_SHEET_SCHEMAS: Dict[str, TargetSheetSchema] = {
                 data_type="FLOAT",
                 required=False,
                 description="Định mức tiêu hao nhiên liệu (lít/100km, mặc định 11.5)",
-                aliases=["tieu_hao_nhien_lieu", "fuel_rate", "fuel_per_100km", "xang_dau"]
+                aliases=["tieu_hao_nhien_lieu", "tieu_hao_xang", "fuel_rate", "fuel_per_100km", "xang_dau"]
             ),
             TargetColumnSpec(
                 name="hourly_cost_vnd",
@@ -178,6 +192,41 @@ TARGET_SHEET_SCHEMAS: Dict[str, TargetSheetSchema] = {
                 required=False,
                 description="Đơn giá phạt trễ hẹn mỗi giờ (VNĐ/giờ, mặc định 500.000)",
                 aliases=["don_gia_phat", "sla_penalty", "penalty_rate", "phat_tre_hen"]
+            ),
+            TargetColumnSpec(
+                name="priority",
+                data_type="STRING",
+                required=False,
+                description="Mức độ ưu tiên đơn hàng: CRITICAL, HIGH, NORMAL",
+                aliases=["uu_tien", "muc_uu_tien", "priority_level"]
+            ),
+            TargetColumnSpec(
+                name="weight_kg",
+                data_type="FLOAT",
+                required=False,
+                description="Khối lượng đơn hàng (kg, mặc định 350kg)",
+                aliases=["khoi_luong", "khoi_luong_kg", "trong_luong", "weight"]
+            ),
+            TargetColumnSpec(
+                name="time_window_start_hour",
+                data_type="FLOAT",
+                required=False,
+                description="Giờ mở cửa nhận hàng (vd: 7.0 = 07:00)",
+                aliases=["gio_bat_dau", "window_start", "tu_gio"]
+            ),
+            TargetColumnSpec(
+                name="delivery_lat",
+                data_type="FLOAT",
+                required=False,
+                description="Vĩ độ WGS84 điểm giao hàng (tự động tra theo sheet nodes nếu bỏ trống)",
+                aliases=["vi_do_giao", "vi_do", "lat", "latitude"]
+            ),
+            TargetColumnSpec(
+                name="delivery_lng",
+                data_type="FLOAT",
+                required=False,
+                description="Kinh độ WGS84 điểm giao hàng (tự động tra theo sheet nodes nếu bỏ trống)",
+                aliases=["kinh_do_giao", "kinh_do", "lng", "longitude"]
             ),
         ]
     ),

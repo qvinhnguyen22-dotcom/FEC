@@ -5,10 +5,37 @@ Loads configuration from environment variables with safe defaults.
 """
 
 import os
+import sys
 from typing import List
 from pydantic import BaseModel, Field
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def load_local_dotenv(dotenv_path: str = None) -> None:
+    """Load key=value pairs from local .env file without overriding existing OS environment variables."""
+    if dotenv_path is None and (os.getenv("PYTEST_CURRENT_TEST") or "pytest" in sys.modules):
+        return
+    path = dotenv_path or os.path.join(PROJECT_ROOT, ".env")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and val and key not in os.environ:
+                    os.environ[key] = val
+    except Exception:
+        pass
+
+
+# Automatically load local .env (gitignored) on startup
+load_local_dotenv()
 
 class Settings(BaseModel):
     PROJECT_NAME: str = os.getenv("PROJECT_NAME", "FLOOD ECONOMIC COMMANDER (FEC 2.1)")

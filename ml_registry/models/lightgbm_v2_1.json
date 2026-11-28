@@ -1,33 +1,182 @@
 {
-  "model_id": "FEC_LIGHTGBM_NOWCASTING_Q7_V2.1",
-  "model_type": "LightGBM Regressor (GBDT)",
-  "trained_date": "2026-11-08",
-  "training_data_period": "2020-01-01 to 2023-06-30 (Temporal Split)",
-  "validation_data_period": "2023-07-01 to 2023-10-31",
-  "target_variable": "road_water_depth_cm",
-  "horizons_supported_min": [30, 60, 90, 120, 180],
+  "model_id": "FEC_LIGHTGBM_REAL_IRD_ERA5_V3.0",
+  "model_type": "Two-Stage LightGBM (Risk Classifier P(>20cm)/P(>=30cm) + Quantile Regressor [q10, q50, q90])",
+  "framework": "LightGBM 4.7.0",
+  "trained_date": "2026-11-22T17:43:20Z",
+  "data_sources": {
+    "flood_ground_truth": "IRD/DataSuds HCMC Historical Urban Flooding (2002-2026), doi:10.23708/8Y16HU (425 total, 362 dated, 123 dated+depth)",
+    "meteorology": "Open-Meteo ERA5 Historical Archive API (2002-2026 hourly rain & soil_moisture_0_to_7cm)",
+    "topography_dem": "Open-Meteo Copernicus DEM Elevation API",
+    "hydrography": "IRD HCMC_water.gpkg (2,430 rivers & canals)",
+    "tidal_feature": "Astronomical Synodic Lunar + Seasonal Saigon River Harmonic Proxy (not direct Phú An gauge)"
+  },
+  "validation_protocol": "5-Fold GroupKFold by Event Date (Zero same-day data leakage across folds)",
+  "fold_splits_123": [
+    {
+      "fold": 1,
+      "train": 98,
+      "test": 25
+    },
+    {
+      "fold": 2,
+      "train": 98,
+      "test": 25
+    },
+    {
+      "fold": 3,
+      "train": 98,
+      "test": 25
+    },
+    {
+      "fold": 4,
+      "train": 99,
+      "test": 24
+    },
+    {
+      "fold": 5,
+      "train": 99,
+      "test": 24
+    }
+  ],
   "feature_names": [
     "elevation_dem_m",
-    "dist_to_river_m",
-    "slope_degrees",
-    "rainfall_accum_1h_mm",
-    "rainfall_accum_3h_mm",
-    "rainfall_accum_6h_mm",
-    "tide_level_now_m",
-    "lag_depth_t_minus_1_cm",
-    "hour_of_day",
-    "forecast_horizon_min"
+    "dist_to_water_m",
+    "rain_1h_max_mm",
+    "rain_3h_max_mm",
+    "rain_6h_max_mm",
+    "rain_24h_sum_mm",
+    "rain_prev_1d_mm",
+    "rain_prev_3d_mm",
+    "soil_moisture_mean",
+    "astronomical_tide_proxy_m",
+    "spring_tide_alignment",
+    "is_monsoon_season",
+    "month_sin",
+    "month_cos",
+    "lat",
+    "lng",
+    "loc_prior_depth_cm"
   ],
-  "performance_metrics": {
-    "mae_cm": 3.82,
-    "rmse_cm": 5.14,
-    "critical_zone_f1_score": 0.89
+  "feature_importances_risk30": {
+    "elevation_dem_m": 17,
+    "dist_to_water_m": 161,
+    "rain_1h_max_mm": 55,
+    "rain_3h_max_mm": 96,
+    "rain_6h_max_mm": 40,
+    "rain_24h_sum_mm": 18,
+    "rain_prev_1d_mm": 19,
+    "rain_prev_3d_mm": 40,
+    "soil_moisture_mean": 125,
+    "astronomical_tide_proxy_m": 101,
+    "spring_tide_alignment": 87,
+    "is_monsoon_season": 0,
+    "month_sin": 16,
+    "month_cos": 30,
+    "lat": 248,
+    "lng": 131,
+    "loc_prior_depth_cm": 216
+  },
+  "priors": {
+    "global_median_depth_cm": 40.0,
+    "soil_moisture_median": 0.3488,
+    "district_mean_depth_cm": {
+      "Bình Chánh": 34.17,
+      "Bình Thạnh": 51.32,
+      "Bình Tân": 46.67,
+      "District 1": 44.0,
+      "District 11": 100.0,
+      "District 12": 70.0,
+      "District 2": 32.49,
+      "District 4": 50.0,
+      "District 5": 40.0,
+      "District 6": 50.0,
+      "District 7": 48.0,
+      "District 8": 50.0,
+      "Gò Vấp": 50.0,
+      "Huyện Củ Chi": 20.0,
+      "Nhà Bè": 50.0,
+      "Phú Nhuận": 50.0,
+      "Thủ Đức": 117.33
+    }
+  },
+  "benchmark_123_measured_events": {
+    "median_baseline": {
+      "mae_cm": 23.56,
+      "mae_m": 0.236,
+      "rmse_cm": 50.97,
+      "rmse_m": 0.51,
+      "mae_95ci_cm": [
+        16.37,
+        31.38
+      ],
+      "acc_gt_20cm_percent": 83.7,
+      "acc_ge_30cm_percent": 78.0
+    },
+    "hydrostatic_baseline": {
+      "mae_cm": 55.45,
+      "mae_m": 0.555,
+      "rmse_cm": 64.65,
+      "rmse_m": 0.646,
+      "mae_95ci_cm": [
+        50.28,
+        61.06
+      ],
+      "acc_gt_20cm_percent": 83.7,
+      "acc_ge_30cm_percent": 78.0
+    },
+    "ridge_regression": {
+      "mae_cm": 25.73,
+      "mae_m": 0.257,
+      "rmse_cm": 51.71,
+      "rmse_m": 0.517,
+      "mae_95ci_cm": [
+        18.51,
+        33.55
+      ],
+      "acc_gt_20cm_percent": 79.7,
+      "acc_ge_30cm_percent": 77.2
+    },
+    "lightgbm_enriched": {
+      "mae_cm": 19.56,
+      "mae_m": 0.196,
+      "rmse_cm": 48.74,
+      "rmse_m": 0.487,
+      "mae_95ci_cm": [
+        12.17,
+        26.98
+      ],
+      "acc_gt_20cm_percent": 83.7,
+      "acc_ge_30cm_percent": 83.7
+    }
+  },
+  "full_dataset_classification_metrics": {
+    "total_samples": 962,
+    "positive_ird_samples": 362,
+    "negative_era5_control_samples": 600,
+    "risk_gt_20cm": {
+      "roc_auc": 0.833,
+      "logistic_baseline_roc_auc": 0.7505,
+      "pr_auc": 0.4216,
+      "f1_score": 0.2955,
+      "brier_score": 0.0958
+    },
+    "risk_ge_30cm": {
+      "roc_auc": 0.8578,
+      "pr_auc": 0.4304,
+      "f1_score": 0.2436,
+      "brier_score": 0.0934
+    },
+    "quantile_regression_all_699": {
+      "mae_q50_cm": 6.85,
+      "rmse_q50_cm": 22.86,
+      "interval_80_coverage_percent": 79.1
+    }
   },
   "safety_guardrails": {
     "min_clamp_cm": 0.0,
     "max_clamp_cm": 200.0,
-    "confidence_interval_percent": 90.0
+    "confidence_interval_percent": 80.0
   },
-  "readiness_status": "READY_FOR_INTEGRATION",
-  "provenance_standard": "[FORECAST]"
+  "readiness_status": "PRODUCTION_ACTIVE",
+  "provenance_standard": "[FORECAST_LIGHTGBM_REAL]"
 }

@@ -78,10 +78,12 @@ class DatasetVersionResponse(BaseModel):
 
 class FacilityBase(BaseModel):
     name: str
+    facility_type: str = "WAREHOUSE"
     lat: float
     lng: float
     ground_elevation_offset_cm: float = 0.0
     inventory_value_vnd: int
+    hourly_downtime_loss_vnd: int = 0
     fixed_pumps: int = 1
     mobile_pumps_capacity: int = 2
 

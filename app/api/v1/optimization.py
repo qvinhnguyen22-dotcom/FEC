@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Optimization Engine and Resource Response REST API Endpoints (F04/F05)."""
 
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import List, Optional, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Query, Body, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -22,6 +22,7 @@ from app.models.schema import Scenario, FleetVehicle, LogisticsOrder, Facility, 
 from app.services.optimization.vrptw_solver import VrptwFloodSolver
 from app.services.optimization.milp_resource_allocator import MilpResourceAllocator
 from app.services.optimization.optimization_orchestrator import OptimizationOrchestrator
+from app.services.optimization.street_routing_service import fetch_street_route_geometry
 
 router = APIRouter(prefix="", tags=["Optimization Engine & Resource Response (F04/F05)"])
 
@@ -153,4 +154,26 @@ def list_optimization_runs(
     return UnifiedResponse[PaginatedData[OptimizationRunResponse]](
         data=paginated,
         message=f"Lấy thành công {len(items)} phiên chạy tối ưu hóa.",
+    )
+
+
+@router.post("/optimize/street-route", summary="Lấy hình học mặt đường thật (OSRM) cho các tuyến điều phối")
+def get_real_street_routes(
+    payload: Dict[str, Any] = Body(...),
+):
+    """
+    Nhận danh sách tuyến: {"routes": [{"vehicle_id": "...", "points": [[lat, lng], ...]}]}
+    Trả về hình học bám mặt đường thật (qua OSRM có cache + fallback an toàn khi offline).
+    """
+    routes_in = payload.get("routes") or []
+    results: Dict[str, Dict[str, Any]] = {}
+    for item in routes_in[:16]:
+        vid = str(item.get("vehicle_id") or "")
+        pts = item.get("points") or []
+        if not vid or len(pts) < 2:
+            continue
+        results[vid] = fetch_street_route_geometry(pts)
+    return UnifiedResponse[Dict[str, Any]](
+        data=results,
+        message=f"Đã tổng hợp hình học mặt đường cho {len(results)} tuyến xe.",
     )

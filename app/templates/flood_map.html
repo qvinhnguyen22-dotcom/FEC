@@ -1,438 +1,622 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="vi" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FEC 2.1 — Bản Đồ Ngập Lụt Đô Thị Thời Gian Thực (Flood Intelligence)</title>
-  <!-- Tailwind CSS CDN -->
+  <title>FEC 2.1 — Bản Đồ Ngập Lụt Đô Thị Thời Gian Thực (F02 Flood Intelligence)</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet CSS & JS CDN -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
-    #map { height: calc(100vh - 64px); width: 100%; background: #0b1120; }
+    :root {
+      --fec-bg: #0f172a;
+      --fec-chrome: #0b1120;
+      --fec-card: rgba(30, 41, 59, 0.95);
+      --fec-subcard: #0f172a;
+      --fec-border: #475569;
+    }
+    html[data-theme="light"] {
+      --fec-bg: #e2e8f0;
+      --fec-chrome: #ffffff;
+      --fec-card: rgba(255, 255, 255, 0.96);
+      --fec-subcard: #f8fafc;
+      --fec-border: #94a3b8;
+    }
+    body { background-color: var(--fec-bg); color: #f1f5f9; }
+    #map { height: calc(100vh - 60px); width: 100%; background: #0f172a; isolation: isolate; z-index: 1; }
+    .leaflet-control-attribution { display: none !important; }
+    .fec-panel {
+      background: var(--fec-card);
+      border: 1.5px solid var(--fec-border);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.28);
+    }
+    .fec-sub {
+      background: var(--fec-subcard);
+      border: 1px solid var(--fec-border);
+    }
     .pulse-marker {
-      box-shadow: 0 0 0 rgba(239, 68, 68, 0.4);
+      box-shadow: 0 0 0 rgba(239, 68, 68, 0.5);
       animation: pulse 2s infinite;
     }
     @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
       70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
       100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
     }
     .leaflet-popup-content-wrapper {
-      background: #131d33;
+      background: #1e293b;
       color: #f1f5f9;
-      border: 1px solid #334155;
-      border-radius: 12px;
+      border: 1.5px solid #475569;
+      border-radius: 10px;
     }
-    .leaflet-popup-tip { background: #131d33; }
+    .leaflet-popup-tip { background: #1e293b; }
+
+    /* Light Mode Contrast */
+    html[data-theme="light"] body { color: #0f172a; }
+    html[data-theme="light"] header { background: #ffffff !important; border-bottom: 1.5px solid #94a3b8 !important; color: #0f172a !important; }
+    html[data-theme="light"] .fec-panel { box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12); color: #0f172a; }
+    html[data-theme="light"] select { background: #f8fafc !important; color: #0f172a !important; border-color: #94a3b8 !important; }
+    html[data-theme="light"] .text-white:not(.fec-keep-white) { color: #0f172a !important; }
+    html[data-theme="light"] .text-slate-300,
+    html[data-theme="light"] .text-slate-400 { color: #475569 !important; }
+    html[data-theme="light"] .text-blue-400,
+    html[data-theme="light"] .text-cyan-400 { color: #1d4ed8 !important; }
+    html[data-theme="light"] .text-emerald-400 { color: #047857 !important; }
+    html[data-theme="light"] .fec-keep-white,
+    html[data-theme="light"] .fec-keep-white span { color: #ffffff !important; }
   </style>
 </head>
-<body class="bg-[#0b1120] text-slate-100 h-screen flex flex-col overflow-hidden font-sans">
+<body class="h-screen flex flex-col overflow-hidden font-sans">
 
   <!-- TOP HEADER -->
-  <header class="border-b border-slate-800 bg-[#0f172a]/95 backdrop-blur h-16 flex items-center justify-between px-6 z-50">
-    <div class="flex items-center space-x-3">
-      <div class="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center font-black text-white shadow-lg shadow-blue-500/20">
+  <header class="border-b border-slate-700 bg-[#0b1120] h-[60px] flex items-center justify-between px-5 z-50 shrink-0 gap-3">
+    <div class="flex items-center gap-3">
+      <a href="/dashboard" class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-black text-white shadow fec-keep-white text-xs">
         FEC
-      </div>
+      </a>
       <div>
-        <h1 class="text-base font-bold text-white tracking-wide flex items-center gap-2">
-          FLOOD ECONOMIC COMMANDER
-          <span class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-900/60 text-blue-300 border border-blue-700/50">F02. FLOOD INTELLIGENCE</span>
-        </h1>
-        <p class="text-xs text-slate-400">Giám Sát & Dự Báo Ngập Động Quận 7 (Nowcasting)</p>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-extrabold text-white tracking-wide">FLOOD ECONOMIC COMMANDER</h1>
+          <span class="text-[10.5px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white fec-keep-white">F02. FLOOD INTELLIGENCE</span>
+        </div>
+        <p class="text-[11px] text-slate-400 truncate max-w-[420px]" id="header-cluster-subtitle">Giám Sát &amp; Dự Báo Ngập Động Thời Gian Thực (Nowcasting GIS)</p>
       </div>
     </div>
 
     <!-- Central Telemetry Widget -->
-    <div class="hidden lg:flex items-center space-x-6 text-xs bg-slate-900/80 px-4 py-1.5 rounded-xl border border-slate-800">
-      <div class="flex items-center gap-2">
-        <i data-lucide="cloud-rain" class="w-4 h-4 text-blue-400"></i>
-        <span>Mưa 3h: <strong id="header-rainfall" class="text-white">85.0 mm</strong></span>
+    <div class="hidden xl:flex items-center gap-4 text-xs fec-sub px-3.5 py-1.5 rounded-xl">
+      <div class="flex items-center gap-1.5">
+        <i data-lucide="cloud-rain" class="w-3.5 h-3.5 text-blue-400"></i>
+        <span>Mưa 3h: <strong id="header-rainfall" class="text-white font-mono">-- mm</strong></span>
       </div>
-      <div class="w-px h-4 bg-slate-700"></div>
-      <div class="flex items-center gap-2">
-        <i data-lucide="waves" class="w-4 h-4 text-cyan-400"></i>
-        <span>Đỉnh Triều Phú An: <strong id="header-tide" class="text-white">1.68 m</strong></span>
+      <div class="w-px h-3.5 bg-slate-600"></div>
+      <div class="flex items-center gap-1.5">
+        <i data-lucide="waves" class="w-3.5 h-3.5 text-cyan-400"></i>
+        <span>Đỉnh Triều: <strong id="header-tide" class="text-white font-mono">+-- m</strong></span>
       </div>
-      <div class="w-px h-4 bg-slate-700"></div>
-      <div class="flex items-center gap-2">
+      <div class="w-px h-3.5 bg-slate-600"></div>
+      <div class="flex items-center gap-1.5">
+        <span>Ngập đỉnh: <strong id="header-peak-depth" class="text-rose-400 font-mono">-- cm</strong></span>
+      </div>
+      <div class="w-px h-3.5 bg-slate-600"></div>
+      <div class="flex items-center gap-1.5">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="header-provenance" class="font-mono text-emerald-400 font-bold">[SYNTHETIC]</span>
+        <span id="header-provenance" class="font-mono text-emerald-400 font-bold text-[11px]">[LIGHTGBM]</span>
       </div>
     </div>
 
-    <!-- Navigation & Role -->
-    <div class="flex items-center space-x-3">
-      <a href="/dashboard" class="text-xs text-blue-400 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-1.5 font-semibold">
+    <!-- Navigation & Theme -->
+    <div class="flex items-center gap-2">
+      <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg fec-sub text-xs font-semibold text-white flex items-center gap-1.5">
+        <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400" id="theme-icon"></i>
+        <span id="theme-label">Sáng</span>
+      </button>
+      <a href="/dashboard" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold shadow-sm fec-keep-white">
         <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
         <span>Bảng Chỉ Huy</span>
       </a>
-      <a href="/datacenter" class="text-xs text-slate-300 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-1.5">
+      <a href="/datacenter" class="text-xs text-white px-3 py-1.5 rounded-lg fec-sub flex items-center gap-1.5 font-semibold">
         <i data-lucide="database" class="w-3.5 h-3.5 text-blue-400"></i>
-        <span>Data Center</span>
-      </a>
-      <a href="/docs" target="_blank" class="text-xs text-slate-300 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 flex items-center gap-1.5">
-        <i data-lucide="code" class="w-3.5 h-3.5 text-emerald-400"></i>
-        <span>API Docs</span>
+        <span class="hidden sm:inline">Data Center</span>
       </a>
     </div>
   </header>
 
   <!-- MAP & OVERLAYS CONTAINER -->
   <div class="relative flex-1 w-full overflow-hidden">
-    <!-- Leaflet Map Div -->
     <div id="map"></div>
 
-    <!-- FLOATING FILTER & PROVIDER CONTROLLER (TOP RIGHT) -->
-    <div class="absolute top-4 right-4 z-[1000] bg-[#131d33]/90 backdrop-blur-md border border-slate-700 p-4 rounded-2xl shadow-2xl space-y-3 w-72 text-xs">
-      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-        <span class="font-bold text-white flex items-center gap-1.5">
-          <i data-lucide="sliders" class="w-4 h-4 text-blue-400"></i>
-          <span>Bộ Lọc Điều Hành</span>
+    <!-- Recenter Button -->
+    <button onclick="fitClusterBounds()" title="Căn giữa về vùng dữ liệu đang chọn" class="absolute top-[84px] left-[10px] z-[1000] w-[32px] h-[32px] rounded-md bg-white hover:bg-slate-100 border border-slate-400 text-slate-800 flex items-center justify-center shadow-md">
+      <i data-lucide="crosshair" class="w-4 h-4 text-blue-600"></i>
+    </button>
+
+    <!-- FLOATING CLUSTER, BASEMAP & FILTER CONTROLLER (TOP RIGHT) -->
+    <div class="absolute top-3.5 right-3.5 z-[1000] fec-panel p-4 rounded-2xl space-y-2.5 w-80 text-xs">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-600/50">
+        <span class="font-extrabold text-white flex items-center gap-1.5 uppercase tracking-wide text-[11px]">
+          <i data-lucide="sliders" class="w-3.5 h-3.5 text-blue-400"></i>
+          <span>Bộ Điều Khiển GIS (F02)</span>
         </span>
-        <span id="active-features-count" class="text-[10px] text-slate-400 font-mono">19 đối tượng</span>
+        <span id="active-features-count" class="text-[10.5px] text-blue-400 font-mono font-bold">-- tuyến</span>
       </div>
 
-      <!-- Severity Filter -->
+      <!-- 1. Cluster / Dataset Selector -->
       <div>
-        <label class="block text-slate-400 mb-1">Cấp độ rủi ro:</label>
-        <select id="filter-severity" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-medium focus:outline-none focus:border-blue-500">
-          <option value="ALL" selected>Tất cả cấp độ</option>
-          <option value="RED_CRITICAL">🔴 Đỏ - Cực Hạn (≥35cm)</option>
-          <option value="ORANGE_ALERT">🟠 Cam - Báo Động (25-35cm)</option>
-          <option value="YELLOW_WARN">🟡 Vàng - Cảnh Báo (10-25cm)</option>
-          <option value="GREEN_SAFE">🟢 Xanh - An Toàn (<10cm)</option>
+        <label class="block text-slate-400 font-semibold text-[11px] mb-1">Cụm đô thị / Bộ dữ liệu (5 Cụm):</label>
+        <select id="cluster-select" onchange="onClusterChange(this.value)" class="w-full px-2.5 py-1.5 rounded-lg fec-sub text-white font-semibold focus:outline-none focus:border-blue-500">
+          <option value="">Đang tải danh sách 5 cụm...</option>
         </select>
       </div>
 
-      <!-- Source Filter -->
+      <!-- 2. Basemap Style Switcher -->
       <div>
-        <label class="block text-slate-400 mb-1">Nguồn gốc dữ liệu:</label>
-        <select id="filter-source" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-medium focus:outline-none focus:border-blue-500">
-          <option value="ALL" selected>Tất cả nguồn dữ liệu</option>
-          <option value="OBSERVED">[OBSERVED] Quan trắc thực tế</option>
-          <option value="SYNTHETIC">[SYNTHETIC] Dự báo mô phỏng</option>
+        <label class="block text-slate-400 font-semibold text-[11px] mb-1">Nền bản đồ:</label>
+        <div class="grid grid-cols-3 gap-1 fec-sub p-1 rounded-lg text-[10.5px]">
+          <button type="button" id="bm-sat" onclick="setBasemap('sat')" class="py-1 rounded bg-blue-600 text-white font-bold fec-keep-white">🛰️ Vệ tinh</button>
+          <button type="button" id="bm-osm" onclick="setBasemap('osm')" class="py-1 rounded text-slate-300 font-semibold">🗺️ Đường phố</button>
+          <button type="button" id="bm-dark" onclick="setBasemap('dark')" class="py-1 rounded text-slate-300 font-semibold">🌑 Tối GIS</button>
+        </div>
+      </div>
+
+      <!-- 3. Severity Filter -->
+      <div>
+        <label class="block text-slate-400 font-semibold text-[11px] mb-1">Lọc theo cấp độ ngập:</label>
+        <select id="filter-severity" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg fec-sub text-white font-medium focus:outline-none focus:border-blue-500">
+          <option value="ALL" selected>Tất cả cấp độ ngập</option>
+          <option value="RED_CRITICAL">🔴 Nguy cấp ≥35cm (Cấm xe nhỏ)</option>
+          <option value="ORANGE_ALERT">🟠 Báo động 25–35cm</option>
+          <option value="YELLOW_WARN">🟡 Cảnh báo 10–25cm</option>
+          <option value="GREEN_SAFE">🟢 An toàn &lt;10cm</option>
         </select>
       </div>
 
-      <!-- Provider Selector (ML-Ready) -->
+      <!-- 4. Provider Selector (Default LightGBM!) -->
       <div>
-        <label class="block text-slate-400 mb-1">Mô hình dự báo Nowcasting:</label>
-        <select id="select-provider" onchange="changeProvider(this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-medium focus:outline-none focus:border-blue-500">
-          <option value="auto" selected>Tự động (Hierarchical Fallback)</option>
-          <option value="synthetic">Synthetic Benchmark (Calibrated Q7)</option>
+        <label class="block text-slate-400 font-semibold text-[11px] mb-1">Mô hình dự báo Nowcasting:</label>
+        <select id="select-provider" onchange="changeProvider(this.value)" class="w-full px-2.5 py-1.5 rounded-lg fec-sub text-white font-medium focus:outline-none focus:border-blue-500">
+          <option value="lightgbm" selected>LightGBM Regressor + Thủy văn (Chuẩn)</option>
           <option value="rule_based">Rule-Based Hydrostatic (DEM)</option>
-          <option value="lightgbm">LightGBM Regressor (Production ML)</option>
+          <option value="synthetic">Synthetic Historical Benchmark</option>
         </select>
+      </div>
+
+      <!-- Summary Breakdown Mini Counters -->
+      <div class="grid grid-cols-4 gap-1 text-center text-[10px] font-mono pt-1">
+        <div class="p-1.5 rounded fec-sub">
+          <div class="text-rose-500 font-bold" id="stat-red">0</div>
+          <div class="text-slate-400 text-[9px]">≥35cm</div>
+        </div>
+        <div class="p-1.5 rounded fec-sub">
+          <div class="text-orange-500 font-bold" id="stat-orange">0</div>
+          <div class="text-slate-400 text-[9px]">25-35</div>
+        </div>
+        <div class="p-1.5 rounded fec-sub">
+          <div class="text-amber-500 font-bold" id="stat-yellow">0</div>
+          <div class="text-slate-400 text-[9px]">10-25</div>
+        </div>
+        <div class="p-1.5 rounded fec-sub">
+          <div class="text-emerald-500 font-bold" id="stat-green">0</div>
+          <div class="text-slate-400 text-[9px]">&lt;10cm</div>
+        </div>
       </div>
 
       <!-- Provider Info Card -->
-      <div id="provider-info-card" class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-[11px] space-y-1">
-        <p class="font-semibold text-blue-400 flex items-center justify-between">
-          <span id="p-name">Synthetic Benchmark</span>
-          <span id="p-badge" class="px-1.5 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold">[SYNTHETIC]</span>
-        </p>
-        <p class="text-slate-400" id="p-desc">Dữ liệu đối chuẩn số hóa từ trận triều cường 20/10/2023.</p>
-        <p class="text-slate-500 font-mono text-[10px]">Độ trễ: <span id="p-latency" class="text-slate-300">1.8 ms</span> | Tin cậy: <span id="p-conf" class="text-slate-300">92%</span></p>
+      <div id="provider-info-card" class="p-2.5 rounded-xl fec-sub text-[10.5px] space-y-0.5">
+        <div class="font-bold text-blue-400 flex items-center justify-between">
+          <span id="p-name">LightGBM Flood Nowcaster</span>
+          <span id="p-badge" class="px-1.5 py-0.5 rounded text-[9px] bg-blue-600 text-white font-mono fec-keep-white">[FORECAST_LIGHTGBM]</span>
+        </div>
+        <p class="text-slate-400 text-[10px]" id="p-desc">Dự báo độ sâu ngập trên mạng đường thực tế OpenStreetMap.</p>
       </div>
     </div>
 
     <!-- FLOATING TIME-SLIDER CONTROLLER (BOTTOM CENTER) -->
-    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 z-[1000] bg-[#131d33]/95 backdrop-blur-md border border-slate-700 px-6 py-4 rounded-2xl shadow-2xl flex flex-col items-center gap-3 w-11/12 max-w-xl">
+    <div class="absolute bottom-5 left-1/2 -translate-x-1/2 z-[1000] fec-panel px-5 py-3.5 rounded-2xl flex flex-col items-center gap-2.5 w-11/12 max-w-xl">
       <div class="flex items-center justify-between w-full text-xs">
         <div class="flex items-center gap-2">
           <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
           <span class="font-bold text-white">Khung Giờ Dự Báo (Nowcasting Horizon):</span>
         </div>
-        <span id="horizon-display" class="font-extrabold text-blue-400 text-sm bg-blue-950 px-3 py-0.5 rounded-lg border border-blue-800 font-mono">+90 phút (Đỉnh Triều)</span>
+        <span id="horizon-display" class="font-extrabold text-white text-xs bg-blue-600 px-2.5 py-0.5 rounded-lg font-mono fec-keep-white">+90 phút (Đỉnh Triều)</span>
       </div>
 
-      <!-- Time Steps Buttons -->
       <div class="flex items-center justify-between w-full gap-2">
-        <button onclick="setHorizon(30)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-blue-500 text-slate-300 transition-all" data-horizon="30">+30m</button>
-        <button onclick="setHorizon(60)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-blue-500 text-slate-300 transition-all" data-horizon="60">+60m</button>
-        <button onclick="setHorizon(90)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-lg shadow-blue-600/30 transition-all" data-horizon="90">+90m (Đỉnh)</button>
-        <button onclick="setHorizon(120)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-blue-500 text-slate-300 transition-all" data-horizon="120">+120m</button>
-        <button onclick="setHorizon(180)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-blue-500 text-slate-300 transition-all" data-horizon="180">+180m</button>
+        <button onclick="setHorizon(30)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold fec-sub text-slate-300 transition" data-horizon="30">+30m</button>
+        <button onclick="setHorizon(60)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold fec-sub text-slate-300 transition" data-horizon="60">+60m</button>
+        <button onclick="setHorizon(90)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition fec-keep-white" data-horizon="90">+90m (Đỉnh)</button>
+        <button onclick="setHorizon(120)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold fec-sub text-slate-300 transition" data-horizon="120">+120m</button>
+        <button onclick="setHorizon(180)" class="horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold fec-sub text-slate-300 transition" data-horizon="180">+180m</button>
       </div>
 
-      <!-- Map Legend -->
-      <div class="flex items-center justify-center gap-4 text-[10px] text-slate-400 pt-1 border-t border-slate-800/80 w-full">
+      <div class="flex flex-wrap items-center justify-center gap-4 text-[10.5px] text-slate-300 pt-1 border-t border-slate-600/40 w-full">
         <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> An toàn (&lt;10cm)</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Cảnh báo (10-25cm)</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> Báo động (25-35cm)</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span> Cực hạn (≥35cm - Thủy kích)</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Cảnh báo (10–25cm)</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> Báo động (25–35cm)</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse"></span> Nguy cấp (≥35cm)</span>
+        <span class="flex items-center gap-1">🏭 Kho / KCX</span>
       </div>
     </div>
 
-    <!-- DETAIL DRAWER (SLIDE-IN SIDE PANEL) -->
-    <div id="detail-drawer" class="hidden absolute top-0 left-0 bottom-0 w-80 sm:w-96 bg-[#131d33]/95 backdrop-blur-md border-r border-slate-700 z-[1001] p-6 shadow-2xl flex flex-col justify-between overflow-y-auto">
-      <div class="space-y-4">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+    <!-- DETAIL DRAWER (SLIDE-IN LEFT PANEL WHEN CLICKING A STREET) -->
+    <div id="detail-drawer" class="hidden absolute top-3.5 left-12 max-h-[calc(100vh-260px)] w-80 fec-panel rounded-2xl z-[1001] p-4 flex flex-col justify-between overflow-y-auto">
+      <div class="space-y-3.5">
+        <div class="flex items-center justify-between pb-2.5 border-b border-slate-600/50">
+          <span class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
             <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
-            <span>Thông Số Thực Địa</span>
+            <span>Thông Số Tuyến Đường</span>
           </span>
-          <button onclick="closeDrawer()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+          <button onclick="closeDrawer()" class="text-slate-400 hover:text-white">✕</button>
         </div>
 
         <div>
-          <span id="d-badge" class="px-2 py-0.5 rounded text-[10px] font-bold"></span>
-          <h2 id="d-name" class="text-lg font-bold text-white mt-1"></h2>
+          <span id="d-badge" class="px-2 py-0.5 rounded text-[10px] font-bold border"></span>
+          <h2 id="d-name" class="text-base font-extrabold text-white mt-1.5"></h2>
           <p id="d-sub" class="text-xs text-slate-400"></p>
         </div>
 
-        <!-- Inundation Gauge -->
-        <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
-          <p class="text-xs text-slate-400">Độ Sâu Ngập Dự Báo</p>
-          <p id="d-depth" class="text-4xl font-extrabold my-1"></p>
-          <div id="d-passable-banner" class="text-xs font-bold py-1 px-2 rounded-lg mt-2"></div>
+        <div class="p-3.5 rounded-xl fec-sub text-center">
+          <p class="text-[11px] text-slate-400">Độ Sâu Ngập Dự Báo</p>
+          <p id="d-depth" class="text-3xl font-black font-mono my-1"></p>
+          <div id="d-passable-banner" class="text-[11px] font-bold py-1 px-2 rounded-lg mt-1.5"></div>
         </div>
 
-        <!-- Telemetry Attributes -->
-        <div class="space-y-2 text-xs divide-y divide-slate-800/80 text-slate-300">
-          <div class="flex items-center justify-between py-2">
+        <div class="space-y-1.5 text-xs divide-y divide-slate-600/30">
+          <div class="flex items-center justify-between py-1.5">
             <span class="text-slate-400">Cao độ nền mặt đường (DEM):</span>
-            <span id="d-elevation" class="font-bold text-white"></span>
+            <span id="d-elevation" class="font-bold font-mono text-white"></span>
           </div>
-          <div class="flex items-center justify-between py-2">
-            <span class="text-slate-400">Hệ số giảm tốc độ xe:</span>
-            <span id="d-speed-factor" class="font-bold text-amber-400"></span>
+          <div class="flex items-center justify-between py-1.5">
+            <span class="text-slate-400">Hệ số tốc độ lưu thông:</span>
+            <span id="d-speed-factor" class="font-bold font-mono text-amber-500"></span>
           </div>
-          <div class="flex items-center justify-between py-2">
-            <span class="text-slate-400">Mực nước đỉnh triều:</span>
-            <span id="d-tide" class="font-bold text-cyan-400">1.68 m</span>
+          <div class="flex items-center justify-between py-1.5">
+            <span class="text-slate-400">Đỉnh triều / Lượng mưa 3h:</span>
+            <span id="d-env" class="font-bold font-mono text-blue-400"></span>
           </div>
-          <div class="flex items-center justify-between py-2">
-            <span class="text-slate-400">Lượng mưa tích lũy 3h:</span>
-            <span id="d-rain" class="font-bold text-blue-400">85.0 mm</span>
-          </div>
-          <div class="flex items-center justify-between py-2">
-            <span class="text-slate-400">Nguồn gốc dữ liệu:</span>
-            <span id="d-provenance" class="font-mono font-bold"></span>
+          <div class="flex items-center justify-between py-1.5">
+            <span class="text-slate-400">Nguồn dự báo:</span>
+            <span id="d-provenance" class="font-mono font-bold text-emerald-400"></span>
           </div>
         </div>
 
-        <!-- Recommended Operational Action -->
-        <div class="p-3.5 rounded-xl bg-blue-950/40 border border-blue-800/40 text-xs space-y-1.5">
-          <p class="font-bold text-blue-300 flex items-center gap-1.5">
+        <div class="p-3 rounded-xl fec-sub text-xs space-y-1">
+          <p class="font-bold text-blue-400 flex items-center gap-1.5">
             <i data-lucide="shield-alert" class="w-4 h-4"></i>
-            <span>Khuyến Nghị Điều Vận (Actionable Directive):</span>
+            <span>Khuyến Nghị Điều Vận Đội Xe:</span>
           </p>
           <p id="d-recommendation" class="text-slate-300 text-[11px] leading-relaxed"></p>
         </div>
       </div>
 
-      <div class="pt-4 border-t border-slate-800">
-        <button onclick="closeDrawer()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Đóng Bảng Thông Tin</button>
-      </div>
+      <button onclick="closeDrawer()" class="mt-4 w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold fec-keep-white">
+        Đóng Bảng Chi Tiết
+      </button>
     </div>
   </div>
 
-  <!-- LEAFLET & LOGIC SCRIPT -->
   <script>
     let map = null;
+    let baseTileLayer = null;
+    let labelTileLayer = null;
     let geojsonLayer = null;
+    let facilityLayer = null;
     let currentHorizon = 90;
-    let currentProvider = "auto";
+    let currentProvider = 'lightgbm';
+    let currentDatasetVersionId = null;
     let rawGeojsonData = null;
+    let lastLoadedBounds = null;
 
-    document.addEventListener("DOMContentLoaded", () => {
+    function applyTheme(t) {
+      const mode = t === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', mode);
+      localStorage.setItem('fec_theme_mode', mode);
+      const lbl = document.getElementById('theme-label');
+      const ic = document.getElementById('theme-icon');
+      if (lbl) lbl.innerText = mode === 'light' ? 'Tối' : 'Sáng';
+      if (ic) ic.setAttribute('data-lucide', mode === 'light' ? 'moon' : 'sun');
       lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      applyTheme(localStorage.getItem('fec_theme_mode') || 'dark');
       initMap();
-      loadMapData();
+      await loadClustersDropdown();
+      await loadMapData(true);
     });
 
     function initMap() {
-      // Center on District 7, Ho Chi Minh City
-      map = L.map('map', { zoomControl: false }).setView([10.7420, 106.7250], 13);
-
-      // Dark Gray Basemap layer (Esri ArcGIS)
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        attribution: '&copy; Esri & OpenStreetMap contributors',
-        maxZoom: 18
-      }).addTo(map);
-
-      // Custom Zoom Control top left
+      map = L.map('map', { zoomControl: false }).setView([10.752, 106.728], 13);
       L.control.zoom({ position: 'topleft' }).addTo(map);
+      facilityLayer = L.layerGroup().addTo(map);
+      setBasemap('sat');
     }
 
-    async function loadMapData() {
-      try {
-        const url = `/api/v1/flood/realtime-map?horizon_min=${currentHorizon}&provider=${currentProvider}`;
-        const res = await fetch(url);
-        const json = await res.json();
+    function setBasemap(mode) {
+      if (baseTileLayer) map.removeLayer(baseTileLayer);
+      if (labelTileLayer) {
+        map.removeLayer(labelTileLayer);
+        labelTileLayer = null;
+      }
+      if (mode === 'osm') {
+        baseTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      } else if (mode === 'dark') {
+        baseTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
+      } else {
+        baseTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
+        labelTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, opacity: 0.9 }).addTo(map);
+      }
+      ['sat', 'osm', 'dark'].forEach((k) => {
+        const b = document.getElementById(`bm-${k}`);
+        if (!b) return;
+        b.className = k === mode
+          ? 'py-1 rounded bg-blue-600 text-white font-bold fec-keep-white'
+          : 'py-1 rounded text-slate-300 font-semibold';
+      });
+    }
 
-        if (json.status === "success") {
-          rawGeojsonData = json.data;
-          renderGeoJSON();
-          updateHeaderTelemetry(json.data.metadata);
-        }
+    async function loadClustersDropdown() {
+      const sel = document.getElementById('cluster-select');
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryDs = urlParams.get('dataset_version_id');
+      try {
+        const res = await fetch('/api/v1/data/datasets');
+        const json = await res.json();
+        const items = json.data || [];
+        sel.innerHTML = '';
+        items.forEach((ds, idx) => {
+          const ver = ds.latest_version || (ds.versions && ds.versions[0]);
+          if (!ver) return;
+          const opt = document.createElement('option');
+          opt.value = ver.id;
+          opt.textContent = ds.name;
+          sel.appendChild(opt);
+          if ((queryDs && ver.id === queryDs) || (!queryDs && idx === 0)) {
+            currentDatasetVersionId = ver.id;
+            sel.value = ver.id;
+          }
+        });
       } catch (e) {
-        console.error("Error loading flood map GeoJSON:", e);
+        sel.innerHTML = '<option value="">Mặc định hệ thống</option>';
       }
     }
 
-    function renderGeoJSON() {
+    async function onClusterChange(nextVerId) {
+      currentDatasetVersionId = nextVerId || null;
+      closeDrawer();
+      await loadMapData(true);
+    }
+
+    async function loadMapData(autoFly = false) {
+      try {
+        const qs = new URLSearchParams({
+          horizon_min: String(currentHorizon),
+          provider: currentProvider,
+        });
+        if (currentDatasetVersionId) {
+          qs.set('dataset_version_id', currentDatasetVersionId);
+        }
+        const res = await fetch(`/api/v1/flood/realtime-map?${qs.toString()}`);
+        const json = await res.json();
+        if (json.status === 'success' && json.data) {
+          rawGeojsonData = json.data;
+          renderGeoJSON(autoFly);
+          updateHeaderTelemetry(json.data.metadata);
+        }
+      } catch (e) {
+        console.error('Error loading flood map GeoJSON:', e);
+      }
+    }
+
+    function fitClusterBounds() {
+      if (map && lastLoadedBounds && lastLoadedBounds.isValid()) {
+        map.flyToBounds(lastLoadedBounds, { padding: [55, 55], maxZoom: 14, duration: 0.85 });
+      }
+    }
+
+    function renderGeoJSON(autoFly = false) {
       if (!map || !rawGeojsonData) return;
       if (geojsonLayer) map.removeLayer(geojsonLayer);
+      facilityLayer.clearLayers();
 
-      const sevFilter = document.getElementById("filter-severity").value;
-      const srcFilter = document.getElementById("filter-source").value;
-
+      const sevFilter = document.getElementById('filter-severity').value;
       let renderedCount = 0;
+      let cntRed = 0, cntOrange = 0, cntYellow = 0, cntGreen = 0;
+
+      (rawGeojsonData.features || []).forEach((f) => {
+        const s = f.properties?.severity_level;
+        if (s === 'RED_CRITICAL') cntRed++;
+        else if (s === 'ORANGE_ALERT') cntOrange++;
+        else if (s === 'YELLOW_WARN') cntYellow++;
+        else cntGreen++;
+      });
+      document.getElementById('stat-red').innerText = cntRed;
+      document.getElementById('stat-orange').innerText = cntOrange;
+      document.getElementById('stat-yellow').innerText = cntYellow;
+      document.getElementById('stat-green').innerText = cntGreen;
 
       geojsonLayer = L.geoJSON(rawGeojsonData, {
         filter: (feature) => {
-          const props = feature.properties;
-          if (sevFilter !== "ALL" && props.severity_level !== sevFilter) return false;
-          if (srcFilter !== "ALL") {
-            const isObs = props.source_type === "OBSERVED" || props.provenance === "[OBSERVED]";
-            if (srcFilter === "OBSERVED" && !isObs) return false;
-            if (srcFilter === "SYNTHETIC" && isObs) return false;
-          }
+          const props = feature.properties || {};
+          if (sevFilter !== 'ALL' && props.severity_level !== sevFilter) return false;
           renderedCount++;
           return true;
         },
         pointToLayer: (feature, latlng) => {
-          const props = feature.properties;
+          const props = feature.properties || {};
           const color = props.color || '#10b981';
           const isCritical = props.severity_level === 'RED_CRITICAL';
-
-          const markerHtml = `
-            <div style="background-color: ${color}; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white;"
-                 class="${isCritical ? 'pulse-marker' : ''}">
-            </div>
-          `;
-
-          const customIcon = L.divIcon({
-            html: markerHtml,
+          const icon = L.divIcon({
+            html: `<div style="background:${color};width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;" class="${isCritical ? 'pulse-marker' : ''}"></div>`,
             className: '',
-            iconSize: [18, 18],
-            iconAnchor: [9, 9]
+            iconSize: [16, 16],
+            iconAnchor: [8, 8],
           });
-
-          return L.marker(latlng, { icon: customIcon });
+          return L.marker(latlng, { icon });
         },
         style: (feature) => {
-          const props = feature.properties;
+          const props = feature.properties || {};
+          const depth = Number(props.predicted_depth_cm || 0);
           return {
-            color: props.color || '#3b82f6',
-            weight: props.line_weight || 6,
-            opacity: 0.85
+            color: props.color || '#10b981',
+            weight: depth >= 25 ? 5.5 : 4,
+            opacity: depth >= 10 ? 0.95 : 0.78,
           };
         },
         onEachFeature: (feature, layer) => {
+          const p = feature.properties || {};
+          const d = Number(p.predicted_depth_cm ?? p.water_depth_cm ?? 0);
+          layer.bindTooltip(
+            `<strong>${p.name || p.segment_id}</strong> • Ngập: <b>${d.toFixed(1)} cm</b>`,
+            { sticky: true }
+          );
           layer.on({
-            click: () => openDrawer(feature.properties),
-            mouseover: (e) => {
+            click: () => openDrawer(p),
+            mouseover: () => {
               if (feature.geometry.type === 'LineString') {
-                layer.setStyle({ weight: (feature.properties.line_weight || 6) + 3, opacity: 1.0 });
+                layer.setStyle({ weight: 7.5, opacity: 1.0 });
               }
             },
-            mouseout: (e) => {
+            mouseout: () => {
               if (geojsonLayer) geojsonLayer.resetStyle(layer);
-            }
+            },
           });
-        }
+        },
       }).addTo(map);
 
-      document.getElementById("active-features-count").innerText = `${renderedCount} đối tượng hiển thị`;
+      // Render cluster facilities (warehouses / KCX / ports)
+      const facs = rawGeojsonData.metadata?.facilities || [];
+      facs.forEach((f) => {
+        if (f.lat == null || f.lng == null) return;
+        const facIcon = L.divIcon({
+          html: `<div style="background:#0f172a;border:2px solid #38bdf8;color:#fff;border-radius:7px;padding:2px 7px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.6);">🏭 ${f.name.substring(0, 22)}</div>`,
+          className: '',
+          iconSize: [140, 22],
+          iconAnchor: [70, 11],
+        });
+        L.marker([f.lat, f.lng], { icon: facIcon })
+          .bindPopup(`<strong>🏭 ${f.name}</strong><br/>Loại: ${f.facility_type || 'WAREHOUSE'}`)
+          .addTo(facilityLayer);
+      });
+
+      document.getElementById('active-features-count').innerText = `${renderedCount} đoạn đường`;
+
+      const b = geojsonLayer.getBounds();
+      if (b && b.isValid()) {
+        lastLoadedBounds = b;
+        if (autoFly) {
+          map.flyToBounds(b, { padding: [55, 55], maxZoom: 14, duration: 0.75 });
+        }
+      }
     }
 
     function setHorizon(val) {
       currentHorizon = val;
-      document.querySelectorAll(".horizon-btn").forEach(btn => {
-        const h = parseInt(btn.getAttribute("data-horizon"));
-        if (h === val) {
-          btn.className = "horizon-btn flex-1 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-lg shadow-blue-600/30 transition-all";
-        } else {
-          btn.className = "horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-700 hover:border-blue-500 text-slate-300 transition-all";
-        }
+      document.querySelectorAll('.horizon-btn').forEach((btn) => {
+        const h = parseInt(btn.getAttribute('data-horizon'), 10);
+        btn.className = h === val
+          ? 'horizon-btn flex-1 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition fec-keep-white'
+          : 'horizon-btn flex-1 py-1.5 rounded-lg text-xs font-semibold fec-sub text-slate-300 transition';
       });
-
-      const label = val === 90 ? "+90 phút (Đỉnh Triều)" : `+${val} phút`;
-      document.getElementById("horizon-display").innerText = label;
-      loadMapData();
+      document.getElementById('horizon-display').innerText = val === 90 ? '+90 phút (Đỉnh Triều)' : `+${val} phút`;
+      loadMapData(false);
     }
 
     function changeProvider(val) {
       currentProvider = val;
-      loadMapData();
+      loadMapData(false);
     }
 
     function applyFilters() {
-      renderGeoJSON();
+      renderGeoJSON(false);
     }
 
     function updateHeaderTelemetry(meta) {
       if (!meta) return;
       const provMeta = meta.provider_metadata || {};
-      document.getElementById("header-provenance").innerText = provMeta.provenance_label || "[SYNTHETIC]";
-      document.getElementById("p-name").innerText = provMeta.provider_name || "Synthetic Benchmark";
-      document.getElementById("p-badge").innerText = provMeta.provenance_label || "[SYNTHETIC]";
-      document.getElementById("p-desc").innerText = provMeta.description || "";
-      document.getElementById("p-latency").innerText = `${provMeta.latency_ms || 1.8} ms`;
-      document.getElementById("p-conf").innerText = `${provMeta.confidence_interval_percent || 92}%`;
+      const sel = document.getElementById('cluster-select');
+      const clusterLabel = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : 'Đô thị';
+      document.getElementById('header-cluster-subtitle').innerText = `Nowcasting GIS • ${clusterLabel}`;
+
+      if (meta.rainfall_accum_3h_mm != null) {
+        document.getElementById('header-rainfall').innerText = `${Number(meta.rainfall_accum_3h_mm).toFixed(1)} mm`;
+      }
+      if (meta.peak_tide_level_m != null) {
+        document.getElementById('header-tide').innerText = `+${Number(meta.peak_tide_level_m).toFixed(2)} m`;
+      }
+      if (meta.peak_predicted_depth_cm != null) {
+        document.getElementById('header-peak-depth').innerText = `${Number(meta.peak_predicted_depth_cm).toFixed(1)} cm`;
+      }
+
+      const pLabel = provMeta.provenance_label || '[FORECAST_LIGHTGBM]';
+      document.getElementById('header-provenance').innerText = pLabel;
+      document.getElementById('p-name').innerText = provMeta.provider_name || 'LightGBM Flood Nowcaster';
+      document.getElementById('p-badge').innerText = pLabel;
+      document.getElementById('p-desc').innerText = provMeta.description || '';
     }
 
     function openDrawer(props) {
-      const drawer = document.getElementById("detail-drawer");
-      drawer.classList.remove("hidden");
+      document.getElementById('detail-drawer').classList.remove('hidden');
+      const name = props.name || props.segment_id || 'Đoạn đường đô thị';
+      const depth = Number(props.predicted_depth_cm ?? props.water_depth_cm ?? 0);
+      const sev = props.severity_level || 'GREEN_SAFE';
+      const color = props.color || '#10b981';
 
-      const name = props.name || props.segment_id || "Điểm Quan Trắc";
-      const depth = props.predicted_depth_cm !== undefined ? props.predicted_depth_cm : props.water_depth_cm;
-      const sev = props.severity_level || "GREEN_SAFE";
-      const color = props.color || "#10b981";
+      document.getElementById('d-name').innerText = name;
+      document.getElementById('d-sub').innerText = props.distance_km
+        ? `Chiều dài: ${props.distance_km} km • Nguồn: ${props.road_source || 'OSM_REAL'}`
+        : `${props.district || ''} ${props.ward || ''}`;
 
-      document.getElementById("d-name").innerText = name;
-      document.getElementById("d-sub").innerText = props.feature_type === "ROAD_SEGMENT" ? `Đoạn đường ${props.distance_km} km` : `${props.district} - ${props.ward}`;
-
-      const badge = document.getElementById("d-badge");
-      badge.style.backgroundColor = `${color}20`;
+      const badge = document.getElementById('d-badge');
+      badge.style.backgroundColor = `${color}22`;
       badge.style.borderColor = color;
       badge.style.color = color;
       badge.innerText = sev;
 
-      const depthElem = document.getElementById("d-depth");
+      const depthElem = document.getElementById('d-depth');
       depthElem.innerText = `${depth.toFixed(1)} cm`;
       depthElem.style.color = color;
 
-      const banner = document.getElementById("d-passable-banner");
-      const rec = document.getElementById("d-recommendation");
-
+      const banner = document.getElementById('d-passable-banner');
+      const rec = document.getElementById('d-recommendation');
       if (depth >= 35.0) {
-        banner.className = "text-xs font-bold py-1 px-2 rounded-lg mt-2 bg-red-950 text-red-400 border border-red-800";
-        banner.innerText = "⛔ NGUY HIỂM: CẤM TẤT CẢ XE LƯU THÔNG";
-        rec.innerText = "Độ sâu vượt quá cổ hút gió (wading depth) của xe tải nhẹ. Kích hoạt giao thức HOLD & PROTECT (dừng chờ) hoặc tái định tuyến ngay sang đường vòng cao hơn.";
+        banner.className = 'text-[11px] font-bold py-1 px-2 rounded-lg mt-1.5 bg-rose-600 text-white fec-keep-white';
+        banner.innerText = '⛔ NGUY CẤP: CẤM XE TẢI NHẸ LƯU THÔNG';
+        rec.innerText = 'Độ sâu vượt ngưỡng lội nước an toàn của xe tải nhẹ (<35cm). Hệ thống VRPTW-F tự động phạt tường ảo 500 triệu VNĐ để bẻ lộ trình sang đường khô song song.';
       } else if (depth >= 25.0) {
-        banner.className = "text-xs font-bold py-1 px-2 rounded-lg mt-2 bg-orange-950 text-orange-400 border border-orange-800";
-        banner.innerText = "⚠ NGUY CƠ THỦY KÍCH XE NHỎ (<1.5T)";
-        rec.innerText = "Chỉ cho phép xe tải nặng gầm cao (>40cm wading depth) qua đoạn này. Xe tải nhẹ bắt buộc đổi tuyến tránh ngập.";
+        banner.className = 'text-[11px] font-bold py-1 px-2 rounded-lg mt-1.5 bg-amber-600 text-white fec-keep-white';
+        banner.innerText = '⚠️ BÁO ĐỘNG: CHỈ XE TẢI GẦM CAO (>40CM)';
+        rec.innerText = 'Nguy cơ thủy kích đối với xe van/tải nhỏ. Chỉ định tuyến xe tải nặng gầm cao hoặc kích hoạt xuất bến sớm trước đỉnh triều (PRE_DISPATCH).';
       } else if (depth >= 10.0) {
-        banner.className = "text-xs font-bold py-1 px-2 rounded-lg mt-2 bg-amber-950 text-amber-400 border border-amber-800";
-        banner.innerText = "🟡 CẢNH BÁO: GIẢM TỐC ĐỘ 40%";
-        rec.innerText = "Nước ngập bánh xe. Xe tải di chuyển an toàn nhưng cần giảm tốc độ để tránh sóng nước tạt vào nhà dân.";
+        banner.className = 'text-[11px] font-bold py-1 px-2 rounded-lg mt-1.5 bg-amber-500/20 text-amber-400 border border-amber-500/50';
+        banner.innerText = '🟡 CẢNH BÁO: GIẢM TỐC ĐỘ AN TOÀN';
+        rec.innerText = 'Mặt đường đọng nước nhẹ. Các phương tiện di chuyển bình thường với tốc độ giảm điều tiết.';
       } else {
-        banner.className = "text-xs font-bold py-1 px-2 rounded-lg mt-2 bg-emerald-950 text-emerald-400 border border-emerald-800";
-        banner.innerText = "✓ AN TOÀN CHO TOÀN BỘ ĐỘI XE";
-        rec.innerText = "Tuyến đường khô ráo, vận hành lưu thông theo tốc độ quy chuẩn.";
+        banner.className = 'text-[11px] font-bold py-1 px-2 rounded-lg mt-1.5 bg-emerald-600 text-white fec-keep-white';
+        banner.innerText = '✅ KHÔ RÁO — LƯU THÔNG TỐC ĐỘ CHUẨN';
+        rec.innerText = 'Hành lang ưu tiên cho tái định tuyến né ngập (DYNAMIC_REROUTE).';
       }
 
-      document.getElementById("d-elevation").innerText = `${(props.elevation_m || 1.2).toFixed(2)} m`;
-      document.getElementById("d-speed-factor").innerText = props.speed_adjustment_factor ? `${(props.speed_adjustment_factor * 100).toFixed(0)}% tốc độ chuẩn` : "100%";
-      document.getElementById("d-provenance").innerText = props.provenance || "[SYNTHETIC]";
-
+      document.getElementById('d-elevation').innerText = `${Number(props.elevation_m || 1.2).toFixed(2)} m`;
+      document.getElementById('d-speed-factor').innerText = props.speed_adjustment_factor
+        ? `${Math.round(Number(props.speed_adjustment_factor) * 100)}% tốc độ chuẩn`
+        : '100%';
+      const rainTxt = document.getElementById('header-rainfall').innerText;
+      const tideTxt = document.getElementById('header-tide').innerText;
+      document.getElementById('d-env').innerText = `${tideTxt} • ${rainTxt}`;
+      document.getElementById('d-provenance').innerText = props.provenance || '[FORECAST_LIGHTGBM]';
       lucide.createIcons();
     }
 
     function closeDrawer() {
-      document.getElementById("detail-drawer").classList.add("hidden");
+      document.getElementById('detail-drawer').classList.add('hidden');
     }
   </script>
 </body>

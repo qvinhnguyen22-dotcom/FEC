@@ -5,10 +5,11 @@ Validates prediction responses, coordinates fallback transitions, and manages pr
 """
 
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+import json
+from typing import Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import select
-from app.models.schema import RoadSegment, Scenario, FloodPrediction
+from app.models.schema import RoadSegment, Scenario, FloodPrediction, Facility
 from app.schemas.flood import (
     ForecastRequest,
     ForecastResponse,
@@ -74,21 +75,45 @@ class FloodPredictionManager:
         Execute road segment depth prediction across requested horizons.
         Applies response validation and aggregates risk counts.
         """
-        # 1. Fetch segments to evaluate
+        # 1. Fetch segments to evaluate (prefer dataset_version_id scoped segments when specified)
         stmt = select(RoadSegment)
         if req.segment_ids:
-            stmt = stmt.where(RoadSegment.id.in_(req.segment_ids))
-        segments = db.scalars(stmt).all()
+            segments = db.scalars(stmt.where(RoadSegment.id.in_(req.segment_ids))).all()
+        else:
+            target_ver_id = req.dataset_version_id
+            if not target_ver_id and req.scenario_id:
+                sc_obj = db.query(Scenario).filter(Scenario.id == req.scenario_id).first()
+                if sc_obj:
+                    target_ver_id = sc_obj.dataset_version_id
+            if target_ver_id:
+                scoped = db.scalars(
+                    select(RoadSegment).where(RoadSegment.dataset_version_id == target_ver_id)
+                ).all()
+                segments = scoped if scoped else db.scalars(stmt).all()
+            else:
+                segments = db.scalars(stmt).all()
 
         # If database has no road segments, build fallback demo network
         segment_elevations: Dict[str, float] = {}
+        segment_coords: Dict[str, Tuple[float, float]] = {}
         segment_lookup: Dict[str, RoadSegment] = {}
 
         if segments:
             for s in segments:
                 key = f"{s.from_node}->{s.to_node}"
+                if key in segment_lookup and segment_lookup[key].geom and not s.geom:
+                    continue
                 segment_elevations[key] = s.elevation_m
                 segment_lookup[key] = s
+                if s.geom:
+                    try:
+                        parsed = json.loads(s.geom)
+                        pts = parsed.get("coordinates") if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else None)
+                        if pts and len(pts) >= 2:
+                            mid = pts[len(pts) // 2]
+                            segment_coords[key] = (float(mid[1]), float(mid[0]))
+                    except Exception:
+                        pass
         else:
             # Default Q7 segments
             default_segs = [
@@ -119,12 +144,21 @@ class FloodPredictionManager:
 
         # 3. Predict per horizon
         for horizon in req.horizons_min:
-            depth_dict = provider.predict_flood_depths(
-                segment_elevations=segment_elevations,
-                horizon_min=horizon,
-                rainfall_accum_3h_mm=req.rainfall_accum_3h_mm,
-                peak_tide_level_m=req.peak_tide_level_m
-            )
+            if isinstance(provider, LightGBMModelProvider) and segment_coords:
+                depth_dict = provider.predict_flood_depths(
+                    segment_elevations=segment_elevations,
+                    horizon_min=horizon,
+                    rainfall_accum_3h_mm=req.rainfall_accum_3h_mm,
+                    peak_tide_level_m=req.peak_tide_level_m,
+                    segment_coords=segment_coords,
+                )
+            else:
+                depth_dict = provider.predict_flood_depths(
+                    segment_elevations=segment_elevations,
+                    horizon_min=horizon,
+                    rainfall_accum_3h_mm=req.rainfall_accum_3h_mm,
+                    peak_tide_level_m=req.peak_tide_level_m
+                )
 
             for key, depth in depth_dict.items():
                 # TC-ERR-06: Strict physical clamp against negative depth values (Depth >= 0.0)

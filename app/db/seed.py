@@ -315,22 +315,24 @@ def seed_demo_data(db: Session = None) -> dict:
                     tide_level_m=1.68,
                     water_depth_cm=depth,
                     severity_level=sev,
-                    source_type="OBSERVED"
+                    source_type="SYNTHETIC"
                 )
                 db.add(obs)
                 db.commit()
                 results["observations_created"] += 1
 
-        # 9. Seed Warehouse Facility if empty
+        # 9. Seed Warehouse & EPZ Facilities if empty
         stmt = select(Facility).where(Facility.dataset_version_id == version.id)
         if not db.scalars(stmt).first():
             depot = Facility(
                 dataset_version_id=version.id,
                 name="Kho Tổng Logistics Quận 7",
+                facility_type="WAREHOUSE",
                 lat=10.7325,
                 lng=106.7215,
                 ground_elevation_offset_cm=0.0,
                 inventory_value_vnd=182000000,
+                hourly_downtime_loss_vnd=15000000,
                 fixed_pumps=1,
                 mobile_pumps_capacity=2,
             )

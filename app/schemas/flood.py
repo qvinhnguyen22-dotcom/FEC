@@ -40,6 +40,7 @@ class ProviderMetadata(BaseModel):
 class ForecastRequest(BaseModel):
     """Parameters for invoking road flood depth nowcasting."""
     scenario_id: Optional[str] = None
+    dataset_version_id: Optional[str] = None
     rainfall_accum_3h_mm: float = Field(default=85.0, ge=0.0, description="Lượng mưa tích lũy 3 giờ (mm)")
     peak_tide_level_m: float = Field(default=1.68, ge=0.0, le=3.0, description="Mực nước đỉnh triều (mét)")
     horizons_min: List[int] = Field(default=[30, 60, 90, 120, 180], description="Khung thời gian dự báo (phút)")

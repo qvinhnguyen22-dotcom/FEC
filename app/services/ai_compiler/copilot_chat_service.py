@@ -1,0 +1,466 @@
+# -*- coding: utf-8 -*-
+"""
+2-in-1 Copilot Chat Service for FEC 2.1 (Database-Grounded QA + Optimization Action Execution).
+
+Routes each user message intelligently into:
+  - Mode 'QA': Read-only live question-answering grounded 100% in real SQLite data
+    (fleet vehicles, facilities/KCX/warehouses, orders, LightGBM flood depths, MILP pumps, TEEL/NEB/ROI).
+    Uses Tier 1 Google Gemini with strict anti-hallucination JSON grounding, and Tier 2 deterministic
+    local DB QA fallback when offline or without API key.
+  - Mode 'ACTION': Compiles and executes operational commands (including exclusive 'allocate all pumps
+    to 1 facility' with explicit economic trade-off warnings, priority routing, What-If simulations,
+    and emergency Hold & Protect) through SemanticCompilerService + Guardrails + OR-Tools/MILP.
+"""
+
+from datetime import datetime, timezone
+import json
+import logging
+import re
+from typing import Any, Dict, List, Optional
+import httpx
+from sqlalchemy import desc
+from sqlalchemy.orm import Session
+
+from app.models.schema import (
+    Dataset,
+    DatasetVersion,
+    EmergencyStation,
+    Facility,
+    FleetVehicle,
+    FloodPrediction,
+    LogisticsOrder,
+    RoadSegment,
+    Scenario,
+)
+from app.schemas.ai import (
+    CopilotChatRequest,
+    CopilotChatResponse,
+    DirectiveIntent,
+    ExecuteDirectiveRequest,
+)
+from app.services.ai_compiler.llm_compiler import (
+    FALLBACK_GEMINI_MODEL,
+    GeminiLLMCompiler,
+)
+from app.services.ai_compiler.semantic_compiler_service import SemanticCompilerService
+from app.services.governance_service import GovernanceService
+
+logger = logging.getLogger("fec.copilot_chat")
+
+COPILOT_QA_SYSTEM_PROMPT = """Bạn là Trợ lý AI Copilot của hệ thống điều hành chống ngập & logistics FEC 2.1 (Flood Economic Commander).
+Nhiệm vụ: Trả lời CHÍNH XÁC các câu hỏi của người dùng dựa DUY NHẤT trên bảng JSON dữ liệu thật từ cơ sở dữ liệu (LIVE_DB_SNAPSHOT) được cung cấp.
+
+QUY TẮC BẮT BUỘC:
+1. TUYỆT ĐỐI KHÔNG tự bịa bất kỳ con số, tên kho, biển số xe, độ sâu hay khoản tiền nào không có trong LIVE_DB_SNAPSHOT.
+2. Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, chuyên nghiệp, dùng gạch đầu dòng khi liệt kê, định dạng số rõ ràng (VNĐ, cm, mm, m, xe, cơ sở).
+3. Nếu câu hỏi liên quan đến lý do kinh tế (vì sao kho A được cấp bơm, vì sao ROI cao/thấp, vì sao trời nắng vẫn ngập), giải thích logic từ chính dữ liệu thật (đỉnh triều, độ sâu tại kho, tồn kho, dừng chuyền, trần ngân sách).
+4. Nếu người dùng hỏi thông tin không có trong snapshot, nói thật là dữ liệu hiện chưa có thông tin đó.
+"""
+
+
+class CopilotChatService:
+    """Unified 2-in-1 Copilot handling both grounded data QA and operational command execution."""
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.semantic_service = SemanticCompilerService(db)
+        self.llm_compiler = GeminiLLMCompiler()
+
+    def handle_chat(self, req: CopilotChatRequest) -> CopilotChatResponse:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        msg = req.message.strip()
+
+        if self._is_qa_question(msg):
+            snapshot = self._build_live_snapshot(
+                scenario_id=req.scenario_id,
+                dataset_version_id=req.dataset_version_id,
+            )
+            reply, provenance = self._answer_qa_grounded(
+                message=msg,
+                snapshot=snapshot,
+                history=req.history,
+            )
+            return CopilotChatResponse(
+                status="SUCCESS",
+                mode="QA",
+                reply=reply,
+                provenance=provenance,
+                scenario_id=snapshot.get("active_scenario", {}).get("id") or req.scenario_id,
+                timestamp=now_iso,
+            )
+
+        # Otherwise execute as an operational command through SemanticCompilerService + Guardrails
+        exec_req = ExecuteDirectiveRequest(
+            user_command=msg,
+            scenario_id=req.scenario_id,
+            dataset_version_id=req.dataset_version_id,
+            actor_role=req.actor_role or "ROLE_DISPATCHER",
+            auto_execute=req.auto_execute_actions,
+        )
+        exec_resp = self.semantic_service.execute_directive(exec_req, self.db)
+
+        if exec_resp.status == "REJECTED_GUARDRAILS":
+            warnings_txt = "; ".join(exec_resp.data.guardrail_warnings)
+            reply = (
+                f"Khẩu lệnh chưa được thực thi do chưa vượt qua kiểm duyệt an toàn (Guardrails): {warnings_txt}\n"
+                "Gợi ý: Bạn có thể hỏi thông tin (vd: 'Hiện có bao nhiêu xe và kho?') "
+                "hoặc ra lệnh cụ thể (vd: 'Dồn toàn bộ máy bơm cho KCX Tân Thuận (fid=76)')."
+            )
+            return CopilotChatResponse(
+                status="REJECTED_GUARDRAILS",
+                mode="REJECTED_GUARDRAILS",
+                reply=reply,
+                provenance=exec_resp.provenance,
+                directive_data=exec_resp.data,
+                execution_summary=exec_resp.execution_summary,
+                timestamp=now_iso,
+            )
+
+        # Extract trade-off warning if present in MILP advisory_notes
+        trade_off_warning: Optional[str] = None
+        if exec_resp.execution_result:
+            res_block = exec_resp.execution_result.get("resources") or {}
+            adv = res_block.get("advisory_notes")
+            if adv and ("Trade-off" in adv or "đánh đổi" in adv or "thiếu hụt" in adv):
+                trade_off_warning = adv
+
+        suggested_tab = None
+        if exec_resp.data.intent == DirectiveIntent.EMERGENCY_RESOURCE_ALLOCATION:
+            suggested_tab = "tab-resources"
+        elif exec_resp.data.intent in (
+            DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE,
+            DirectiveIntent.TRIGGER_EMERGENCY_HOLD,
+        ):
+            suggested_tab = "tab-fleet"
+
+        new_sc_id = (
+            exec_resp.execution_result.get("scenario_id")
+            if isinstance(exec_resp.execution_result, dict)
+            else req.scenario_id
+        )
+
+        reply_lines = [exec_resp.execution_summary]
+        if exec_resp.data.explanation and exec_resp.data.explanation not in exec_resp.execution_summary:
+            reply_lines.append(f"Chi tiết biên dịch: {exec_resp.data.explanation}")
+
+        return CopilotChatResponse(
+            status="SUCCESS",
+            mode="ACTION",
+            reply="\n".join(reply_lines),
+            provenance=exec_resp.provenance,
+            directive_data=exec_resp.data,
+            execution_summary=exec_resp.execution_summary,
+            execution_result=exec_resp.execution_result,
+            scenario_id=new_sc_id,
+            trade_off_warning=trade_off_warning,
+            suggested_tab=suggested_tab,
+            timestamp=now_iso,
+        )
+
+    def _is_qa_question(self, text: str) -> bool:
+        """Distinguish read-only informational questions from imperative dispatch/simulation commands."""
+        t = text.lower().strip()
+
+        imperative_action_pattern = (
+            r"(dồn toàn bộ|dồn hết|tập trung toàn bộ|tập trung hết|ưu tiên|phân bổ|"
+            r"điều phối|cấp máy bơm|cấp bơm|khóa xe|khóa toàn bộ|hold and protect|"
+            r"ngừng xuất bến|giả lập|mô phỏng|thay đổi lượng mưa|kích hoạt|"
+            r"dừng chờ|chờ nước rút|không vượt ngân sách|trần ngân sách|"
+            r"giao đơn.*trước|lội nước.*trên|cho xe lội)"
+        )
+        has_action = bool(re.search(imperative_action_pattern, t))
+
+        question_pattern = (
+            r"(bao nhiêu|mấy\b|là gì|ở đâu|tại sao|vì sao|như thế nào|"
+            r"có những|gồm những|liệt kê|danh sách|cho tôi biết|cho biết|"
+            r"hiện tại có|hiện có|đang có|đang ngập|ngập sâu nhất|sâu nhất|"
+            r"giải thích|tóm tắt|thống kê|tình hình hiện tại|xe nào|kho nào|"
+            r"cơ sở nào|đoạn đường nào|bộ dữ liệu nào|trạng thái hiện tại)"
+        )
+        has_question = bool(re.search(question_pattern, t)) or t.endswith("?")
+
+        # Pure question (or "why/how many/list") without imperative override -> QA mode
+        if has_question and not has_action:
+            return True
+        # Explicit "tại sao / vì sao" analytical question even if mentioning "máy bơm" or "phân bổ"
+        if re.search(r"\b(tại sao|vì sao|giải thích)\b", t):
+            return True
+        return False
+
+    def _build_live_snapshot(
+        self,
+        scenario_id: Optional[str] = None,
+        dataset_version_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Build 100% live factual snapshot from SQLite for zero-hallucination QA."""
+        gov = GovernanceService(self.db)
+        metrics = gov.get_dashboard_summary(scenario_id=scenario_id)
+        sc_info = metrics.scenario_info or {}
+        flood_kpi = metrics.flood_risk_kpi or {}
+        econ_kpi = metrics.economics_kpi or {}
+        ops = metrics.operational_details or {}
+
+        # Resolve active dataset version (explicit dropdown choice takes precedence for entity inventory counts)
+        active_ver_id = dataset_version_id or sc_info.get("dataset_version_id")
+        dataset_name = sc_info.get("dataset_name", "Mặc định")
+        if active_ver_id:
+            ver_obj = self.db.query(DatasetVersion).filter(DatasetVersion.id == active_ver_id).first()
+            if ver_obj and ver_obj.dataset:
+                dataset_name = ver_obj.dataset.name
+
+        if active_ver_id:
+            vehicles = self.db.query(FleetVehicle).filter(FleetVehicle.dataset_version_id == active_ver_id).all()
+            facilities = self.db.query(Facility).filter(Facility.dataset_version_id == active_ver_id).all()
+            orders = self.db.query(LogisticsOrder).filter(LogisticsOrder.dataset_version_id == active_ver_id).all()
+        else:
+            vehicles = self.db.query(FleetVehicle).all()
+            facilities = self.db.query(Facility).all()
+            orders = self.db.query(LogisticsOrder).all()
+
+        veh_by_type: Dict[str, int] = {}
+        for v in vehicles:
+            veh_by_type[v.vehicle_type] = veh_by_type.get(v.vehicle_type, 0) + 1
+
+        peak_depth = float(flood_kpi.get("peak_depth_cm", 0.0))
+        stalled_risk = sum(1 for v in vehicles if v.max_wading_depth_cm < peak_depth)
+
+        # Merge persisted MILP pump allocation if same dataset version as active scenario
+        alloc_map: Dict[str, Dict[str, Any]] = {}
+        if active_ver_id == sc_info.get("dataset_version_id"):
+            for a in ops.get("resource_allocations") or []:
+                alloc_map[str(a.get("facility_id"))] = a
+
+        fac_by_type: Dict[str, int] = {}
+        fac_items: List[Dict[str, Any]] = []
+        for f in facilities:
+            ftype = getattr(f, "facility_type", "WAREHOUSE")
+            fac_by_type[ftype] = fac_by_type.get(ftype, 0) + 1
+            alloc = alloc_map.get(str(f.id), {})
+            fac_depth = alloc.get("water_depth_cm", round(max(0.0, peak_depth - f.ground_elevation_offset_cm), 1))
+            fac_items.append({
+                "name": f.name,
+                "facility_type": ftype,
+                "ground_elevation_offset_cm": f.ground_elevation_offset_cm,
+                "inventory_value_vnd": f.inventory_value_vnd,
+                "hourly_downtime_loss_vnd": getattr(f, "hourly_downtime_loss_vnd", 0) or 0,
+                "water_depth_cm": fac_depth,
+                "pumps_allocated": alloc.get("pumps_allocated", 0),
+                "workers_allocated": alloc.get("workers_allocated", 0),
+                "avoided_inventory_loss_vnd": alloc.get("avoided_inventory_loss_vnd", 0),
+            })
+
+        ord_by_priority: Dict[str, int] = {}
+        for o in orders:
+            ord_by_priority[o.priority] = ord_by_priority.get(o.priority, 0) + 1
+
+        # Top flooded road segments for the active scenario
+        top_segments: List[Dict[str, Any]] = []
+        if sc_info.get("id"):
+            preds = (
+                self.db.query(FloodPrediction)
+                .filter(FloodPrediction.scenario_id == sc_info["id"], FloodPrediction.horizon_min == 90)
+                .order_by(desc(FloodPrediction.predicted_depth_cm))
+                .limit(5)
+                .all()
+            )
+            seg_ids = [p.segment_id for p in preds]
+            seg_lookup = {s.id: s for s in self.db.query(RoadSegment).filter(RoadSegment.id.in_(seg_ids)).all()} if seg_ids else {}
+            for p in preds:
+                seg = seg_lookup.get(p.segment_id)
+                top_segments.append({
+                    "segment": f"{seg.from_node} -> {seg.to_node}" if seg else p.segment_id,
+                    "elevation_m": seg.elevation_m if seg else None,
+                    "predicted_depth_cm": p.predicted_depth_cm,
+                    "severity_level": p.severity_level,
+                })
+
+        stations = self.db.query(EmergencyStation).all()
+        all_datasets = self.db.query(Dataset).order_by(desc(Dataset.created_at)).limit(10).all()
+        registry_summary = []
+        for ds in all_datasets:
+            latest_v = (
+                self.db.query(DatasetVersion)
+                .filter(DatasetVersion.dataset_id == ds.id)
+                .order_by(desc(DatasetVersion.version_no))
+                .first()
+            )
+            if latest_v:
+                registry_summary.append({
+                    "name": ds.name,
+                    "facilities": len(latest_v.facilities),
+                    "vehicles": len(latest_v.fleet_vehicles),
+                    "orders": len(latest_v.logistics_orders),
+                })
+
+        return {
+            "active_dataset_name": dataset_name,
+            "active_dataset_version_id": active_ver_id,
+            "active_scenario": sc_info,
+            "operating_mode": ops.get("operating_mode", "FLOOD_DISPATCH"),
+            "flood_risk": {
+                "peak_depth_cm": peak_depth,
+                "risk_tier": flood_kpi.get("risk_tier"),
+                "rainfall_accum_3h_mm": sc_info.get("rainfall_accum_3h_mm"),
+                "peak_tide_level_m": sc_info.get("peak_tide_level_m"),
+                "top_flooded_segments": top_segments,
+            },
+            "fleet": {
+                "total_vehicles": len(vehicles),
+                "by_type": veh_by_type,
+                "stalled_risk_count": stalled_risk,
+                "safe_wading_count": len(vehicles) - stalled_risk,
+                "min_wading_depth_cm": min((v.max_wading_depth_cm for v in vehicles), default=0.0),
+                "max_wading_depth_cm": max((v.max_wading_depth_cm for v in vehicles), default=0.0),
+            },
+            "facilities": {
+                "total_facilities": len(facilities),
+                "by_type": fac_by_type,
+                "total_inventory_value_vnd": sum(f.inventory_value_vnd for f in facilities),
+                "items": fac_items,
+            },
+            "orders": {
+                "total_orders": len(orders),
+                "by_priority": ord_by_priority,
+                "total_order_value_vnd": sum(o.order_value_vnd for o in orders),
+            },
+            "emergency_resources": {
+                "total_stations": len(stations),
+                "total_pumps_available": sum(s.mobile_pumps_count for s in stations),
+                "total_pumps_deployed": ops.get("total_pumps_deployed", 0),
+                "total_workers_deployed": ops.get("total_workers_deployed", 0),
+            },
+            "economics": econ_kpi,
+            "all_datasets_in_registry": registry_summary,
+        }
+
+    def _answer_qa_grounded(
+        self,
+        message: str,
+        snapshot: Dict[str, Any],
+        history: List[Any],
+    ) -> tuple[str, str]:
+        """Answer QA using Tier 1 Google Gemini grounded on live SQLite snapshot, with Tier 2 local DB fallback."""
+        api_key = self.llm_compiler._resolve_api_key()
+        if api_key:
+            primary_model = self.llm_compiler._resolve_model_name()
+            candidate_models = [primary_model]
+            if FALLBACK_GEMINI_MODEL not in candidate_models:
+                candidate_models.append(FALLBACK_GEMINI_MODEL)
+
+            contents = []
+            contents.append({
+                "role": "user",
+                "parts": [{"text": f"LIVE_DB_SNAPSHOT (dữ liệu thật từ SQLite):\n{json.dumps(snapshot, ensure_ascii=False)}"}],
+            })
+            contents.append({
+                "role": "model",
+                "parts": [{"text": "Đã nhận dữ liệu thật từ hệ thống FEC 2.1. Tôi sẽ chỉ trả lời chính xác dựa trên snapshot này."}],
+            })
+            for h in history[-6:]:
+                role = "model" if getattr(h, "role", "") == "assistant" else "user"
+                contents.append({"role": role, "parts": [{"text": str(getattr(h, "content", ""))}]})
+            contents.append({"role": "user", "parts": [{"text": message}]})
+
+            payload = {
+                "contents": contents,
+                "systemInstruction": {"parts": [{"text": COPILOT_QA_SYSTEM_PROMPT}]},
+                "generationConfig": {"temperature": 0.15},
+            }
+
+            for model_name in candidate_models:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+                try:
+                    with httpx.Client(timeout=15.0, headers={"Connection": "close"}) as client:
+                        resp = client.post(url, params={"key": api_key}, json=payload)
+                        resp.raise_for_status()
+                        data = resp.json()
+                        candidates = data.get("candidates", [])
+                        if candidates:
+                            txt = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
+                            if txt:
+                                return txt, "[LLM_GROUNDED_QA]"
+                except Exception as exc:
+                    logger.warning(f"Gemini Copilot QA ({model_name}) failed: {exc}")
+
+        return self._answer_qa_local_deterministic(message, snapshot), "[LOCAL_DB_QA]"
+
+    def _answer_qa_local_deterministic(self, message: str, snap: Dict[str, Any]) -> str:
+        """100% factual local DB QA fallback (runs offline & in automated tests)."""
+        t = message.lower()
+        ds_name = snap["active_dataset_name"]
+        fleet = snap["fleet"]
+        facs = snap["facilities"]
+        ords = snap["orders"]
+        flood = snap["flood_risk"]
+        econ = snap["economics"]
+        res = snap["emergency_resources"]
+
+        sections: List[str] = []
+
+        if any(k in t for k in ("xe", "đội xe", "phương tiện", "vận tải", "thủy kích")):
+            types_str = ", ".join(f"{k}: {v} xe" for k, v in fleet["by_type"].items()) or "chưa có"
+            sections.append(
+                f"🚚 **Đội xe ({ds_name}):** Tổng cộng **{fleet['total_vehicles']} xe** ({types_str}). "
+                f"Trần lội nước: {fleet['min_wading_depth_cm']:.0f}–{fleet['max_wading_depth_cm']:.0f} cm; "
+                f"hiện có **{fleet['stalled_risk_count']} xe** cần né ngập và **{fleet['safe_wading_count']} xe** an toàn."
+            )
+
+        if any(k in t for k in ("kho", "kcx", "kcn", "nhà xưởng", "cơ sở", "máy bơm", "nhân lực")):
+            fac_lines = []
+            sorted_facs = sorted(facs["items"], key=lambda x: x["water_depth_cm"], reverse=True)
+            for item in sorted_facs[:6]:
+                fac_lines.append(
+                    f"  • {item['name']} ({item['facility_type']}): ngập {item['water_depth_cm']} cm, "
+                    f"tồn kho {item['inventory_value_vnd']:,} đ, cấp {item['pumps_allocated']} bơm / {item['workers_allocated']} người."
+                )
+            sections.append(
+                f"🏭 **Cơ sở / KCX / Kho ({ds_name}):** Tổng **{facs['total_facilities']} cơ sở** "
+                f"(tổng tồn kho {facs['total_inventory_value_vnd']:,} đ). "
+                f"Máy bơm đang triển khai: **{res['total_pumps_deployed']} / {res['total_pumps_available']}** máy "
+                f"({res['total_workers_deployed']} nhân lực).\n" + ("\n".join(fac_lines) if fac_lines else "")
+            )
+
+        if any(k in t for k in ("đơn hàng", "đơn ", "giao hàng", "sla")):
+            pri_str = ", ".join(f"{k}: {v}" for k, v in ords["by_priority"].items()) or "không có"
+            sections.append(
+                f"📦 **Đơn hàng ({ds_name}):** Tổng **{ords['total_orders']} đơn** ({pri_str}), "
+                f"tổng giá trị **{ords['total_order_value_vnd']:,} VNĐ**."
+            )
+
+        if any(k in t for k in ("ngập", "độ sâu", "mưa", "triều", "đoạn đường", "thời tiết")):
+            top_seg_txt = ""
+            if flood["top_flooded_segments"]:
+                s0 = flood["top_flooded_segments"][0]
+                top_seg_txt = f" Đoạn ngập sâu nhất: {s0['segment']} ({s0['predicted_depth_cm']} cm)."
+            sections.append(
+                f"🌊 **Rủi ro ngập hiện tại:** Đỉnh ngập dự báo **{flood['peak_depth_cm']} cm** ({flood['risk_tier']}), "
+                f"mưa 3h = {flood['rainfall_accum_3h_mm']} mm, đỉnh triều = +{flood['peak_tide_level_m']} m, "
+                f"trạng thái vận hành: **{snap['operating_mode']}**.{top_seg_txt}"
+            )
+
+        if any(k in t for k in ("tiền", "teel", "neb", "roi", "thiệt hại", "lợi ích", "kinh tế", "chi phí")):
+            sections.append(
+                f"💰 **Kinh tế vi mô (F03):** TEEL cơ sở **{econ.get('baseline_teel_vnd', 0):,} VNĐ** → "
+                f"Sau tối ưu **{econ.get('optimized_teel_vnd', 0):,} VNĐ** | "
+                f"Lợi ích ròng NEB: **{econ.get('net_economic_benefit_vnd', 0):,} VNĐ** "
+                f"(Chi phí bơm: {econ.get('total_mitigation_cost_vnd', 0):,} VNĐ, ROI: **{econ.get('roi_multiplier', '0.0x')}**)."
+            )
+
+        if any(k in t for k in ("bộ dữ liệu", "dataset", "cụm nào")):
+            ds_lines = [
+                f"  • {d['name']}: {d['facilities']} cơ sở, {d['vehicles']} xe, {d['orders']} đơn"
+                for d in snap["all_datasets_in_registry"]
+            ]
+            sections.append("🗂️ **Các bộ dữ liệu hiện có trong hệ thống:**\n" + "\n".join(ds_lines))
+
+        if not sections:
+            sections.append(
+                f"📊 **Tóm tắt nhanh ({ds_name}):**\n"
+                f"• **Đội xe:** {fleet['total_vehicles']} xe ({fleet['stalled_risk_count']} xe cần né ngập).\n"
+                f"• **Cơ sở / KCX / Kho:** {facs['total_facilities']} cơ sở | Máy bơm đang dùng: {res['total_pumps_deployed']} máy.\n"
+                f"• **Đơn hàng:** {ords['total_orders']} đơn ({ords['total_order_value_vnd']:,} VNĐ).\n"
+                f"• **Ngập dự báo:** Max {flood['peak_depth_cm']} cm ({flood['risk_tier']}) — Mưa {flood['rainfall_accum_3h_mm']} mm, Triều +{flood['peak_tide_level_m']} m.\n"
+                f"• **Kinh tế:** NEB = {econ.get('net_economic_benefit_vnd', 0):,} VNĐ (ROI {econ.get('roi_multiplier', '0.0x')})."
+            )
+
+        return "\n\n".join(sections)

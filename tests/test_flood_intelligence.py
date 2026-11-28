@@ -85,18 +85,29 @@ def test_synthetic_benchmark_provider():
 
 
 def test_lightgbm_stub_provider_hierarchical_fallback():
-    """Verify ML-ready LightGBM gracefully falls back when model binary is not loaded."""
+    """Verify real trained LightGBM inference when boosters exist, and graceful fallback when forced/missing."""
     provider = LightGBMModelProvider()
     meta = provider.get_metadata()
 
     assert meta.provenance_label == "[FORECAST]"
     assert meta.fallback_level == 1
-    assert meta.is_fallback_active is True
+    assert provider.model_loaded is True
+    assert meta.is_fallback_active is False
 
-    segs = {"NODE_Q7_06->NODE_Q7_10": 0.9}
+    segs = {"NODE_Q7_06->NODE_Q7_10": 0.9, "NODE_Q7_04->NODE_Q7_08": 1.7}
     depths = provider.predict_flood_depths(segs, horizon_min=90, rainfall_accum_3h_mm=85.0, peak_tide_level_m=1.68)
     assert "NODE_Q7_06->NODE_Q7_10" in depths
-    assert depths["NODE_Q7_06->NODE_Q7_10"] > 0.0
+    assert depths["NODE_Q7_06->NODE_Q7_10"] > depths["NODE_Q7_04->NODE_Q7_08"]
+
+    q_risk = provider.predict_quantiles_and_risk(segs, horizon_min=90, rainfall_accum_3h_mm=85.0, peak_tide_level_m=1.68)
+    low_seg = q_risk["NODE_Q7_06->NODE_Q7_10"]
+    assert low_seg["q10_cm"] <= low_seg["q50_cm"] <= low_seg["q90_cm"]
+    assert 0.0 <= low_seg["p_gt_20cm"] <= 1.0
+    assert 0.0 <= low_seg["p_ge_30cm"] <= 1.0
+
+    # Also verify fallback mode when model binary is bypassed
+    fb_provider = LightGBMModelProvider(force_fallback=True)
+    assert fb_provider.get_metadata().is_fallback_active is True
 
 
 def test_forecast_depth_api_endpoint(client):

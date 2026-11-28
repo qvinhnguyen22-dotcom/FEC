@@ -318,3 +318,35 @@ def get_dataset_registry_detail(dataset_id: str, db: Session = Depends(get_db)):
         data=dataset,
         provenance=ProvenanceLabel.OBSERVED
     )
+
+
+@router.post("/datasets/{version_id}/sync-osm-network", response_model=UnifiedResponse[Dict[str, Any]])
+def sync_dataset_osm_road_network(
+    version_id: str,
+    replace_existing: bool = True,
+    db: Session = Depends(get_db),
+):
+    """
+    Tự động đồng bộ mạng lưới đường bộ thực tế từ OpenStreetMap (OSRM multi-alternative graph)
+    theo bounding box kho bãi & đơn hàng của phiên bản dữ liệu `version_id` và lưu cache vào SQLite.
+    """
+    from app.services.road_network.osm_network_service import OsmRoadNetworkService
+
+    osm_svc = OsmRoadNetworkService(db)
+    stats = osm_svc.hydrate_dataset_osm_network(
+        dataset_version_id=version_id,
+        replace_existing=replace_existing,
+        max_pairs=34,
+        max_segments=550,
+    )
+    return UnifiedResponse(
+        status="success",
+        data=stats,
+        message=(
+            f"Đã đồng bộ {stats.get('segments_created', 0)} đoạn đường OpenStreetMap thực tế "
+            f"({stats.get('named_streets_count', 0)} tên đường)."
+            if stats.get("status") == "SUCCESS"
+            else f"Trạng thái đồng bộ OSM: {stats.get('status')}"
+        ),
+        provenance=ProvenanceLabel.OBSERVED,
+    )

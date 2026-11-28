@@ -1,29 +1,34 @@
 # -*- coding: utf-8 -*-
-"""Google Gemini LLM Semantic Compiler with Tool Calling / Structured Outputs and Strict Pydantic Guardrails."""
+"""Google Gemini LLM Semantic Compiler (Tier 1) with Live DB Entity Grounding & Strict Pydantic Guardrails."""
 
 import json
 import logging
 import os
 import time
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 import httpx
 
+from app.core.config import load_local_dotenv
 from app.schemas.ai import (
     DirectiveIntent,
     DeadlineOverride,
     CompiledDirectiveData,
 )
 from app.services.ai_compiler.compiler_interface import BaseSemanticCompiler
+from app.services.ai_compiler.entity_matcher import match_facilities_in_command, normalize_vi
 
 logger = logging.getLogger("fec.ai_compiler.gemini")
 
-GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
+FALLBACK_GEMINI_MODEL = "gemini-3.1-flash-lite"
 
-SYSTEM_PROMPT = """Bạn là Semantic AI Compiler cho hệ thống điều hành logistics né ngập FEC (Flood Economic Commander).
-Nhiệm vụ của bạn là phân tích khẩu lệnh tiếng Việt của người chỉ huy (Dispatcher/CFO) và trích xuất thành JSON có cấu trúc chính xác theo schema sau:
+SYSTEM_PROMPT = """Bạn là Semantic AI Compiler cho hệ thống điều hành logistics & chống ngập FEC 2.1 (Flood Economic Commander).
+Nhiệm vụ của bạn là phân tích khẩu lệnh tiếng Việt tự nhiên của người chỉ huy (Trưởng ca / CFO / Admin) kết hợp với danh sách Cơ sở (KCX/KCN/Kho/Nhà xưởng) và Đơn hàng thật từ cơ sở dữ liệu, rồi trích xuất thành JSON chuẩn theo đúng schema sau:
 
 {
   "intent": "LOGISTICS_DISPATCH_OVERRIDE" | "EMERGENCY_RESOURCE_ALLOCATION" | "TRIGGER_EMERGENCY_HOLD" | "SIMULATE_SCENARIO" | "EVALUATE_ECONOMICS",
+  "priority_facility_ids": ["<UUID thật lấy từ danh sách Cơ sở được cung cấp>"],
+  "allocate_all_to_priority": true | false,
   "priority_order_ids": ["ORD_MED_HOSP_Q7", ...],
   "priority_criteria": "HIGH_VALUE" | "MED_HOSPITAL" | "PERISHABLE" | null,
   "deadline_overrides": [{"order_id": "ORD_xxx", "deadline_hour": 16.5}],
@@ -33,116 +38,255 @@ Nhiệm vụ của bạn là phân tích khẩu lệnh tiếng Việt của ngư
   "hold_policy_if_flooded": true | false,
   "rainfall_override_mm": 85.0 | null,
   "tide_override_m": 1.68 | null,
-  "explanation": "Tóm tắt ngắn gọn bằng tiếng Việt dễ hiểu về ý định và các ràng buộc được áp dụng."
+  "explanation": "Giải trình ngắn gọn bằng tiếng Việt về ý định, cơ sở/đơn hàng ưu tiên và ràng buộc được áp dụng."
 }
 
 QUY TẮC BẮT BUỘC:
-1. Chỉ trả về duy nhất chuỗi JSON hợp lệ. Không kèm markdown block, không giải thích ngoài JSON.
-2. Quy đổi đơn vị: 16h30 = 16.5; 5 triệu = 5000000; 25cm = 25.0.
-3. Tuyệt đối không tự bịa đặt các thông tin người dùng không đề cập.
+1. Chỉ trả về duy nhất 1 đối tượng JSON hợp lệ, không kèm markdown, không giải thích ngoài JSON.
+2. Nếu người dùng yêu cầu ưu tiên, bảo vệ hoặc cấp máy bơm cho một KCX/KCN/Kho/Nhà xưởng/Cảng (hoặc nêu fid=XX), đặt "intent": "EMERGENCY_RESOURCE_ALLOCATION" và điền đúng ID từ danh sách Cơ sở được cung cấp vào "priority_facility_ids".
+   - Nếu người dùng nói rõ "dồn toàn bộ / tất cả / 100% / hết máy bơm cho duy nhất / riêng 1 cơ sở", đặt "allocate_all_to_priority": true; ngược lại đặt false.
+3. Nếu người dùng nói về GIAO ĐƠN HÀNG / ĐỘI XE / HẠN CHÓT GIAO / NGẬP DỪNG CHỜ (vd: "Ưu tiên giao đơn hàng Bệnh viện Q7", "Ưu tiên đơn hàng giá trị cao") mà KHÔNG nhắc tên kho/KCX/máy bơm -> đặt "intent": "LOGISTICS_DISPATCH_OVERRIDE" và để "priority_facility_ids": [].
+4. Tuyệt đối KHÔNG bịa ID cơ sở hoặc thông số người dùng không đề cập.
+5. Quy đổi đơn vị chuẩn: 16h30 = 16.5; 5 triệu / 5tr / 5 chai = 5000000; 25cm = 25.0.
 """
 
 
 class GeminiLLMCompiler(BaseSemanticCompiler):
     """
-    Compiler using Google Gemini 1.5 Flash via REST API with timeouts,
-    controlled retries, and strict schema validation.
+    Tier 1 Compiler using Google Gemini REST API (default: gemini-2.5-flash)
+    with live .env key loading, DB entity grounding, timeouts, and retries.
     """
 
-    def __init__(self, api_key: Optional[str] = None, timeout_seconds: float = 5.0, max_retries: int = 2):
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model_name: Optional[str] = None,
+        timeout_seconds: float = 15.0,
+        max_retries: int = 2,
+    ):
+        self._explicit_api_key = api_key
+        self._explicit_model = model_name
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
 
+    def _resolve_api_key(self) -> Optional[str]:
+        if self._explicit_api_key:
+            return self._explicit_api_key.strip() or None
+        key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        if not key:
+            load_local_dotenv()
+            key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        return key.strip() if key and key.strip() else None
+
+    def _resolve_model_name(self) -> str:
+        return (self._explicit_model or os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+
     def is_available(self) -> bool:
-        return bool(self.api_key)
+        return bool(self._resolve_api_key())
 
     def compile_directive(
         self,
         user_command: str,
         scenario_id: Optional[str] = None,
         actor_role: str = "ROLE_DISPATCHER",
+        db_context: Optional[Dict[str, Any]] = None,
     ) -> CompiledDirectiveData:
-        if not self.is_available():
-            raise RuntimeError("Gemini API key is not configured in environment variables.")
+        api_key = self._resolve_api_key()
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY chưa được cấu hình trong môi trường hoặc file .env.")
 
-        url = f"{GEMINI_API_URL}?key={self.api_key}"
+        primary_model = self._resolve_model_name()
+        candidate_models = [primary_model]
+        if FALLBACK_GEMINI_MODEL not in candidate_models:
+            candidate_models.append(FALLBACK_GEMINI_MODEL)
+
+        facilities = (db_context or {}).get("facilities") or []
+        orders = (db_context or {}).get("orders") or []
+        preferred_ver_id = (db_context or {}).get("preferred_dataset_version_id")
+
+        fac_lines = [
+            f"- id={f['id']} | name={f['name']} | type={f.get('facility_type', 'WAREHOUSE')}"
+            for f in facilities[:40]
+        ]
+        ord_lines = [
+            f"- code={o.get('customer_node_code')} | dest={o.get('destination_node')} | priority={o.get('priority')}"
+            for o in orders[:25]
+        ]
+        context_block = (
+            f"Bối cảnh kịch bản: {scenario_id or 'ACTIVE'}, Vai trò: {actor_role}\n"
+            f"Danh sách Cơ sở/KCX/Kho hiện có trong CSDL:\n"
+            + ("\n".join(fac_lines) if fac_lines else "(chưa có)")
+            + "\nDanh sách Đơn hàng hiện có:\n"
+            + ("\n".join(ord_lines) if ord_lines else "(chưa có)")
+        )
+
         payload = {
             "contents": [
                 {
+                    "role": "user",
                     "parts": [
-                        {"text": f"Bối cảnh kịch bản: {scenario_id or 'Q7_PEAK_FLOOD'}, Vai trò người ra lệnh: {actor_role}"},
-                        {"text": f"Khẩu lệnh chỉ huy tiếng Việt: \"{user_command}\""}
+                        {"text": context_block},
+                        {"text": f"Khẩu lệnh chỉ huy tiếng Việt: \"{user_command}\""},
                     ]
                 }
             ],
-            "systemInstruction": {
-                "parts": [{"text": SYSTEM_PROMPT}]
-            },
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "generationConfig": {
                 "temperature": 0.1,
-                "responseMimeType": "application/json"
-            }
+                "responseMimeType": "application/json",
+            },
         }
 
         last_error = None
-        for attempt in range(1, self.max_retries + 1):
-            try:
-                with httpx.Client(timeout=self.timeout_seconds) as client:
-                    response = client.post(url, json=payload)
-                    response.raise_for_status()
-                    data = response.json()
+        for model_name in candidate_models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+            for attempt in range(1, self.max_retries + 1):
+                try:
+                    with httpx.Client(timeout=self.timeout_seconds, headers={"Connection": "close"}) as client:
+                        response = client.post(url, params={"key": api_key}, json=payload)
+                        response.raise_for_status()
+                        data = response.json()
 
-                    # Extract text content from Gemini response
-                    candidates = data.get("candidates", [])
-                    if not candidates:
-                        raise ValueError("Gemini returned empty candidate list.")
+                        candidates = data.get("candidates", [])
+                        if not candidates:
+                            raise ValueError("Gemini trả về danh sách candidate rỗng.")
 
-                    raw_text = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                    clean_json = raw_text.strip()
-                    if clean_json.startswith("```json"):
-                        clean_json = clean_json[7:]
-                    if clean_json.endswith("```"):
-                        clean_json = clean_json[:-3]
-                    clean_json = clean_json.strip()
+                        raw_text = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                        clean_json = raw_text.strip()
+                        if clean_json.startswith("```json"):
+                            clean_json = clean_json[7:]
+                        elif clean_json.startswith("```"):
+                            clean_json = clean_json[3:]
+                        if clean_json.endswith("```"):
+                            clean_json = clean_json[:-3]
+                        clean_json = clean_json.strip()
 
-                    parsed = json.loads(clean_json)
+                        parsed = json.loads(clean_json)
+                        return self._build_grounded_directive(
+                            parsed=parsed,
+                            user_command=user_command,
+                            scenario_id=scenario_id,
+                            actor_role=actor_role,
+                            facilities=facilities,
+                            preferred_ver_id=preferred_ver_id,
+                        )
+                except Exception as e:
+                    last_error = e
+                    logger.warning(f"Gemini API ({model_name}) attempt {attempt}/{self.max_retries} failed: {e}")
+                    if attempt < self.max_retries:
+                        time.sleep(0.3 * attempt)
 
-                    # Validate through Pydantic guardrail
-                    deadlines = []
-                    for dl in parsed.get("deadline_overrides", []):
-                        deadlines.append(DeadlineOverride(order_id=dl["order_id"], deadline_hour=float(dl["deadline_hour"])))
+        raise RuntimeError(f"All Gemini API attempts failed: {last_error}")
 
-                    structured_payload = {
-                        "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
-                        "actor_role": actor_role,
-                        "route_params": {
-                            "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
-                            "max_allowable_wading_depth_cm": parsed.get("max_allowable_wading_depth_cm") or 35.0,
-                            "overtime_budget_cap_vnd": parsed.get("overtime_budget_cap_vnd") or 10000000,
-                            "priority_order_ids": parsed.get("priority_order_ids", []),
-                        }
-                    }
+    def _build_grounded_directive(
+        self,
+        parsed: Dict[str, Any],
+        user_command: str,
+        scenario_id: Optional[str],
+        actor_role: str,
+        facilities: List[Dict[str, Any]],
+        preferred_ver_id: Optional[str],
+    ) -> CompiledDirectiveData:
+        """Strictly ground Gemini JSON output against live DB facilities to eliminate hallucinations."""
+        fac_by_id = {str(f["id"]): f for f in facilities}
+        fac_by_norm_name = {normalize_vi(f["name"]): f for f in facilities}
 
-                    return CompiledDirectiveData(
-                        intent=DirectiveIntent(parsed.get("intent", DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE.value)),
-                        priority_order_ids=parsed.get("priority_order_ids", []),
-                        priority_criteria=parsed.get("priority_criteria"),
-                        deadline_overrides=deadlines,
-                        max_allowable_wading_depth_cm=parsed.get("max_allowable_wading_depth_cm"),
-                        overtime_budget_cap_vnd=parsed.get("overtime_budget_cap_vnd"),
-                        mitigation_budget_cap_vnd=parsed.get("mitigation_budget_cap_vnd"),
-                        hold_policy_if_flooded=parsed.get("hold_policy_if_flooded", False),
-                        rainfall_override_mm=parsed.get("rainfall_override_mm"),
-                        tide_override_m=parsed.get("tide_override_m"),
-                        guardrails_passed=True,
-                        guardrail_warnings=[],
-                        explanation=parsed.get("explanation", "Biên dịch thành công qua mô hình ngôn ngữ lớn."),
-                        structured_request_payload=structured_payload,
-                    )
-            except Exception as e:
-                last_error = e
-                logger.warning(f"Gemini API attempt {attempt}/{self.max_retries} failed: {e}")
-                time.sleep(0.5 * attempt)
+        raw_fac_refs = parsed.get("priority_facility_ids") or []
+        grounded_ids: List[str] = []
+        grounded_names: List[str] = []
+        for ref in raw_fac_refs:
+            ref_s = str(ref).strip()
+            if ref_s in fac_by_id:
+                grounded_ids.append(ref_s)
+                grounded_names.append(fac_by_id[ref_s]["name"])
+            else:
+                norm_ref = normalize_vi(ref_s)
+                if norm_ref in fac_by_norm_name:
+                    f_obj = fac_by_norm_name[norm_ref]
+                    grounded_ids.append(str(f_obj["id"]))
+                    grounded_names.append(f_obj["name"])
 
-        raise RuntimeError(f"All {self.max_retries} attempts to call Gemini API failed: {last_error}")
+        # Assist grounding with deterministic matcher if command explicitly names a real facility
+        if not grounded_ids and facilities:
+            matched = match_facilities_in_command(user_command, facilities, preferred_ver_id)
+            for f_obj in matched:
+                grounded_ids.append(str(f_obj["id"]))
+                grounded_names.append(f_obj["name"])
+
+        grounded_ids = list(dict.fromkeys(grounded_ids))
+        grounded_names = list(dict.fromkeys(grounded_names))
+
+        raw_intent = parsed.get("intent", DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE.value)
+        try:
+            intent = DirectiveIntent(raw_intent)
+        except Exception:
+            intent = DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE
+
+        if grounded_ids and intent == DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE:
+            cmd_l = user_command.lower()
+            is_order_only = ("đơn hàng" in cmd_l or "giao đơn" in cmd_l or "giao hàng" in cmd_l) and not any(
+                k in cmd_l for k in ("kcx", "kcn", "khu chế xuất", "khu công nghiệp", "kho", "nhà máy", "xưởng", "cảng", "fid=", "máy bơm")
+            )
+            if is_order_only:
+                grounded_ids = []
+                grounded_names = []
+            else:
+                intent = DirectiveIntent.EMERGENCY_RESOURCE_ALLOCATION
+
+        deadlines = []
+        for dl in parsed.get("deadline_overrides") or []:
+            if isinstance(dl, dict) and "order_id" in dl and "deadline_hour" in dl:
+                deadlines.append(DeadlineOverride(order_id=str(dl["order_id"]), deadline_hour=float(dl["deadline_hour"])))
+
+        wading = parsed.get("max_allowable_wading_depth_cm")
+        overtime_b = parsed.get("overtime_budget_cap_vnd")
+        mit_b = parsed.get("mitigation_budget_cap_vnd")
+        hold_pol = bool(parsed.get("hold_policy_if_flooded", False))
+        cmd_l_all = user_command.lower()
+        regex_all_pumps = any(
+            kw in cmd_l_all
+            for kw in ("toàn bộ máy bơm", "tất cả máy bơm", "dồn toàn bộ", "dồn hết", "tập trung toàn bộ", "tập trung hết", "100% máy bơm", "duy nhất", "chỉ mỗi")
+        )
+        allocate_all = bool(grounded_ids) and (bool(parsed.get("allocate_all_to_priority", False)) or regex_all_pumps)
+
+        structured_payload: Dict[str, Any] = {
+            "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
+            "actor_role": actor_role,
+        }
+        if intent == DirectiveIntent.EMERGENCY_RESOURCE_ALLOCATION:
+            structured_payload["resource_params"] = {
+                "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
+                "mitigation_budget_cap_vnd": mit_b or overtime_b or 10000000,
+                "priority_facility_ids": grounded_ids,
+                "allocate_all_to_priority": allocate_all,
+            }
+        elif intent == DirectiveIntent.TRIGGER_EMERGENCY_HOLD:
+            structured_payload["force_contingency"] = True
+        else:
+            structured_payload["route_params"] = {
+                "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
+                "max_allowable_wading_depth_cm": wading or 35.0,
+                "overtime_budget_cap_vnd": overtime_b or 10000000,
+                "priority_order_ids": parsed.get("priority_order_ids") or [],
+                "strategy_preference": "HOLD_AND_WAIT" if hold_pol else "DYNAMIC_REROUTE",
+            }
+
+        return CompiledDirectiveData(
+            intent=intent,
+            priority_order_ids=parsed.get("priority_order_ids") or [],
+            priority_facility_ids=grounded_ids,
+            priority_facility_names=grounded_names,
+            allocate_all_to_priority=allocate_all,
+            priority_criteria=parsed.get("priority_criteria"),
+            deadline_overrides=deadlines,
+            max_allowable_wading_depth_cm=wading,
+            overtime_budget_cap_vnd=overtime_b,
+            mitigation_budget_cap_vnd=mit_b,
+            hold_policy_if_flooded=hold_pol,
+            rainfall_override_mm=parsed.get("rainfall_override_mm"),
+            tide_override_m=parsed.get("tide_override_m"),
+            guardrails_passed=True,
+            guardrail_warnings=[],
+            explanation=parsed.get("explanation") or "Biên dịch thành công qua Google Gemini AI.",
+            structured_request_payload=structured_payload,
+        )

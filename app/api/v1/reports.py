@@ -64,11 +64,11 @@ def export_general_report_endpoint(
             headers={"Content-Disposition": f"attachment; filename=fec_dispatch_routes_{run_id or 'latest'}.csv"},
         )
     elif format in ["economics-csv", "economics", "csv"]:
-        csv_content = service.export_economic_ledger_csv(ledger_id)
+        csv_content = service.export_economic_ledger_csv(ledger_id=ledger_id, run_id=run_id)
         return Response(
             content=csv_content,
             media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename=fec_economic_ledger_{ledger_id or 'all'}.csv"},
+            headers={"Content-Disposition": f"attachment; filename=fec_economic_ledger_{run_id or ledger_id or 'all'}.csv"},
         )
     else:
         html_content = service.export_executive_summary_html(run_id)
@@ -100,16 +100,17 @@ def export_routes_csv_endpoint(
 )
 def export_economics_csv_endpoint(
     ledger_id: Optional[str] = Query(None, description="Mã sổ cái cần xuất"),
+    run_id: Optional[str] = Query(None, description="Mã đợt chạy cần xuất"),
     db: Session = Depends(get_db),
     current_user=Depends(get_report_actor),
 ):
     """Xuất các chỉ số tài chính (TEEL, Avoided Loss, NEB, ROI) sang định dạng CSV kiểm toán."""
     service = ReportingService(db)
-    csv_content = service.export_economic_ledger_csv(ledger_id)
+    csv_content = service.export_economic_ledger_csv(ledger_id=ledger_id, run_id=run_id)
     return Response(
         content=csv_content,
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=fec_economic_ledger_{ledger_id or 'all'}.csv"},
+        headers={"Content-Disposition": f"attachment; filename=fec_economic_ledger_{run_id or ledger_id or 'all'}.csv"},
     )
 
 

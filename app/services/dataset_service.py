@@ -112,28 +112,44 @@ class DatasetService:
         self.db.commit()
         self.db.refresh(version)
 
-        # 3. Iterate over mapped sheets and ingest records
-        entities_created_count = 0
-
+        # 3. Order mapped sheets by spatial dependency:
+        #    nodes -> facilities -> fleet -> orders -> edges -> emergency_resources
+        #    so every newly uploaded dataset automatically links exact coordinates & GeoJSON geom!
+        sheet_order_rank = {
+            "nodes": 0,
+            "facilities": 1,
+            "fleet": 2,
+            "orders": 3,
+            "edges": 4,
+            "emergency_resources": 5,
+            "flood_history": 6,
+        }
+        parsed_sheets = []
         for sheet_imp in batch.sheet_imports:
             if not sheet_imp.mapping_config_json:
                 continue
-
             try:
                 cfg = json.loads(sheet_imp.mapping_config_json)
                 target_type = cfg.get("target_sheet_type")
                 column_mapping = cfg.get("column_mapping", {})
             except Exception:
                 continue
-
             if not target_type or not column_mapping:
                 continue
+            parsed_sheets.append((sheet_order_rank.get(target_type, 99), target_type, column_mapping, sheet_imp))
+        parsed_sheets.sort(key=lambda item: item[0])
 
-            # Invert mapping: target_col -> src_col
+        entities_created_count = 0
+        node_coords_map: Dict[str, tuple] = {}  # node_id -> (lat, lng, elevation_m)
+        primary_depot_coords: Optional[tuple] = None
+        seen_edges = set()
+        seen_stations = set()
+
+        for _, target_type, column_mapping, sheet_imp in parsed_sheets:
             rev_map = {target: src for target, src in column_mapping.items()}
             df = load_sheet_dataframe(file_asset.storage_key, sheet_imp.sheet_name)
 
-            for _, row in df.iterrows():
+            for row_idx_i, (_, row) in enumerate(df.iterrows()):
                 def get_clean_val(col_name: str, default=None):
                     src = rev_map.get(col_name)
                     if src and src in row:
@@ -142,23 +158,38 @@ class DatasetService:
                             return val
                     return default
 
-                # Ingest by sheet type
-                if target_type == "facilities":
+                if target_type == "nodes":
+                    n_id = str(get_clean_val("node_id", "")).strip()
+                    n_lat = get_clean_val("lat", None)
+                    n_lng = get_clean_val("lng", None)
+                    n_elev = float(get_clean_val("elevation_m", 1.3))
+                    if n_id and n_lat is not None and n_lng is not None:
+                        node_coords_map[n_id] = (float(n_lat), float(n_lng), n_elev)
+                        snapshot_hasher.update(f"{n_id}|{n_lat}|{n_lng}".encode())
+
+                elif target_type == "facilities":
                     name = get_clean_val("name", "Kho Bãi")
+                    f_type = str(get_clean_val("facility_type", "WAREHOUSE"))
                     lat = float(get_clean_val("lat", 10.75))
                     lng = float(get_clean_val("lng", 106.70))
                     offset_cm = float(get_clean_val("ground_elevation_offset_cm", 0.0))
                     inv_vnd = int(float(get_clean_val("inventory_value_vnd", 0)))
+                    downtime_vnd = int(float(get_clean_val("hourly_downtime_loss_vnd", 0)))
                     fixed_p = int(float(get_clean_val("fixed_pumps", 1)))
                     mob_p = int(float(get_clean_val("mobile_pumps_capacity", 2)))
+
+                    if primary_depot_coords is None:
+                        primary_depot_coords = (lat, lng)
 
                     facility = Facility(
                         dataset_version_id=version.id,
                         name=str(name),
+                        facility_type=f_type,
                         lat=lat,
                         lng=lng,
                         ground_elevation_offset_cm=offset_cm,
                         inventory_value_vnd=inv_vnd,
+                        hourly_downtime_loss_vnd=downtime_vnd,
                         fixed_pumps=fixed_p,
                         mobile_pumps_capacity=mob_p
                     )
@@ -175,6 +206,15 @@ class DatasetService:
                     fuel = float(get_clean_val("fuel_consumption_per_100km", 11.5))
                     cost_h = int(float(get_clean_val("hourly_cost_vnd", 150000)))
 
+                    # Anchor vehicle base to this dataset's primary Facility (or first node), NEVER hardcoded Q7
+                    if primary_depot_coords is not None:
+                        v_lat, v_lng = primary_depot_coords
+                    elif node_coords_map:
+                        first_nc = next(iter(node_coords_map.values()))
+                        v_lat, v_lng = first_nc[0], first_nc[1]
+                    else:
+                        v_lat, v_lng = 10.7325, 106.7215
+
                     vehicle = FleetVehicle(
                         dataset_version_id=version.id,
                         plate_no_hash=hashed_plate,
@@ -182,19 +222,42 @@ class DatasetService:
                         max_payload_kg=payload,
                         max_wading_depth_cm=wading,
                         fuel_consumption_per_100km=fuel,
-                        hourly_cost_vnd=cost_h
+                        hourly_cost_vnd=cost_h,
+                        current_lat=v_lat,
+                        current_lng=v_lng,
                     )
                     self.db.add(vehicle)
                     entities_created_count += 1
                     snapshot_hasher.update(f"{hashed_plate}|{wading}|{payload}".encode())
 
                 elif target_type == "orders":
-                    dest_node = str(get_clean_val("destination_node", "NODE_01"))
+                    dest_node = str(get_clean_val("destination_node", "NODE_01")).strip()
                     raw_customer = get_clean_val("customer_name", "Khách Hàng")
                     cust_code = anonymize_customer(raw_customer)
                     order_val = int(float(get_clean_val("order_value_vnd", 10000000)))
                     deadline = float(get_clean_val("deadline_hour", 17.0))
                     penalty = int(float(get_clean_val("sla_penalty_rate_vnd_per_hour", 500000)))
+                    priority_val = str(get_clean_val("priority", "NORMAL")).upper()
+                    if priority_val not in ("CRITICAL", "HIGH", "NORMAL"):
+                        priority_val = "NORMAL"
+                    weight_val = float(get_clean_val("weight_kg", 350.0))
+                    tw_start = float(get_clean_val("time_window_start_hour", max(6.5, deadline - 2.5)))
+                    tw_end = max(tw_start + 1.0, deadline)
+
+                    # Resolve true delivery coordinates from explicit order columns -> nodes sheet -> depot offset
+                    exp_lat = get_clean_val("delivery_lat", None)
+                    exp_lng = get_clean_val("delivery_lng", None)
+                    if exp_lat is not None and exp_lng is not None:
+                        d_lat, d_lng = float(exp_lat), float(exp_lng)
+                    elif dest_node in node_coords_map:
+                        d_lat, d_lng = node_coords_map[dest_node][0], node_coords_map[dest_node][1]
+                    elif primary_depot_coords is not None:
+                        # Spread deterministically ~2km around primary depot if neither lat/lng nor node matched
+                        angle = (row_idx_i + 1) * 1.15
+                        d_lat = round(primary_depot_coords[0] + 0.018 * (0.6 if row_idx_i % 2 == 0 else -0.6) * ((row_idx_i % 3) + 1) * 0.5, 5)
+                        d_lng = round(primary_depot_coords[1] + 0.018 * (0.7 if row_idx_i % 3 == 0 else -0.5) * (1.0 + (angle % 1.0) * 0.4), 5)
+                    else:
+                        d_lat, d_lng = 10.7350, 106.7250
 
                     order = LogisticsOrder(
                         dataset_version_id=version.id,
@@ -202,39 +265,64 @@ class DatasetService:
                         customer_node_code=cust_code,
                         order_value_vnd=order_val,
                         deadline_hour=deadline,
-                        sla_penalty_rate_vnd_per_hour=penalty
+                        sla_penalty_rate_vnd_per_hour=penalty,
+                        priority=priority_val,
+                        weight_kg=weight_val,
+                        time_window_start_hour=tw_start,
+                        time_window_end_hour=tw_end,
+                        delivery_lat=d_lat,
+                        delivery_lng=d_lng,
                     )
                     self.db.add(order)
                     entities_created_count += 1
-                    snapshot_hasher.update(f"{dest_node}|{cust_code}|{order_val}|{deadline}".encode())
+                    snapshot_hasher.update(f"{dest_node}|{cust_code}|{order_val}|{deadline}|{d_lat}|{d_lng}".encode())
 
                 elif target_type == "edges":
-                    from_n = str(get_clean_val("from_node", "N1"))
-                    to_n = str(get_clean_val("to_node", "N2"))
+                    from_n = str(get_clean_val("from_node", "N1")).strip()
+                    to_n = str(get_clean_val("to_node", "N2")).strip()
+                    if (from_n, to_n) in seen_edges:
+                        continue
+                    seen_edges.add((from_n, to_n))
                     dist = float(get_clean_val("distance_km", 1.0))
                     elev = float(get_clean_val("elevation_m", 1.5))
                     spd = int(float(get_clean_val("speed_limit_kmh", 40)))
 
+                    geom_str = None
+                    if from_n in node_coords_map and to_n in node_coords_map:
+                        f_lat, f_lng, _ = node_coords_map[from_n]
+                        t_lat, t_lng, _ = node_coords_map[to_n]
+                        geom_str = json.dumps({
+                            "type": "LineString",
+                            "coordinates": [[f_lng, f_lat], [t_lng, t_lat]],
+                        })
+
                     edge = RoadSegment(
+                        dataset_version_id=version.id,
                         from_node=from_n,
                         to_node=to_n,
                         distance_km=dist,
                         elevation_m=elev,
-                        speed_limit_kmh=spd
+                        speed_limit_kmh=spd,
+                        geom=geom_str,
                     )
                     self.db.add(edge)
                     entities_created_count += 1
                     snapshot_hasher.update(f"{from_n}|{to_n}|{dist}".encode())
 
                 elif target_type == "emergency_resources":
-                    st_name = str(get_clean_val("name", "Trạm Cứu Hộ"))
-                    lat = float(get_clean_val("lat", 10.75))
-                    lng = float(get_clean_val("lng", 106.70))
+                    st_name = str(get_clean_val("name", "Trạm Cứu Hộ")).strip()
+                    lat = float(get_clean_val("lat", primary_depot_coords[0] if primary_depot_coords else 10.75))
+                    lng = float(get_clean_val("lng", primary_depot_coords[1] if primary_depot_coords else 106.70))
+                    st_key = (st_name, round(lat, 3), round(lng, 3))
+                    if st_key in seen_stations:
+                        continue
+                    seen_stations.add(st_key)
                     tow = int(float(get_clean_val("tow_trucks_count", 2)))
                     pump = int(float(get_clean_val("mobile_pumps_count", 3)))
                     team = int(float(get_clean_val("response_teams_count", 6)))
 
                     station = EmergencyStation(
+                        dataset_version_id=version.id,
                         name=st_name,
                         lat=lat,
                         lng=lng,
@@ -258,6 +346,27 @@ class DatasetService:
         self.db.commit()
         self.db.refresh(version)
         self.db.refresh(dataset)
+
+        # 5. Auto-hydrate Real OpenStreetMap Arterial Road Graph when uploaded dataset lacks a rich road mesh
+        #    (Safe no-op during offline/pytest runs; executes automatically on live Data Center uploads!)
+        try:
+            existing_seg_cnt = (
+                self.db.query(RoadSegment)
+                .filter(RoadSegment.dataset_version_id == version.id)
+                .count()
+            )
+            if existing_seg_cnt < 25:
+                from app.services.road_network.osm_network_service import OsmRoadNetworkService
+
+                OsmRoadNetworkService(self.db).hydrate_dataset_osm_network(
+                    dataset_version_id=version.id,
+                    replace_existing=(existing_seg_cnt == 0),
+                    max_pairs=28,
+                    max_segments=420,
+                )
+        except Exception:
+            pass
+
         return version
 
     def list_datasets(self) -> List[DatasetDetailResponse]:

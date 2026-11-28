@@ -150,16 +150,18 @@ class DatasetVersion(Base):
 # ==============================================================================
 
 class Facility(Base):
-    """Warehouse / logistics depot profile and inventory exposure values."""
+    """Warehouse / factory / EPZ logistics depot profile and inventory/downtime exposure values."""
     __tablename__ = "facilities"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
     name = Column(String(128), nullable=False)
+    facility_type = Column(String(32), default="WAREHOUSE", nullable=False)  # WAREHOUSE, FACTORY, EPZ_HUB, PORT_DEPOT
     lat = Column(Float, nullable=False)
     lng = Column(Float, nullable=False)
     ground_elevation_offset_cm = Column(Float, default=0.0, nullable=False)
     inventory_value_vnd = Column(BigInteger, nullable=False)
+    hourly_downtime_loss_vnd = Column(BigInteger, default=0, nullable=False)
     fixed_pumps = Column(Integer, default=1, nullable=False)
     mobile_pumps_capacity = Column(Integer, default=2, nullable=False)
 
@@ -172,12 +174,17 @@ class RoadSegment(Base):
     __tablename__ = "road_segments"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True, index=True)
     from_node = Column(String(64), nullable=False)
     to_node = Column(String(64), nullable=False)
     distance_km = Column(Float, nullable=False)
     elevation_m = Column(Float, nullable=False)
     speed_limit_kmh = Column(Integer, default=40, nullable=False)
-    geom = Column(Text, nullable=True)  # LineString coordinates (GeoJSON / WKT)
+    road_name = Column(String(128), nullable=True)
+    highway_type = Column(String(32), nullable=True)
+    oneway = Column(Boolean, default=False, nullable=False)
+    source = Column(String(32), default="MANUAL", nullable=False)  # OSM_REAL, EXCEL_IMPORT, MANUAL
+    geom = Column(Text, nullable=True)  # Multi-vertex GeoJSON LineString coordinates
 
     # Relationships
     flood_predictions = relationship("FloodPrediction", back_populates="road_segment")
@@ -235,6 +242,7 @@ class EmergencyStation(Base):
     __tablename__ = "emergency_stations"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True, index=True)
     name = Column(String(128), nullable=False)
     lat = Column(Float, nullable=False)
     lng = Column(Float, nullable=False)
@@ -256,6 +264,7 @@ class Scenario(Base):
     name = Column(String(128), nullable=False)
     rainfall_accum_3h_mm = Column(Float, default=85.0, nullable=False)
     peak_tide_level_m = Column(Float, default=1.68, nullable=False)
+    peak_flood_hour = Column(Float, default=17.0, nullable=False)
     mitigation_budget_cap_vnd = Column(Integer, default=10000000, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
@@ -362,6 +371,7 @@ class DispatchPlan(Base):
     planned_departure = Column(String(16), nullable=False)
     dispatch_strategy = Column(String(32), nullable=False)  # PRE_DISPATCH, HOLD_AND_WAIT, DYNAMIC_REROUTE
     route_path_json = Column(Text, nullable=False)
+    route_geometry_json = Column(Text, nullable=True)  # Exact Flood-Aware OSM polyline [[lat, lng], ...]
 
     __table_args__ = (
         Index("idx_dispatch_plans_run", "run_id"),
@@ -393,6 +403,51 @@ class EconomicLedger(Base):
 
     # Relationships
     optimization_run = relationship("OptimizationRun", back_populates="economic_ledger")
+
+
+# ==============================================================================
+# F08: FIELD SOS & AI RESCUE INCIDENTS
+# ==============================================================================
+
+class SosIncident(Base):
+    """Field SOS emergency incident reported by citizens, KCX workers, or fleet drivers."""
+    __tablename__ = "sos_incidents"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    incident_code = Column(String(24), unique=True, nullable=False, index=True)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True, index=True)
+    incident_category = Column(String(32), default="CITIZEN_RESCUE", nullable=False)  # CITIZEN_RESCUE, FLEET_STALL, FLOOD_HAZARD
+    reporter_name = Column(String(128), nullable=False)
+    reporter_phone = Column(String(32), nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    address_hint = Column(String(256), nullable=True)
+    people_count = Column(Integer, default=1, nullable=False)
+    has_vulnerable = Column(Boolean, default=False, nullable=False)  # Trẻ em / Người già / Cần y tế
+    reported_depth_cm = Column(Float, default=0.0, nullable=False)
+    predicted_depth_cm = Column(Float, default=0.0, nullable=False)
+    description = Column(Text, nullable=True)
+    media_url = Column(String(512), nullable=True)
+    priority_score = Column(Integer, default=50, nullable=False)
+    severity_level = Column(String(24), default="HIGH", nullable=False)  # CRITICAL, HIGH, MEDIUM
+    ai_triage_note = Column(Text, nullable=True)
+    status = Column(String(24), default="PENDING", nullable=False, index=True)  # PENDING, DISPATCHED, RESOLVED
+    suggested_station_id = Column(String(36), ForeignKey("emergency_stations.id", ondelete="SET NULL"), nullable=True)
+    assigned_station_id = Column(String(36), ForeignKey("emergency_stations.id", ondelete="SET NULL"), nullable=True)
+    assigned_unit_type = Column(String(32), default="RESPONSE_TEAM", nullable=False)  # RESPONSE_TEAM, TOW_TRUCK, MOBILE_PUMP
+    eta_minutes = Column(Float, nullable=True)
+    route_distance_km = Column(Float, nullable=True)
+    route_geometry_json = Column(Text, nullable=True)  # [[lat, lng], ...] flood-aware rescue polyline
+    route_street_summary = Column(String(256), nullable=True)
+    dispatched_by = Column(String(64), nullable=True)
+    dispatch_note = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    dispatched_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_sos_dataset_status", "dataset_version_id", "status"),
+    )
 
 
 # ==============================================================================

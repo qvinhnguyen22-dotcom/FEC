@@ -24,12 +24,12 @@ from app.schemas.data_center import (
 from app.services.column_mapper import TARGET_SHEET_SCHEMAS
 
 
-# HCMC & Southern Vietnam Bounding Box (Lat: 10.0 - 11.5, Lng: 106.0 - 107.5)
+# Vietnam-wide Operational Spatial Bounding Box (supports HCMC, Mekong Delta, Dong Nai, Binh Duong, Da Nang, Hai Phong...)
 HCMC_BBOX = {
-    "min_lat": 10.0,
-    "max_lat": 11.5,
-    "min_lng": 106.0,
-    "max_lng": 107.5
+    "min_lat": 8.5,
+    "max_lat": 23.5,
+    "min_lng": 102.0,
+    "max_lng": 110.0
 }
 
 
