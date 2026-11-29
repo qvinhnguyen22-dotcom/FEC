@@ -96,6 +96,47 @@ flowchart LR
 - **Cấp 1 — Báo cáo Kinh tế Vi mô Độc lập (`/enterprise`):** Cách ly tuyệt đối theo từng `tenant_id`. Biển số xe và thông tin nhạy cảm được băm ẩn danh **`SHA-256`**. Xuất HTML/PDF in kiểm toán & CSV riêng cho CFO và Hãng Bảo hiểm.
 - **Cấp 2 — Báo cáo Kinh tế Vĩ mô Hợp nhất (`/dashboard`):** Chỉ tổng hợp các chỉ tiêu toàn cụm ($\Sigma\text{TEEL}$, $\Sigma\text{NEB}$, $\Sigma\text{ROI}$, GMV, MRR, Quỹ CSR `2%`) phục vụ điều hành liên vùng và hợp tác B2G.
 
+### 2.3. Ảnh Chụp Giao Diện Thực Tế Hệ Sinh Thái 4 Cổng (`LIVE FEC 3.0`)
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>1. Trung Tâm Chỉ Huy AI (<code>/dashboard</code>)</strong><br/>
+      <img src="docs/screenshots/01_dashboard_command.png" alt="Trung Tâm Chỉ Huy AI FEC 3.0" width="100%"/><br/>
+      <sub><em>Bản đồ vệ tinh GIS ngập LightGBM, biểu đồ hạch toán TEEL/NEB, phân bổ bơm SCIP MILP & điều khiển kịch bản LIVE/What-If.</em></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>2. Sổ Cái Kinh Tế & Hoa Hồng Nghịch Chu Kỳ (<code>/dashboard</code> • F08)</strong><br/>
+      <img src="docs/screenshots/02_dashboard_revenue_ledger.png" alt="Sổ cái Kinh tế Sàn Cứu hộ FEC 3.0" width="100%"/><br/>
+      <sub><em>Theo dõi quân số trạm cứu hộ trực tuyến, GMV, Blended Take-Rate nghịch chu kỳ (8%–15%), chi trả đối tác 85%–92% & Quỹ CSR.</em></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>3. Cổng Doanh Nghiệp & Nhà Máy B2B (<code>/enterprise</code>)</strong><br/>
+      <img src="docs/screenshots/03_enterprise_b2b.png" alt="Cổng Doanh Nghiệp B2B FEC 3.0" width="100%"/><br/>
+      <sub><em>Giao diện cách ly từng doanh nghiệp (Nidec ULTRA): NEB +578,6tr (ROI 135,7x), Chứng chỉ Bảo hiểm SHA-256 (-330tr/năm), Mutual-Aid & bản đồ tuyến né ngập.</em></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>4. Bàn Điều Hành Đội Cứu Hộ Tuyến Đầu (<code>/rescue</code>)</strong><br/>
+      <img src="docs/screenshots/04_rescue_dispatch_console.png" alt="Bàn Điều Hành Đội Cứu Hộ FEC 3.0" width="100%"/><br/>
+      <sub><em>Trạm Cứu Hộ Liên Hợp Nam Sài Gòn (Q7) nhận nhiệm vụ trực tuyến kiểu Grab Driver, hiển thị minh bạch thù lao thực nhận 85%–92% + CSR.</em></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>5. Cổng Cứu Hộ Di Động Người Dân (<code>/sos</code>)</strong><br/>
+      <img src="docs/screenshots/05_sos_mobile_portal.png" alt="Cổng Người Dân Di Động SOS FEC 3.0" width="100%"/><br/>
+      <sub><em>Phân tách rạch ròi Cứu sinh mạng 0đ ưu tiên #1 khỏi Cứu hộ tài sản/xe cộ, tích hợp gói Rescue Pass & bản đồ định vị hiện trường.</em></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>6. Định Giá Cứu Hộ Minh Bạch Theo Đồ Thị OSM (<code>/sos</code>)</strong><br/>
+      <img src="docs/screenshots/06_sos_transparent_quote.png" alt="Báo Giá Cứu Hộ Minh Bạch OSM FEC 3.0" width="100%"/><br/>
+      <sub><em>Báo giá công khai trước khi đặt theo đúng quãng đường né ngập OSM, ETA dự kiến và phân chia rõ 88% Đối tác / 12% Phí sàn.</em></sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## 3. Ba Trụ Cột Kinh Tế Học Cơ Chế (*Mechanism Design Core*)
