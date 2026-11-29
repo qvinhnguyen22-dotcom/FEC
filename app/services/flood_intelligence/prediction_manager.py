@@ -142,7 +142,13 @@ class FloodPredictionManager:
             FloodSeverity.RED_CRITICAL.value: 0,
         }
 
-        # 3. Predict per horizon
+        # 3. Predict per horizon (replace any stale persisted rows for the same scenario_id + horizon)
+        if req.scenario_id and req.horizons_min:
+            db.query(FloodPrediction).filter(
+                FloodPrediction.scenario_id == req.scenario_id,
+                FloodPrediction.horizon_min.in_(req.horizons_min),
+            ).delete(synchronize_session=False)
+
         for horizon in req.horizons_min:
             if isinstance(provider, LightGBMModelProvider) and segment_coords:
                 depth_dict = provider.predict_flood_depths(

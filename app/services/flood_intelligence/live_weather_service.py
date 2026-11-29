@@ -30,6 +30,8 @@ CLUSTER_LOCATIONS: Dict[str, Tuple[float, float, str]] = {
     "Q7_NAM_SAIGON": (10.7420, 106.7250, "Cụm 1: Nam Sài Gòn (Quận 7 / KCX Tân Thuận)"),
     "THU_DUC_KHU_DONG": (10.8380, 106.7850, "Cụm 2: Khu Đông (TP. Thủ Đức / KCX Linh Trung)"),
     "BINH_TAN_KHU_TAY": (10.7680, 106.6010, "Cụm 3: Khu Tây (Bình Tân / KCN Tân Tạo)"),
+    "CAN_THO_DBSCL": (10.0452, 105.7469, "Cụm 4: ĐBSCL - TP. Cần Thơ (Cảng Cái Cui / KCN Trà Nóc)"),
+    "DA_NANG_MIEN_TRUNG": (16.0544, 108.2022, "Cụm 5: Miền Trung - TP. Đà Nẵng (Cảng Tiên Sa / KCN Hòa Khánh)"),
     "HCMC_ALL": (10.7769, 106.7009, "Toàn TP. Hồ Chí Minh"),
 }
 
@@ -67,11 +69,15 @@ def describe_wmo_weather_code_vi(code: Optional[int]) -> str:
     return f"Thời tiết mã WMO {code}"
 
 
-def compute_astronomical_tide_features(dt: Optional[datetime] = None) -> Dict[str, Any]:
+def compute_astronomical_tide_features(
+    dt: Optional[datetime] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+) -> Dict[str, Any]:
     """
-    Compute deterministic astronomical lunar & seasonal tidal proxy for Saigon River
-    (Phú An / Nhà Bè). Uses the exact synodic lunar month (29.530588853 days) and
-    seasonal harmonic used to train LightGBM in ml/train_flood_model.py.
+    Compute deterministic astronomical lunar & seasonal tidal proxy scoped to regional
+    hydrological stations (Phú An for HCMC, Cần Thơ / Sông Hậu for Mekong Delta,
+    Sơn Trà / Sông Hàn for Da Nang Central Coast).
     """
     if dt is None:
         dt = datetime.now(HCMC_TZ)
@@ -88,15 +94,23 @@ def compute_astronomical_tide_features(dt: Optional[datetime] = None) -> Dict[st
     day_of_year = dt_naive.timetuple().tm_yday
     seasonal_harmonic = math.cos(2.0 * math.pi * (day_of_year - 305.0) / 365.25)
 
-    # Chart datum tide proxy at Phú An: mean ~1.32m +/- 0.22m spring-neap +/- 0.18m seasonal
-    tide_proxy_m = round(1.32 + 0.22 * spring_alignment + 0.18 * seasonal_harmonic, 2)
+    # Regional tide station selection & realistic datum parameters
+    if lat is not None and float(lat) >= 15.0:
+        station_ref = "Trạm Sơn Trà – Sông Hàn, Đà Nẵng (Ước lượng Thiên văn)"
+        tide_proxy_m = round(0.95 + 0.24 * spring_alignment + 0.16 * seasonal_harmonic, 2)
+    elif lng is not None and float(lng) <= 106.1:
+        station_ref = "Trạm Cần Thơ – Sông Hậu (Ước lượng Thiên văn)"
+        tide_proxy_m = round(1.48 + 0.24 * spring_alignment + 0.20 * seasonal_harmonic, 2)
+    else:
+        station_ref = "Trạm Phú An – Sông Sài Gòn (Ước lượng Thiên văn)"
+        tide_proxy_m = round(1.32 + 0.22 * spring_alignment + 0.18 * seasonal_harmonic, 2)
 
     month = dt_naive.month
     is_monsoon = 1.0 if month in (6, 7, 8, 9, 10, 11) else 0.0
 
     if tide_proxy_m >= 1.55:
         phase_vi = "Kỳ triều cường cao (Rằm/Đầu tháng)"
-    elif tide_proxy_m >= 1.30:
+    elif tide_proxy_m >= 1.25:
         phase_vi = "Kỳ triều trung bình"
     else:
         phase_vi = "Kỳ triều kém (An toàn)"
@@ -107,7 +121,7 @@ def compute_astronomical_tide_features(dt: Optional[datetime] = None) -> Dict[st
         "spring_tide_alignment": round(spring_alignment, 4),
         "is_monsoon_season": bool(is_monsoon),
         "tide_phase_vi": phase_vi,
-        "station_reference": "Trạm Phú An (Ước lượng Thiên văn)",
+        "station_reference": station_ref,
         "provenance": "[ASTRONOMICAL_TIDE_PROXY]",
     }
 
@@ -229,7 +243,7 @@ def fetch_live_weather(
     except (TypeError, ValueError):
         weather_code_int = None
 
-    tide_info = compute_astronomical_tide_features(now_hcmc)
+    tide_info = compute_astronomical_tide_features(now_hcmc, lat=lat, lng=lng)
 
     payload: Dict[str, Any] = {
         "mode": "LIVE",

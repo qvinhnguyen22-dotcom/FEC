@@ -23,10 +23,15 @@ dist/
 
 # Databases & local state
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 test_fec.db
 fec_local.db
+
+# Office temporary lock files
+~$*
 
 # Storage & Uploads
 storage/uploads/*

@@ -48,6 +48,8 @@ class User(Base):
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(128), nullable=False)
     role = Column(String(32), nullable=False, default="ROLE_DISPATCHER")
+    tenant_id = Column(String(36), nullable=True, index=True)
+    station_name = Column(String(128), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
@@ -78,6 +80,7 @@ class ImportBatch(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     file_asset_id = Column(String(36), ForeignKey("file_assets.id", ondelete="CASCADE"), nullable=False)
+    tenant_id = Column(String(36), nullable=True, index=True)
     status = Column(String(32), default="PROCESSING", nullable=False)
     total_files = Column(Integer, default=1, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
@@ -155,6 +158,7 @@ class Facility(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
+    tenant_id = Column(String(36), nullable=True, index=True)
     name = Column(String(128), nullable=False)
     facility_type = Column(String(32), default="WAREHOUSE", nullable=False)  # WAREHOUSE, FACTORY, EPZ_HUB, PORT_DEPOT
     lat = Column(Float, nullable=False)
@@ -197,6 +201,7 @@ class FleetVehicle(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
+    tenant_id = Column(String(36), nullable=True, index=True)
     plate_no_hash = Column(String(64), nullable=False)
     vehicle_type = Column(String(32), default="LIGHT_TRUCK", nullable=False)
     max_payload_kg = Column(Float, default=1500.0, nullable=False)
@@ -219,6 +224,7 @@ class LogisticsOrder(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="CASCADE"), nullable=False)
+    tenant_id = Column(String(36), nullable=True, index=True)
     destination_node = Column(String(64), nullable=False)
     customer_node_code = Column(String(64), nullable=False)
     order_value_vnd = Column(BigInteger, nullable=False)
@@ -238,11 +244,13 @@ class LogisticsOrder(Base):
 
 
 class EmergencyStation(Base):
-    """Emergency rescue station inventory (tow trucks, high-capacity mobile pumps)."""
+    """Emergency rescue station inventory (tow trucks, high-capacity mobile pumps, or B2B Mutual-Aid)."""
     __tablename__ = "emergency_stations"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True, index=True)
+    partner_tenant_id = Column(String(36), nullable=True, index=True)
+    station_kind = Column(String(24), default="PUBLIC_PARTNER", nullable=False)  # PUBLIC_PARTNER, MUTUAL_AID_B2B
     name = Column(String(128), nullable=False)
     lat = Column(Float, nullable=False)
     lng = Column(Float, nullable=False)
@@ -266,6 +274,7 @@ class Scenario(Base):
     peak_tide_level_m = Column(Float, default=1.68, nullable=False)
     peak_flood_hour = Column(Float, default=17.0, nullable=False)
     mitigation_budget_cap_vnd = Column(Integer, default=10000000, nullable=False)
+    command_directive_json = Column(Text, nullable=True)  # Active Command Center AI Copilot directive synced to /enterprise
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships
@@ -441,6 +450,17 @@ class SosIncident(Base):
     route_street_summary = Column(String(256), nullable=True)
     dispatched_by = Column(String(64), nullable=True)
     dispatch_note = Column(Text, nullable=True)
+    requester_tier = Column(String(24), default="FREE", nullable=False)
+    tenant_id = Column(String(36), nullable=True, index=True)
+    vehicle_subtype = Column(String(24), default="CAR_OR_TRUCK", nullable=False)
+    gross_reference_fare_vnd = Column(Integer, default=0, nullable=False)
+    tier_discount_vnd = Column(Integer, default=0, nullable=False)
+    final_user_price_vnd = Column(Integer, default=0, nullable=False)
+    platform_take_rate_pct = Column(Float, default=0.0, nullable=False)
+    platform_commission_vnd = Column(Integer, default=0, nullable=False)
+    rescuer_payout_vnd = Column(Integer, default=0, nullable=False)
+    csr_subsidy_vnd = Column(Integer, default=0, nullable=False)
+    pricing_regime = Column(String(32), default="HUMANITARIAN_ZERO_FEE", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     dispatched_at = Column(DateTime(timezone=True), nullable=True)
     resolved_at = Column(DateTime(timezone=True), nullable=True)
@@ -448,6 +468,97 @@ class SosIncident(Base):
     __table_args__ = (
         Index("idx_sos_dataset_status", "dataset_version_id", "status"),
     )
+
+
+# ==============================================================================
+# FEC 3.0: MULTI-TENANT ENTERPRISE SaaS, CONSUMER PASS & HYBRID MESSAGING
+# ==============================================================================
+
+class EnterpriseTenant(Base):
+    """Enterprise Logistics & Manufacturing Factory Tenant Registry (FEC 3.0 B2B SaaS + Mutual-Aid)."""
+    __tablename__ = "enterprise_tenants"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    tenant_code = Column(String(32), unique=True, nullable=False, index=True)
+    company_name = Column(String(160), nullable=False)
+    business_type = Column(String(32), default="LOGISTICS", nullable=False)  # LOGISTICS, FACTORY, HYBRID
+    tax_code = Column(String(32), default="0318001234", nullable=False)
+    contact_person = Column(String(128), default="Giám đốc Vận hành", nullable=False)
+    contact_phone = Column(String(32), default="0909123456", nullable=False)
+    dataset_version_id = Column(String(36), ForeignKey("dataset_versions.id", ondelete="SET NULL"), nullable=True, index=True)
+    subscription_tier = Column(String(24), default="ENT_PRO", nullable=False)  # ENT_PLUS, ENT_PRO, ENT_ULTRA
+    monthly_fee_vnd = Column(Integer, default=11900000, nullable=False)
+    b2b_vouchers_remaining = Column(Integer, default=0, nullable=False)
+    mutual_aid_enabled = Column(Boolean, default=False, nullable=False)
+    shared_pumps_count = Column(Integer, default=0, nullable=False)
+    shared_tow_trucks_count = Column(Integer, default=0, nullable=False)
+    mutual_aid_earned_vnd = Column(BigInteger, default=0, nullable=False)
+    annual_insurance_premium_vnd = Column(BigInteger, default=850000000, nullable=False)
+    b2b2c_seats_included = Column(Integer, default=50, nullable=False)
+    conversation_status = Column(String(24), default="OPEN", nullable=False)  # OPEN, IN_PROGRESS, RESOLVED
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class ConsumerMembership(Base):
+    """B2C Citizen, KCX Worker, Driver & Shop-Owner Rescue Pass (FREE / PLUS / PRO / ULTRA)."""
+    __tablename__ = "consumer_memberships"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    phone_number = Column(String(32), unique=True, nullable=False, index=True)
+    member_name = Column(String(128), default="Người dùng FEC", nullable=False)
+    vehicle_subtype = Column(String(24), default="CAR", nullable=False)  # MOTORBIKE, CAR, LIGHT_TRUCK, HOME_SHOP
+    tier = Column(String(24), default="FREE", nullable=False)  # FREE, PLUS, PRO, ULTRA
+    monthly_fee_vnd = Column(Integer, default=0, nullable=False)
+    vouchers_remaining = Column(Integer, default=0, nullable=False)
+    sponsor_tenant_id = Column(String(36), nullable=True, index=True)  # B2B2C enterprise benefit sponsor
+    updated_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class PlatformMessage(Base):
+    """Two-way Live Messaging Thread linking Enterprises/Citizens with AI Copilot & Human Command Center."""
+    __tablename__ = "platform_messages"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    channel_type = Column(String(32), default="ENTERPRISE_SUPPORT", nullable=False, index=True)  # ENTERPRISE_SUPPORT, SOS_RESCUE_CHAT
+    tenant_id = Column(String(36), nullable=True, index=True)
+    incident_code = Column(String(24), nullable=True, index=True)
+    sender_role = Column(String(32), nullable=False)  # ENTERPRISE, CITIZEN, AI_SYSTEM, COMMAND_CENTER
+    sender_name = Column(String(128), nullable=False)
+    message_text = Column(Text, nullable=False)
+    metadata_json = Column(Text, nullable=True)
+    is_read_by_command = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_platform_msg_created", created_at.asc()),
+    )
+
+
+class EnterpriseException(Base):
+    """Operational field exception escalated by an Enterprise/Factory to the Central Command Center."""
+    __tablename__ = "enterprise_exceptions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    exception_code = Column(String(24), unique=True, nullable=False, index=True)
+    tenant_id = Column(String(36), ForeignKey("enterprise_tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    exception_type = Column(String(40), default="FLOOD_SURGE_AT_FACILITY", nullable=False)
+    severity = Column(String(20), default="HIGH", nullable=False)  # CRITICAL, HIGH, MEDIUM
+    location_label = Column(String(160), nullable=False)
+    reported_depth_cm = Column(Float, default=35.0, nullable=False)
+    description = Column(Text, nullable=False)
+    status = Column(String(32), default="OPEN", nullable=False, index=True)  # OPEN, RESOLVED_REDISPATCHED
+    billing_mode = Column(String(32), default="INCLUDED_SLA", nullable=False)  # INCLUDED_VIP_SLA, INCLUDED_SLA, PAY_PER_USE
+    exception_fee_vnd = Column(Integer, default=0, nullable=False)
+    sla_target_minutes = Column(Integer, default=15, nullable=False)
+    extra_pumps_granted = Column(Integer, default=0, nullable=False)
+    dispatch_override_mode = Column(String(32), nullable=True)  # GRANT_EXTRA_PUMPS, DYNAMIC_SAFE_REROUTE, HOLD_AND_PROTECT
+    command_resolution_note = Column(Text, nullable=True)
+    ai_proposal_json = Column(Text, nullable=True)
+    ai_analysis_summary = Column(Text, nullable=True)
+    resolved_by = Column(String(64), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
 
 
 # ==============================================================================

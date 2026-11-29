@@ -134,6 +134,9 @@ async def submit_sos_report(
                 description=str(form.get("description") or ""),
                 dataset_version_id=str(form.get("dataset_version_id") or "") or None,
                 media_url=media_url,
+                requester_tier=str(form.get("requester_tier") or "") or None,
+                vehicle_subtype=str(form.get("vehicle_subtype") or "CAR_OR_TRUCK"),
+                tenant_id=str(form.get("tenant_id") or "") or None,
             )
         except Exception as exc:
             raise HTTPException(
@@ -151,6 +154,143 @@ async def submit_sos_report(
         "message": f"Đã tiếp nhận tín hiệu khẩn cấp {item.incident_code}. Trung tâm cứu hộ đang xử lý!",
         "data": item,
     }
+
+
+@router.get(
+    "/geocode",
+    summary="Tìm kiếm địa chỉ / địa điểm cứu hộ tại Việt Nam (OpenStreetMap Nominatim + Mốc nội bộ FEC)",
+)
+def geocode_sos_location(
+    q: str = Query(..., min_length=2, max_length=200),
+    limit: int = Query(default=6, ge=1, le=10),
+    db: Session = Depends(get_db),
+):
+    import httpx
+    from sqlalchemy import select
+    from app.models.schema import EmergencyStation, Facility
+
+    query = q.strip()
+    results = []
+    seen = set()
+
+    # 1. Fast local DB landmarks (instant 2ms even offline)
+    q_low = query.lower()
+    for fac in db.scalars(select(Facility)).all():
+        if q_low in (fac.name or "").lower():
+            key = (round(float(fac.lat), 4), round(float(fac.lng), 4))
+            if key not in seen:
+                seen.add(key)
+                results.append(
+                    {
+                        "label": fac.name,
+                        "sublabel": f"Cơ sở / KCN FEC • ({fac.lat:.4f}, {fac.lng:.4f})",
+                        "lat": float(fac.lat),
+                        "lng": float(fac.lng),
+                        "source": "FEC_LANDMARK",
+                    }
+                )
+    for st in db.scalars(select(EmergencyStation)).all():
+        if q_low in (st.name or "").lower():
+            key = (round(float(st.lat), 4), round(float(st.lng), 4))
+            if key not in seen:
+                seen.add(key)
+                results.append(
+                    {
+                        "label": st.name,
+                        "sublabel": f"Trạm Cứu Hộ • ({st.lat:.4f}, {st.lng:.4f})",
+                        "lat": float(st.lat),
+                        "lng": float(st.lng),
+                        "source": "FEC_STATION",
+                    }
+                )
+
+    # 2. Live OpenStreetMap Nominatim Vietnam Geocoding (Google Maps-style street/address search)
+    try:
+        with httpx.Client(timeout=4.5, headers={"User-Agent": "FEC-Flood-Economic-Commander/3.0 (rescue@fec.vn)"}) as client:
+            resp = client.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={
+                    "q": query,
+                    "format": "json",
+                    "addressdetails": 1,
+                    "countrycodes": "vn",
+                    "accept-language": "vi",
+                    "limit": limit,
+                },
+            )
+            if resp.status_code == 200:
+                for item in resp.json():
+                    lat_v = float(item["lat"])
+                    lng_v = float(item["lon"])
+                    key = (round(lat_v, 4), round(lng_v, 4))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    disp = str(item.get("display_name") or query)
+                    parts = [p.strip() for p in disp.split(",") if p.strip()]
+                    short_title = ", ".join(parts[:2]) if len(parts) >= 2 else disp
+                    sub = ", ".join(parts[2:5]) if len(parts) > 2 else "Việt Nam"
+                    results.append(
+                        {
+                            "label": short_title,
+                            "sublabel": sub,
+                            "lat": lat_v,
+                            "lng": lng_v,
+                            "source": "OSM_NOMINATIM",
+                        }
+                    )
+    except Exception:
+        pass
+
+    return {"status": "SUCCESS", "query": query, "results": results[:limit]}
+
+
+@router.get(
+    "/reverse-geocode",
+    summary="Dịch ngược tọa độ ghim bản đồ (lat, lng) thành địa chỉ tiếng Việt",
+)
+def reverse_geocode_sos_location(
+    lat: float = Query(...),
+    lng: float = Query(...),
+    db: Session = Depends(get_db),
+):
+    import httpx
+    from sqlalchemy import select
+    from app.models.schema import Facility
+    from app.services.flood_intelligence.hydrology_utils import haversine_km
+
+    # 1. Try live OpenStreetMap Nominatim reverse geocoding
+    try:
+        with httpx.Client(timeout=4.0, headers={"User-Agent": "FEC-Flood-Economic-Commander/3.0 (rescue@fec.vn)"}) as client:
+            resp = client.get(
+                "https://nominatim.openstreetmap.org/reverse",
+                params={
+                    "lat": lat,
+                    "lon": lng,
+                    "format": "json",
+                    "accept-language": "vi",
+                    "zoom": 17,
+                },
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                disp = str(data.get("display_name") or "").strip()
+                if disp:
+                    parts = [p.strip() for p in disp.split(",") if p.strip()]
+                    clean_addr = ", ".join(parts[:4])
+                    return {"status": "SUCCESS", "address": clean_addr, "source": "OSM_NOMINATIM"}
+    except Exception:
+        pass
+
+    # 2. Deterministic offline fallback using nearest FEC facility
+    best_name = f"Tọa độ ({lat:.5f}, {lng:.5f})"
+    best_d = 999.0
+    for fac in db.scalars(select(Facility)).all():
+        d = haversine_km(lat, lng, float(fac.lat), float(fac.lng))
+        if d < best_d:
+            best_d = d
+            best_name = f"Gần {fac.name} (~{d:.1f} km)"
+    return {"status": "SUCCESS", "address": best_name, "source": "FEC_NEAREST_LANDMARK"}
 
 
 @router.get(

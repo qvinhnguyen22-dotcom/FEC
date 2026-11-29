@@ -15,6 +15,10 @@ from app.api.v1.scenarios import router as scenarios_router
 from app.api.v1.governance import router as governance_router
 from app.api.v1.reports import router as reports_router
 from app.api.v1.sos import router as sos_router
+from app.api.v1.enterprise import router as enterprise_router
+from app.api.v1.marketplace import router as marketplace_router
+from app.api.v1.events import router as events_router
+from app.api.v1.rescue_resources import router as rescue_resources_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health_router)
@@ -30,3 +34,7 @@ api_v1_router.include_router(scenarios_router)
 api_v1_router.include_router(governance_router)
 api_v1_router.include_router(reports_router)
 api_v1_router.include_router(sos_router)
+api_v1_router.include_router(enterprise_router)
+api_v1_router.include_router(marketplace_router)
+api_v1_router.include_router(events_router)
+api_v1_router.include_router(rescue_resources_router)

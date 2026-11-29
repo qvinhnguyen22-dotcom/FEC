@@ -42,6 +42,8 @@ class ResourceAllocationRequest(BaseModel):
     unit_worker_cost_vnd: int = Field(default=260000, ge=0, description="Chi phí làm thêm mỗi công nhân (VNĐ)")
     mitigation_budget_cap_vnd: int = Field(default=10000000, ge=0, description="Trần ngân sách phòng hộ (VNĐ)")
     priority_facility_ids: List[str] = Field(default_factory=list, description="Danh sách ID cơ sở/KCX/kho được chỉ huy ưu tiên bảo vệ trước")
+    excluded_facility_ids: List[str] = Field(default_factory=list, description="Danh sách ID cơ sở bị cấm phân bổ máy bơm (ràng buộc cứng P_i = 0)")
+    facility_pump_targets: Dict[str, int] = Field(default_factory=dict, description="Số máy bơm chỉ định cứng cho cơ sở cụ thể (facility_id -> số bơm)")
     allocate_all_to_priority: bool = Field(default=False, description="Dồn toàn bộ máy bơm khả dụng cho duy nhất cơ sở ưu tiên (kèm cảnh báo đánh đổi kinh tế)")
 
 

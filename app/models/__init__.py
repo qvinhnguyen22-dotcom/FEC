@@ -22,6 +22,10 @@ from app.models.schema import (
     DispatchPlan,
     EconomicLedger,
     SosIncident,
+    EnterpriseTenant,
+    ConsumerMembership,
+    PlatformMessage,
+    EnterpriseException,
     AuditLog,
 )
 
@@ -46,5 +50,9 @@ __all__ = [
     "DispatchPlan",
     "EconomicLedger",
     "SosIncident",
+    "EnterpriseTenant",
+    "ConsumerMembership",
+    "PlatformMessage",
+    "EnterpriseException",
     "AuditLog",
 ]

@@ -226,6 +226,15 @@ class MilpResourceAllocator:
             solver = pywraplp.Solver.CreateSolver("CBC")
 
         num_fac = len(facilities)
+        excluded_ids = set(req.excluded_facility_ids or [])
+        pump_targets: Dict[str, int] = {
+            str(fid): max(0, int(cnt))
+            for fid, cnt in (req.facility_pump_targets or {}).items()
+        }
+        for fid, cnt in pump_targets.items():
+            if cnt == 0:
+                excluded_ids.add(fid)
+
         z: Dict[Tuple[int, int], Any] = {}
         y: Dict[int, Any] = {}
         tier_avoided: Dict[Tuple[int, int], int] = {}
@@ -239,10 +248,13 @@ class MilpResourceAllocator:
             base_depth = fac_depths[fac.id]
             base_loss = unmitigated_losses[fac.id]
 
-            if total_pumps <= 0:
+            if total_pumps <= 0 or fac.id in excluded_ids:
                 max_k = 0
             elif allocate_all_exclusive:
                 max_k = total_pumps if fac.id in priority_ids else 0
+            elif fac.id in pump_targets and pump_targets[fac.id] > 0:
+                cap_k = int(fac.mobile_pumps_capacity or 3)
+                max_k = min(total_pumps, max(cap_k, pump_targets[fac.id]))
             else:
                 cap_k = int(fac.mobile_pumps_capacity or 3)
                 max_k = min(total_pumps, max(1, cap_k))
@@ -263,16 +275,22 @@ class MilpResourceAllocator:
 
             y[i] = solver.IntVar(0, max(0, total_workers), f"y_{i}")
 
-        # 5. Objective Function: Maximize Exact Net Economic Benefit (+ lexical commander priority)
+        # 5. Objective Function: Maximize Exact Net Economic Benefit (+ lexical commander priority / exact pump target)
         priority_bonus = 5_000_000_000
         objective = solver.Objective()
         for i, fac in enumerate(facilities):
             max_k = fac_max_k[i]
-            is_prio = fac.id in priority_ids
+            is_prio = fac.id in priority_ids and fac.id not in excluded_ids
+            exact_target = pump_targets.get(fac.id)
             for k in range(max_k + 1):
                 avoid_k = tier_avoided[(i, k)]
                 pump_and_barrier = k * unit_pump_cost + tier_barrier_cost[(i, k)]
-                if allocate_all_exclusive and is_prio:
+                if exact_target is not None and exact_target > 0 and fac.id not in excluded_ids:
+                    capped_t = min(max_k, exact_target)
+                    # Strongly prefer reaching exact commander target (or as close as feasible under budget)
+                    closeness_bonus = priority_bonus * (capped_t - abs(k - capped_t))
+                    coeff = closeness_bonus + (avoid_k - pump_and_barrier)
+                elif allocate_all_exclusive and is_prio:
                     # Concentrate maximum feasible pumps on prioritized facility
                     coeff = priority_bonus * k + (avoid_k - pump_and_barrier)
                 else:

@@ -57,6 +57,10 @@
 
       <div class="flex items-center space-x-3">
         <!-- Navigation Links -->
+        <a href="/enterprise" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs text-white font-bold shadow transition flex items-center gap-1.5">
+          <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+          <span>Cổng Doanh Nghiệp &amp; Nhà Máy</span>
+        </a>
         <a href="/dashboard" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-blue-400 font-semibold border border-slate-700 transition flex items-center gap-1.5">
           <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
           <span>Bảng Chỉ Huy</span>
@@ -84,6 +88,69 @@
 
   <!-- MAIN CONTAINER -->
   <main class="max-w-7xl mx-auto px-4 py-8 flex-1 w-full">
+
+    <!-- ========================================================================= -->
+    <!-- FEC 3.0: MULTI-ENTERPRISE AGGREGATED DATA HUB (LIVE FROM /enterprise)     -->
+    <!-- ========================================================================= -->
+    <section id="fec3-dc-enterprise-hub" class="mb-10 bg-[#131d33] border border-indigo-700/60 rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10.5px] font-black">FEC 3.0 FEDERATED DATA HUB</span>
+            <h2 class="text-base font-extrabold text-white">Kho Dữ Liệu Tổng Hợp Đa Doanh Nghiệp &amp; Nhà Máy KCX</h2>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Tự động thu thập, ẩn danh hóa PII (Nghị định 13/2023) và cộng dồn kho hàng, nhà máy, số xe tải từ các đơn vị thành viên gửi lên.</p>
+        </div>
+        <a href="/enterprise" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Nạp Thêm Từ Cổng Doanh Nghiệp</span>
+        </a>
+      </div>
+
+      <!-- 5 Aggregated KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-slate-400 text-[11px]">Doanh Nghiệp &amp; Nhà Máy</div>
+          <div id="dc-kpi-tenants" class="text-xl font-black text-white font-mono mt-1">--</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-slate-400 text-[11px]">Tổng Kho &amp; Nhà Máy Đã Nạp</div>
+          <div id="dc-kpi-facilities" class="text-sm font-black text-indigo-300 font-mono mt-1.5">--</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-slate-400 text-[11px]">Tổng Số Xe Vận Tải Quản Lý</div>
+          <div id="dc-kpi-vehicles" class="text-xl font-black text-cyan-400 font-mono mt-1">--</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-slate-400 text-[11px]">Tổng Giá Trị Tồn Kho Bảo Vệ</div>
+          <div id="dc-kpi-inventory" class="text-sm font-black text-emerald-400 font-mono mt-1.5">--</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-slate-400 text-[11px]">Bể Máy Bơm Chia Sẻ (Mutual-Aid)</div>
+          <div id="dc-kpi-pumps" class="text-xl font-black text-amber-400 font-mono mt-1">--</div>
+        </div>
+      </div>
+
+      <!-- Multi-Enterprise Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+              <th class="py-2 px-3">Doanh Nghiệp / Nhà Máy Gửi Dữ Liệu</th>
+              <th class="py-2 px-3">Loại Hình</th>
+              <th class="py-2 px-3">Gói Thuê Bao</th>
+              <th class="py-2 px-3">Kho &amp; Xưởng</th>
+              <th class="py-2 px-3">Số Xe Tải</th>
+              <th class="py-2 px-3">Giá Trị Hàng Hóa</th>
+              <th class="py-2 px-3">Chia Sẻ Cứu Hộ</th>
+              <th class="py-2 px-3">Kiểm Toán SHA-256</th>
+              <th class="py-2 px-3 text-right">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="dc-enterprise-tbody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- WIZARD STEPPER -->
     <div class="mb-8">
@@ -1085,5 +1152,6 @@
       }
     }
   </script>
+  <script src="/static/js/fec3_platform.js"></script>
 </body>
 </html>

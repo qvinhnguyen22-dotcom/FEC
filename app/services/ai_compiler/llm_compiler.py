@@ -4,6 +4,7 @@
 import json
 import logging
 import os
+import re
 import time
 from typing import Optional, Dict, Any, List
 import httpx
@@ -28,6 +29,8 @@ Nhiệm vụ của bạn là phân tích khẩu lệnh tiếng Việt tự nhiê
 {
   "intent": "LOGISTICS_DISPATCH_OVERRIDE" | "EMERGENCY_RESOURCE_ALLOCATION" | "TRIGGER_EMERGENCY_HOLD" | "SIMULATE_SCENARIO" | "EVALUATE_ECONOMICS",
   "priority_facility_ids": ["<UUID thật lấy từ danh sách Cơ sở được cung cấp>"],
+  "excluded_facility_ids": ["<UUID cơ sở BỊ CẤM cấp máy bơm / cắt 0 bơm nếu chỉ huy yêu cầu không phân bổ cho cơ sở đó>"],
+  "facility_pump_targets": {"<UUID cơ sở>": 5},
   "allocate_all_to_priority": true | false,
   "priority_order_ids": ["ORD_MED_HOSP_Q7", ...],
   "priority_criteria": "HIGH_VALUE" | "MED_HOSPITAL" | "PERISHABLE" | null,
@@ -44,6 +47,8 @@ Nhiệm vụ của bạn là phân tích khẩu lệnh tiếng Việt tự nhiê
 QUY TẮC BẮT BUỘC:
 1. Chỉ trả về duy nhất 1 đối tượng JSON hợp lệ, không kèm markdown, không giải thích ngoài JSON.
 2. Nếu người dùng yêu cầu ưu tiên, bảo vệ hoặc cấp máy bơm cho một KCX/KCN/Kho/Nhà xưởng/Cảng (hoặc nêu fid=XX), đặt "intent": "EMERGENCY_RESOURCE_ALLOCATION" và điền đúng ID từ danh sách Cơ sở được cung cấp vào "priority_facility_ids".
+   - Nếu người dùng nói rõ "không phân bổ / không cấp / cấm cấp / cắt bơm / 0 máy bơm cho <cơ sở>", đặt "intent": "EMERGENCY_RESOURCE_ALLOCATION", điền ID cơ sở đó vào "excluded_facility_ids" (KHÔNG để vào priority_facility_ids!).
+   - Nếu người dùng chỉ định rõ số máy bơm (vd "phân bổ 5 máy bơm cho KCX Tân Thuận"), điền vào "facility_pump_targets": {"<id>": 5}.
    - Nếu người dùng nói rõ "dồn toàn bộ / tất cả / 100% / hết máy bơm cho duy nhất / riêng 1 cơ sở", đặt "allocate_all_to_priority": true; ngược lại đặt false.
 3. Nếu người dùng nói về GIAO ĐƠN HÀNG / ĐỘI XE / HẠN CHÓT GIAO / NGẬP DỪNG CHỜ (vd: "Ưu tiên giao đơn hàng Bệnh viện Q7", "Ưu tiên đơn hàng giá trị cao") mà KHÔNG nhắc tên kho/KCX/máy bơm -> đặt "intent": "LOGISTICS_DISPATCH_OVERRIDE" và để "priority_facility_ids": [].
 4. Tuyệt đối KHÔNG bịa ID cơ sở hoặc thông số người dùng không đề cập.
@@ -192,29 +197,89 @@ class GeminiLLMCompiler(BaseSemanticCompiler):
         fac_by_norm_name = {normalize_vi(f["name"]): f for f in facilities}
 
         raw_fac_refs = parsed.get("priority_facility_ids") or []
+        raw_excl_refs = parsed.get("excluded_facility_ids") or []
         grounded_ids: List[str] = []
         grounded_names: List[str] = []
-        for ref in raw_fac_refs:
+        excluded_ids: List[str] = []
+        excluded_names: List[str] = []
+
+        def _resolve_ref(ref: Any) -> Optional[Dict[str, Any]]:
             ref_s = str(ref).strip()
             if ref_s in fac_by_id:
-                grounded_ids.append(ref_s)
-                grounded_names.append(fac_by_id[ref_s]["name"])
-            else:
-                norm_ref = normalize_vi(ref_s)
-                if norm_ref in fac_by_norm_name:
-                    f_obj = fac_by_norm_name[norm_ref]
-                    grounded_ids.append(str(f_obj["id"]))
-                    grounded_names.append(f_obj["name"])
+                return fac_by_id[ref_s]
+            norm_ref = normalize_vi(ref_s)
+            return fac_by_norm_name.get(norm_ref)
 
-        # Assist grounding with deterministic matcher if command explicitly names a real facility
-        if not grounded_ids and facilities:
-            matched = match_facilities_in_command(user_command, facilities, preferred_ver_id)
-            for f_obj in matched:
+        for ref in raw_fac_refs:
+            f_obj = _resolve_ref(ref)
+            if f_obj:
                 grounded_ids.append(str(f_obj["id"]))
                 grounded_names.append(f_obj["name"])
 
-        grounded_ids = list(dict.fromkeys(grounded_ids))
-        grounded_names = list(dict.fromkeys(grounded_names))
+        for ref in raw_excl_refs:
+            f_obj = _resolve_ref(ref)
+            if f_obj:
+                excluded_ids.append(str(f_obj["id"]))
+                excluded_names.append(f_obj["name"])
+
+        # Deterministic safety grounding for negative pump exclusion & explicit exact pump counts
+        cmd_l = user_command.lower()
+        is_negated_pump_cmd = bool(
+            re.search(
+                r"(không phân bổ|không cấp|cấm cấp|cắt bơm|cắt máy bơm|ngừng cấp|đừng cấp|không chia|0\s*máy\s*bơm|0\s*bơm)",
+                cmd_l,
+            )
+        )
+        exact_pump_match = re.search(
+            r"(?:phân bổ|cấp|điều|gửi|bố trí|cho)\s*(?:đúng|chính xác|tổng cộng)?\s*(\d+)\s*(?:máy\s*bơm|bơm)",
+            cmd_l,
+        )
+        exact_pump_num = int(exact_pump_match.group(1)) if exact_pump_match else None
+        if exact_pump_num == 0:
+            is_negated_pump_cmd = True
+
+        matched_cmd_facs = match_facilities_in_command(user_command, facilities, preferred_ver_id) if facilities else []
+        if is_negated_pump_cmd:
+            for f_obj in matched_cmd_facs:
+                fid_s = str(f_obj["id"])
+                if fid_s not in excluded_ids:
+                    excluded_ids.append(fid_s)
+                    excluded_names.append(f_obj["name"])
+            for fid_s in list(grounded_ids):
+                if fid_s not in excluded_ids:
+                    excluded_ids.append(fid_s)
+                    if fid_s in fac_by_id:
+                        excluded_names.append(fac_by_id[fid_s]["name"])
+            grounded_ids = []
+            grounded_names = []
+        elif not grounded_ids and matched_cmd_facs:
+            for f_obj in matched_cmd_facs:
+                grounded_ids.append(str(f_obj["id"]))
+                grounded_names.append(f_obj["name"])
+
+        grounded_ids = list(dict.fromkeys([fid for fid in grounded_ids if fid not in excluded_ids]))
+        grounded_names = list(dict.fromkeys([fac_by_id[fid]["name"] for fid in grounded_ids if fid in fac_by_id] or grounded_names))
+        excluded_ids = list(dict.fromkeys(excluded_ids))
+        excluded_names = list(dict.fromkeys([fac_by_id[fid]["name"] for fid in excluded_ids if fid in fac_by_id] or excluded_names))
+
+        # Ground explicit per-facility pump targets
+        pump_targets: Dict[str, int] = {}
+        raw_targets = parsed.get("facility_pump_targets") or {}
+        if isinstance(raw_targets, dict):
+            for k, v in raw_targets.items():
+                f_obj = _resolve_ref(k)
+                if f_obj:
+                    try:
+                        cnt = max(0, int(v))
+                        pump_targets[str(f_obj["id"])] = cnt
+                        if cnt == 0 and str(f_obj["id"]) not in excluded_ids:
+                            excluded_ids.append(str(f_obj["id"]))
+                            excluded_names.append(f_obj["name"])
+                    except Exception:
+                        pass
+        if exact_pump_num is not None and exact_pump_num > 0 and grounded_ids:
+            for fid_s in grounded_ids:
+                pump_targets[fid_s] = exact_pump_num
 
         raw_intent = parsed.get("intent", DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE.value)
         try:
@@ -222,14 +287,15 @@ class GeminiLLMCompiler(BaseSemanticCompiler):
         except Exception:
             intent = DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE
 
-        if grounded_ids and intent == DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE:
-            cmd_l = user_command.lower()
+        if (grounded_ids or excluded_ids) and intent == DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE:
             is_order_only = ("đơn hàng" in cmd_l or "giao đơn" in cmd_l or "giao hàng" in cmd_l) and not any(
-                k in cmd_l for k in ("kcx", "kcn", "khu chế xuất", "khu công nghiệp", "kho", "nhà máy", "xưởng", "cảng", "fid=", "máy bơm")
+                k in cmd_l for k in ("kcx", "kcn", "khu chế xuất", "khu công nghiệp", "kho", "nhà máy", "xưởng", "cảng", "fid=", "máy bơm", "bơm")
             )
             if is_order_only:
                 grounded_ids = []
                 grounded_names = []
+                excluded_ids = []
+                excluded_names = []
             else:
                 intent = DirectiveIntent.EMERGENCY_RESOURCE_ALLOCATION
 
@@ -239,15 +305,16 @@ class GeminiLLMCompiler(BaseSemanticCompiler):
                 deadlines.append(DeadlineOverride(order_id=str(dl["order_id"]), deadline_hour=float(dl["deadline_hour"])))
 
         wading = parsed.get("max_allowable_wading_depth_cm")
-        overtime_b = parsed.get("overtime_budget_cap_vnd")
-        mit_b = parsed.get("mitigation_budget_cap_vnd")
+        mentions_budget = bool(re.search(r"(ngân sách|chi phí|kinh phí|triệu|tr\b|tỷ|vnd|đồng|chai)", cmd_l))
+        overtime_b = parsed.get("overtime_budget_cap_vnd") if mentions_budget else None
+        mit_b = parsed.get("mitigation_budget_cap_vnd") if mentions_budget else None
         hold_pol = bool(parsed.get("hold_policy_if_flooded", False))
         cmd_l_all = user_command.lower()
         regex_all_pumps = any(
             kw in cmd_l_all
             for kw in ("toàn bộ máy bơm", "tất cả máy bơm", "dồn toàn bộ", "dồn hết", "tập trung toàn bộ", "tập trung hết", "100% máy bơm", "duy nhất", "chỉ mỗi")
         )
-        allocate_all = bool(grounded_ids) and (bool(parsed.get("allocate_all_to_priority", False)) or regex_all_pumps)
+        allocate_all = bool(grounded_ids) and not bool(excluded_ids) and (bool(parsed.get("allocate_all_to_priority", False)) or regex_all_pumps)
 
         structured_payload: Dict[str, Any] = {
             "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
@@ -258,6 +325,8 @@ class GeminiLLMCompiler(BaseSemanticCompiler):
                 "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
                 "mitigation_budget_cap_vnd": mit_b or overtime_b or 10000000,
                 "priority_facility_ids": grounded_ids,
+                "excluded_facility_ids": excluded_ids,
+                "facility_pump_targets": pump_targets,
                 "allocate_all_to_priority": allocate_all,
             }
         elif intent == DirectiveIntent.TRIGGER_EMERGENCY_HOLD:
@@ -276,6 +345,9 @@ class GeminiLLMCompiler(BaseSemanticCompiler):
             priority_order_ids=parsed.get("priority_order_ids") or [],
             priority_facility_ids=grounded_ids,
             priority_facility_names=grounded_names,
+            excluded_facility_ids=excluded_ids,
+            excluded_facility_names=excluded_names,
+            facility_pump_targets=pump_targets,
             allocate_all_to_priority=allocate_all,
             priority_criteria=parsed.get("priority_criteria"),
             deadline_overrides=deadlines,

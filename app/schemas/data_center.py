@@ -154,6 +154,8 @@ class DatasetVersionSummary(BaseModel):
     facilities_count: int = 0
     vehicles_count: int = 0
     orders_count: int = 0
+    enterprises_count: int = 0
+    enterprise_names: List[str] = []
 
 
 class DatasetDetailResponse(BaseModel):

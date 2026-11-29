@@ -113,6 +113,7 @@
     html[data-theme="light"] #approval-modal > div,
     html[data-theme="light"] #compare-modal > div,
     html[data-theme="light"] #export-modal > div,
+    html[data-theme="light"] #fec3-command-drawer > div,
     html[data-theme="light"] #sos-qr-modal > div {
       background: #ffffff !important;
       border-color: #94a3b8 !important;
@@ -185,6 +186,33 @@
     html[data-theme="light"] .layer-pill { background: #f8fafc; color: #334155; border: 1px solid #94a3b8; }
     html[data-theme="light"] .layer-pill.active { background: #dbeafe; color: #1d4ed8; border: 1.5px solid #2563eb; }
     html[data-theme="light"] #map-status-overlay { background: rgba(255,255,255,0.96) !important; color: #0f172a !important; border: 1.5px solid #94a3b8 !important; }
+    /* Keep CRM Command Drawer strictly high-contrast dark navy in both Light & Dark themes */
+    html[data-theme="light"] #fec3-command-drawer .text-white { color: #ffffff !important; }
+    html[data-theme="light"] #fec3-command-drawer .text-slate-100,
+    html[data-theme="light"] #fec3-command-drawer .text-slate-200 { color: #e2e8f0 !important; }
+    html[data-theme="light"] #fec3-command-drawer .text-slate-300,
+    html[data-theme="light"] #fec3-command-drawer .text-slate-400 { color: #94a3b8 !important; }
+    html[data-theme="light"] #fec3-command-drawer .text-amber-100,
+    html[data-theme="light"] #fec3-command-drawer .text-amber-200,
+    html[data-theme="light"] #fec3-command-drawer .text-amber-300 { color: #fcd34d !important; }
+    html[data-theme="light"] #fec3-command-drawer .text-emerald-300,
+    html[data-theme="light"] #fec3-command-drawer .text-emerald-400 { color: #34d399 !important; }
+    html[data-theme="light"] #fec3-command-drawer .text-cyan-300 { color: #67e8f9 !important; }
+    html[data-theme="light"] #fec3-command-drawer .text-rose-300,
+    html[data-theme="light"] #fec3-command-drawer .text-rose-400 { color: #fda4af !important; }
+    html[data-theme="light"] #fec3-command-drawer .bg-slate-800,
+    html[data-theme="light"] #fec3-command-drawer .bg-slate-900 { background-color: #1e293b !important; color: #f8fafc !important; }
+    html[data-theme="light"] #fec3-command-drawer [class*="bg-blue-950"] { background-color: #172554 !important; border-color: #38bdf8 !important; }
+    html[data-theme="light"] #fec3-command-drawer [class*="bg-rose-950"] { background-color: #4c0519 !important; border-color: #f43f5e !important; }
+    html[data-theme="light"] #fec3-command-drawer [class*="bg-emerald-950"] { background-color: #064e3b !important; border-color: #10b981 !important; }
+    html[data-theme="light"] #fec3-command-drawer [class*="bg-amber-950"] { background-color: #451a03 !important; border-color: #f59e0b !important; }
+    html[data-theme="light"] #fec3-command-drawer [class*="bg-sky-950"] { background-color: #082f49 !important; border-color: #38bdf8 !important; }
+    html[data-theme="light"] #fec3-command-drawer .bg-\[\#070d1e\],
+    html[data-theme="light"] #fec3-command-drawer .bg-\[\#080f22\],
+    html[data-theme="light"] #fec3-command-drawer .bg-\[\#091024\],
+    html[data-theme="light"] #fec3-command-drawer .bg-\[\#0b1120\],
+    html[data-theme="light"] #fec3-command-drawer .bg-\[\#0b1329\],
+    html[data-theme="light"] #fec3-command-drawer .bg-\[\#0c1630\] { background-color: #0b1120 !important; }
   </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-row font-sans overflow-x-hidden">
@@ -222,6 +250,14 @@
         </div>
         <span id="sidebar-sos-badge" class="px-2 py-0.5 text-[11px] font-bold bg-rose-600 text-white rounded-full fec-keep-white">0</span>
       </button>
+
+      <a href="/enterprise" class="sidebar-link flex items-center justify-between px-3.5 py-2.5 rounded-xl text-amber-300 font-bold transition group whitespace-nowrap border border-amber-500/30 bg-amber-950/20">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i data-lucide="building-2" class="w-[18px] h-[18px] text-amber-400 shrink-0"></i>
+          <span class="truncate">Cổng Doanh Nghiệp</span>
+        </div>
+        <span class="text-[9.5px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shrink-0">B2B</span>
+      </a>
 
       <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3.5 pt-3.5 pb-1">Phân Hệ Tác Chiến</div>
 
@@ -344,6 +380,12 @@
 
         <button onclick="refreshDashboard()" title="Làm mới dữ liệu" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refresh-icon"></i>
+        </button>
+
+        <button onclick="openCommandExceptionDrawer()" title="Xử lý Sự cố Ngoại lệ &amp; Nhắn tin trực tiếp với các Doanh nghiệp" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/70 text-rose-200 font-bold text-[11px] flex items-center gap-1.5 transition">
+          <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-rose-400"></i>
+          <span class="hidden lg:inline">Ngoại Lệ &amp; Chat DN</span>
+          <span id="hdr-exc-badge" class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black fec-keep-white">1</span>
         </button>
 
         <button onclick="openSosQrModal()" title="Mã QR Cổng SOS Thực Địa (/sos)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-[11px] flex items-center gap-1.5 transition">
@@ -707,10 +749,11 @@
             </div>
 
             <!-- Active Dataset / Cluster Selector -->
-            <div class="mb-2">
-              <select id="dataset-version-select" onchange="onDatasetChange()" class="w-full fec-subcard px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:border-blue-500">
-                <option value="">Đang tải danh sách bộ dữ liệu...</option>
+            <div class="mb-2 space-y-1.5">
+              <select id="dataset-version-select" onchange="onDatasetChange()" class="w-full fec-subcard px-2.5 py-1.5 text-slate-200 text-xs font-semibold focus:outline-none focus:border-blue-500">
+                <option value="">Đang tải danh sách kho dữ liệu tổng hợp...</option>
               </select>
+              <div id="federated-enterprise-source-pill" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-700/60 text-[10.5px] text-emerald-300 leading-snug"></div>
             </div>
 
             <!-- Mode Tabs (Unified Clean Blue / Emerald) -->
@@ -909,7 +952,15 @@
             </button>
             <a href="/sos" target="_blank" id="link-open-sos-portal" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition">
               <i data-lucide="smartphone" class="w-3.5 h-3.5 text-blue-400"></i>
-              <span>Mở Web App ĐT</span>
+              <span>Cổng Dân Cư (/sos)</span>
+            </a>
+            <a href="/rescue" target="_blank" id="link-open-rescue-partner" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i>
+              <span>Cổng Đội Cứu Hộ (/rescue)</span>
+            </a>
+            <a href="/enterprise" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition fec-keep-white">
+              <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+              <span>Cổng Doanh Nghiệp</span>
             </a>
           </div>
         </div>
@@ -999,7 +1050,30 @@
                   </button>
                 </div>
               </div>
-              <div id="sos-incidents-list" class="space-y-2 max-h-[325px] overflow-y-auto pr-1">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                <div class="flex items-center gap-1 fec-subcard p-0.5 text-[10px]">
+                  <button type="button" id="sos-filter-ALL" onclick="setSosStatusFilter('ALL')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold fec-keep-white">
+                    Tất cả (<span id="sos-f-cnt-ALL">0</span>)
+                  </button>
+                  <button type="button" id="sos-filter-PENDING" onclick="setSosStatusFilter('PENDING')" class="px-2 py-0.5 rounded text-slate-400 hover:text-white font-semibold">
+                    ⏳ Chờ (<span id="sos-f-cnt-PENDING">0</span>)
+                  </button>
+                  <button type="button" id="sos-filter-DISPATCHED" onclick="setSosStatusFilter('DISPATCHED')" class="px-2 py-0.5 rounded text-slate-400 hover:text-white font-semibold">
+                    🚑 Đang đi (<span id="sos-f-cnt-DISPATCHED">0</span>)
+                  </button>
+                  <button type="button" id="sos-filter-RESOLVED" onclick="setSosStatusFilter('RESOLVED')" class="px-2 py-0.5 rounded text-slate-400 hover:text-white font-semibold">
+                    ✅ Đã xong (<span id="sos-f-cnt-RESOLVED">0</span>)
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  id="sos-queue-search"
+                  oninput="setSosSearchQuery(this.value)"
+                  placeholder="🔍 Tìm tên, mã SOS, SĐT..."
+                  class="px-2.5 py-1 rounded-lg bg-[#070d1e] border border-slate-700 text-[10.5px] text-slate-200 focus:outline-none focus:border-blue-500 w-44"
+                />
+              </div>
+              <div id="sos-incidents-list" class="space-y-2 max-h-[310px] overflow-y-auto pr-1">
                 <div class="text-xs text-slate-400 py-6 text-center">Đang đồng bộ danh sách tín hiệu SOS...</div>
               </div>
             </div>
@@ -1017,6 +1091,96 @@
             </div>
           </div>
         </div>
+
+        <!-- =================================================================== -->
+        <!-- FEC 3.0: PLATFORM COMMISSION LEDGER & 2-WAY COMMAND DESK INBOX      -->
+        <!-- =================================================================== -->
+        <div id="fec3-dashboard-revenue-zone" class="grid grid-cols-1 xl:grid-cols-12 gap-3.5 pt-1 pb-20">
+          <!-- Left 7 Cols: Platform Revenue & Commission % Ledger -->
+          <div class="xl:col-span-7 fec-card p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div>
+                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="coins" class="w-4 h-4 text-amber-400"></i>
+                  <span>Sổ Cái Kinh Tế Sàn Cứu Hộ &amp; Hoa Hồng % (FEC 3.0 Mechanism)</span>
+                </h3>
+                <p class="text-[10.5px] text-slate-400">Cứu người: 0% phí (CSR trợ giá) • Kéo xe/Bơm kho: 12%–15% • Ngập thảm họa ≥50cm: Giảm phí sàn còn 8%</p>
+              </div>
+              <a href="/enterprise" class="text-[11px] text-indigo-400 hover:underline font-bold">Quản lý gói B2B →</a>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div class="fec-subcard p-2.5">
+                <div class="text-[10px] text-slate-400">Tổng GMV Cứu Hộ</div>
+                <div id="fec3-rev-gmv" class="text-sm font-black text-white font-mono mt-0.5">0đ</div>
+                <div class="text-[9.5px] text-slate-400">Giá trị giao dịch sàn</div>
+              </div>
+              <div class="fec-subcard p-2.5">
+                <div class="text-[10px] text-slate-400">Hoa Hồng FEC Thu (%)</div>
+                <div id="fec3-rev-commission" class="text-sm font-black text-amber-400 font-mono mt-0.5">0đ</div>
+                <div id="fec3-rev-takerate" class="text-[9.5px] text-amber-300/80">Take-rate: --%</div>
+              </div>
+              <div class="fec-subcard p-2.5">
+                <div class="text-[10px] text-slate-400">Trả Trung Tâm Cứu Hộ</div>
+                <div id="fec3-rev-payout" class="text-sm font-black text-emerald-400 font-mono mt-0.5">0đ</div>
+                <div class="text-[9.5px] text-emerald-400/80">Nhận 85%–92% + CSR</div>
+              </div>
+              <div class="fec-subcard p-2.5 min-w-0">
+                <div class="text-[10px] text-slate-400 truncate">Thuê Bao Plus/Pro/Ultra</div>
+                <div id="fec3-rev-mrr" class="text-[13px] font-black text-cyan-400 font-mono mt-0.5 truncate">0đ/th</div>
+                <div id="fec3-rev-mrr-sub" class="text-[9.5px] text-slate-400 truncate">MRR định kỳ</div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-[230px]">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 text-[10.5px]">
+                    <th class="py-1.5 px-2">Mã Ca</th>
+                    <th class="py-1.5 px-2">Khách Hàng &amp; Gói</th>
+                    <th class="py-1.5 px-2">Trạm Thực Hiện</th>
+                    <th class="py-1.5 px-2">Giá Tham Chiếu</th>
+                    <th class="py-1.5 px-2">% Phí Sàn</th>
+                    <th class="py-1.5 px-2">FEC Thu</th>
+                    <th class="py-1.5 px-2">Trạm Nhận</th>
+                  </tr>
+                </thead>
+                <tbody id="fec3-ledger-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right 5 Cols: Multi-Enterprise Categorized 1-on-1 Inbox Preview -->
+          <div class="xl:col-span-5 fec-card p-3.5 flex flex-col h-[410px]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2 gap-2">
+              <div>
+                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="messages-square" class="w-4 h-4 text-blue-400"></i>
+                  <span>Hộp Thư Phân Luồng Từng Doanh Nghiệp (CRM)</span>
+                </h3>
+                <p class="text-[10.5px] text-slate-400">Tách riêng hội thoại từng đơn vị — không trộn lẫn tin nhắn</p>
+              </div>
+              <button type="button" onclick="openCommandExceptionDrawer()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10.5px] font-extrabold shrink-0 fec-keep-white">
+                ↗ Mở Bàn Trực Đa Luồng
+              </button>
+            </div>
+
+            <!-- Horizontal Company Thread Tabs -->
+            <div id="fec3-inline-thread-pills" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-1.5 border-b border-slate-800/80 shrink-0"></div>
+
+            <!-- Selected Company Profile Bar -->
+            <div id="fec3-inline-company-bar" class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-[10.5px] text-slate-300 mb-1.5 shrink-0"></div>
+
+            <!-- Isolated 1-on-1 Chat Stream -->
+            <div id="fec3-cmd-chat-stream" class="flex-1 overflow-y-auto space-y-1.5 pr-1 py-1"></div>
+
+            <form onsubmit="submitCommandCenterReply(event)" class="pt-2 mt-1.5 border-t border-slate-800 flex gap-1.5 shrink-0">
+              <input type="hidden" id="fec3-cmd-target-select" value="" />
+              <input id="fec3-cmd-reply-inp" type="text" required placeholder="Phản hồi riêng cho Doanh nghiệp đang chọn..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold fec-keep-white">Gửi Riêng</button>
+            </form>
+          </div>
+        </div>
       </section>
     </main>
   </div>
@@ -1025,31 +1189,73 @@
   <!-- MODALS SECTION                                                            -->
   <!-- ========================================================================= -->
 
-  <!-- Modal 1: Secure Login Modal (JWT in sessionStorage, zero hardcoded secrets) -->
+  <!-- Modal 1: Secure Login & Rescue Registration Modal (Email or Username + JWT) -->
   <div id="login-modal" onclick="if(event.target === this) closeLoginModal()" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="bg-[#0f172a] border border-blue-700/60 rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+    <div class="bg-[#0f172a] border border-blue-700/60 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-3.5">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <i data-lucide="lock" class="w-4 h-4 text-blue-400"></i> Đăng Nhập Quyền Chỉ Huy (RBAC)
+          <i data-lucide="lock" class="w-4 h-4 text-blue-400"></i> Xác Thực Chỉ Huy &amp; Trung Tâm Cứu Hộ
         </h3>
         <button onclick="closeLoginModal()" class="text-slate-400 hover:text-white">✕</button>
       </div>
       <p id="login-modal-reason" class="text-xs text-slate-300 leading-relaxed">
-        Đăng nhập bằng tài khoản Điều vận / CFO / Quản trị để kích hoạt mô phỏng, đồng bộ LIVE và phê duyệt điều phối.
+        Đăng nhập bằng Email Cứu hộ hoặc Tài khoản Chỉ huy để điều động đội cứu hộ, phê duyệt điều phối và chạy mô phỏng.
       </p>
-      <form onsubmit="submitLogin(event)" class="space-y-3 text-xs">
+
+      <div class="grid grid-cols-2 gap-1 bg-[#070d1e] p-1 rounded-lg border border-slate-800 text-xs">
+        <button type="button" id="cmd-auth-tab-login" onclick="switchCmdAuthTab('login')" class="py-1.5 rounded bg-blue-600 text-white font-bold fec-keep-white">Đăng Nhập (Email / ID)</button>
+        <button type="button" id="cmd-auth-tab-register" onclick="switchCmdAuthTab('register')" class="py-1.5 rounded text-slate-400 hover:text-white font-semibold">Đăng Ký Trạm Cứu Hộ</button>
+      </div>
+
+      <form id="cmd-login-form" onsubmit="submitLogin(event)" class="space-y-3 text-xs">
+        <div class="p-2.5 rounded-lg bg-blue-950/40 border border-blue-800/60 space-y-1.5">
+          <label class="text-[10.5px] font-bold text-cyan-300 block">⚡ Chọn nhanh Tài khoản Cứu hộ / Chỉ huy Demo:</label>
+          <select onchange="if(this.value){const p=this.value.split('|');document.getElementById('login-username').value=p[0];document.getElementById('login-password').value=p[1];}" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 font-semibold">
+            <option value="">-- Chọn tài khoản Trung tâm Chỉ huy / Cứu hộ --</option>
+            <option value="chihuy@fec-command.vn|Command@2026">🛡️ chihuy@fec-command.vn (Trung Tâm Chỉ Huy Điều Độ FEC)</option>
+            <option value="cuuho.namsg@fec-rescue.vn|Rescue1@2026">🛟 cuuho.namsg@fec-rescue.vn (Trạm Cứu Hộ Nam Sài Gòn - Q7)</option>
+            <option value="cuuho.khudong@fec-rescue.vn|Rescue2@2026">🛟 cuuho.khudong@fec-rescue.vn (Trạm Cứu Hộ Khu Đông - Thủ Đức)</option>
+            <option value="dispatcher@fec.local|Dispatcher@2026">🚚 dispatcher@fec.local (Điều vận viên Trung tâm)</option>
+          </select>
+        </div>
         <div>
-          <label class="text-slate-400 block mb-1">Tên đăng nhập (vd: <code>admin</code>, <code>emergency_op</code>, <code>dispatcher_q7</code>, <code>cfo_lead</code>)</label>
-          <input type="text" id="login-username" required autocomplete="username" placeholder="Nhập username..." class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-blue-500" />
+          <label class="text-slate-400 block mb-1">Email hoặc Tên đăng nhập</label>
+          <input type="text" id="login-username" required autocomplete="username" placeholder="vd: cuuho.namsg@fec-rescue.vn hoặc admin" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-blue-500 font-mono" />
         </div>
         <div>
           <label class="text-slate-400 block mb-1">Mật khẩu</label>
           <input type="password" id="login-password" required autocomplete="current-password" placeholder="Nhập mật khẩu..." class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-blue-500" />
         </div>
         <div id="login-error-msg" class="hidden p-2 rounded bg-rose-950/60 border border-rose-700 text-rose-300 text-[11px]"></div>
-        <div class="flex justify-end gap-2 pt-2">
+        <div class="flex justify-end gap-2 pt-1">
           <button type="button" onclick="closeLoginModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg">Hủy</button>
-          <button type="submit" id="btn-login-submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow transition">Đăng Nhập</button>
+          <button type="submit" id="btn-login-submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow transition fec-keep-white">Đăng Nhập</button>
+        </div>
+      </form>
+
+      <form id="cmd-register-form" onsubmit="submitCmdRescueRegister(event)" class="hidden space-y-2.5 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Tên Trạm / Trung tâm Cứu hộ đối tác</label>
+          <input type="text" id="cmd-reg-station" required placeholder="VD: Trung Tâm Cứu Hộ Thủy Bộ Quận 7" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-2 text-slate-100" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-slate-400 block mb-1">Email đăng nhập</label>
+            <input type="email" id="cmd-reg-email" required placeholder="tramq7@rescue.vn" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Mật khẩu (≥6 ký tự)</label>
+            <input type="password" id="cmd-reg-pw" minlength="6" required placeholder="MatKhau@2026" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="cmd-reg-name" required value="Chỉ huy Trạm Cứu hộ" placeholder="Họ tên Chỉ huy" class="bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100" />
+          <input type="text" id="cmd-reg-phone" required value="0903114115" placeholder="SĐT trực ban" class="bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono" />
+        </div>
+        <div id="cmd-reg-error-msg" class="hidden p-2 rounded bg-rose-950/60 border border-rose-700 text-rose-300 text-[11px]"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeLoginModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg">Hủy</button>
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow transition fec-keep-white">Đăng Ký &amp; Đăng Nhập</button>
         </div>
       </form>
     </div>
@@ -1162,6 +1368,23 @@
       </div>
 
       <div class="space-y-3 text-xs">
+        <!-- MACRO CONSOLIDATED ALL-ENTERPRISES REPORT (FEC 3.0) -->
+        <a href="/api/v1/marketplace/consolidated-report?format=html" target="_blank" class="w-full text-left p-3.5 bg-gradient-to-r from-amber-900/60 to-emerald-900/60 hover:from-amber-800/70 hover:to-emerald-800/70 border-2 border-amber-400/60 rounded-xl transition flex items-center justify-between">
+          <div>
+            <div class="font-black text-amber-300 text-xs">🌐 Báo Cáo Kinh Tế Vĩ Mô Toàn Hệ Thống — Tất Cả Doanh Nghiệp (PDF / Print)</div>
+            <div class="text-[11px] text-slate-200 mt-0.5">Tổng hợp TEEL/NEB của toàn bộ các Doanh nghiệp &amp; Nhà máy thành viên + Doanh thu % Hoa hồng Sàn Cứu hộ.</div>
+          </div>
+          <i data-lucide="external-link" class="w-4 h-4 text-amber-300 shrink-0 ml-2"></i>
+        </a>
+
+        <a href="/api/v1/marketplace/consolidated-report?format=csv" class="w-full text-left p-3 bg-[#070d1e] hover:bg-slate-800/90 border border-amber-500/40 rounded-xl transition flex items-center justify-between">
+          <div>
+            <div class="font-bold text-amber-300 text-xs">📊 Sổ Cái Kinh Tế Tổng Hợp Đa Doanh Nghiệp (CSV Excel)</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Bảng dữ liệu kiểm toán từng doanh nghiệp thành viên mở trực tiếp trên Excel.</div>
+          </div>
+          <i data-lucide="download" class="w-4 h-4 text-amber-400 shrink-0"></i>
+        </a>
+
         <button onclick="downloadProtectedReport('/api/v1/reports/export/executive-html', 'FEC_BaoCao_KiemToan.html', true)" class="w-full text-left p-3.5 bg-gradient-to-r from-blue-900/60 to-indigo-900/60 hover:from-blue-800/70 hover:to-indigo-800/70 border border-blue-400/40 rounded-xl transition flex items-center justify-between">
           <div>
             <div class="font-extrabold text-blue-200 text-xs">Báo Cáo Tài Chính Kiểm Toán (Print / PDF)</div>
@@ -1716,7 +1939,12 @@
           if (!ver) return;
           const opt = document.createElement('option');
           opt.value = ver.id;
-          opt.text = `${ds.name} (${ver.facilities_count} cơ sở • ${ver.vehicles_count} xe • ${ver.orders_count} đơn)`;
+          const entCnt = Number(ver.enterprises_count || 0);
+          if (entCnt > 0) {
+            opt.text = `🏢 [Tổng hợp ${entCnt} DN] ${ds.name} (${ver.facilities_count} kho/nm • ${ver.vehicles_count} xe • ${ver.orders_count} đơn)`;
+          } else {
+            opt.text = `${ds.name} (${ver.facilities_count} cơ sở • ${ver.vehicles_count} xe • ${ver.orders_count} đơn)`;
+          }
           sel.appendChild(opt);
         });
         if (!currentDatasetVersionId && sel.options.length > 0) {
@@ -1863,7 +2091,9 @@
             const live = await fetchLiveWeatherOnly(true);
             if (!live) return;
 
-            const budgetVnd = Math.round((parseFloat(document.getElementById('input-budget').value) || 10) * 1_000_000);
+            const rawBudget = parseFloat(document.getElementById('input-budget').value);
+            const budgetTr = Number.isNaN(rawBudget) ? 10 : Math.max(0, rawBudget);
+            const budgetVnd = Math.round(budgetTr * 1_000_000);
             const label = `LIVE Open-Meteo (${live.rainfall_accum_3h_mm}mm / ${live.peak_tide_level_m}m)`;
             await createAndExecuteScenario({
               name: label,
@@ -1985,6 +2215,13 @@
         'success'
       );
       await loadDashboardData(currentScenarioId);
+      try {
+        new BroadcastChannel('fec_crm_sync').postMessage({
+          type: 'SCENARIO_UPDATED',
+          dataset_version_id: dataset_version_id || currentDatasetVersionId,
+          scenario_id: currentScenarioId,
+        });
+      } catch (_) {}
     }
 
     // -------------------------------------------------------------------------
@@ -2056,8 +2293,21 @@
         }
       }
 
-      document.getElementById('header-dataset-subtitle').innerText =
-        `Bộ dữ liệu: ${sc.dataset_name || ops.dataset_name || 'Quận 7'} • Kịch bản: ${sc.name || '--'}`;
+      const entCnt = Number(sc.enterprises_count || 0);
+      const entNames = Array.isArray(sc.enterprise_names) ? sc.enterprise_names : [];
+      document.getElementById('header-dataset-subtitle').innerText = entCnt > 0
+        ? `Tổng hợp ${entCnt} Doanh nghiệp (${sc.dataset_name || 'Cụm 1'}) • Kịch bản: ${sc.name || '--'}`
+        : `Bộ dữ liệu: ${sc.dataset_name || ops.dataset_name || 'Quận 7'} • Kịch bản: ${sc.name || '--'}`;
+
+      const fedPill = document.getElementById('federated-enterprise-source-pill');
+      if (fedPill) {
+        if (entCnt > 0) {
+          fedPill.classList.remove('hidden');
+          fedPill.innerHTML = `🔗 <b class="text-emerald-200">Data Center Live (${entCnt} Doanh nghiệp):</b> <span class="text-slate-200">${entNames.map((n) => escapeHtml(n)).join(' • ')}</span>`;
+        } else {
+          fedPill.classList.add('hidden');
+        }
+      }
 
       // 1. Card 1: Flood Depth KPI
       const peakDepth = Number(flood.peak_depth_cm ?? 0);
@@ -2279,9 +2529,12 @@
             ? 'bg-blue-900/45 ring-1 ring-inset ring-cyan-400/80 cursor-pointer transition'
             : 'hover:bg-slate-800/60 cursor-pointer transition';
           const safeVid = escapeHtml(p.vehicle_id).replace(/'/g, "\\'");
+          const entBadgeHtml = p.enterprise_name
+            ? `<div class="text-[9px] text-amber-300 font-sans font-semibold truncate max-w-[165px]" title="${escapeHtml(p.enterprise_name)}">🏢 ${escapeHtml(p.enterprise_name)}</div>`
+            : '';
           return `
             <tr onclick="selectVehicleOnMap('${safeVid}')" title="Bấm để chiếu sáng lộ trình xe này trên bản đồ" class="${rowCls}">
-              <td class="py-2 pr-2 font-bold text-white">${isSel ? '🎯 ' : ''}${escapeHtml(p.vehicle_label)}<div class="text-[9px] text-slate-400 font-normal">${escapeHtml(p.vehicle_type)}${wadingBadge}</div></td>
+              <td class="py-2 pr-2 font-bold text-white">${isSel ? '🎯 ' : ''}${escapeHtml(p.vehicle_label)}<div class="text-[9px] text-slate-400 font-normal">${escapeHtml(p.vehicle_type)}${wadingBadge}</div>${entBadgeHtml}</td>
               <td class="pr-2"><span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold ${stratCls}">${escapeHtml(stratLabel)}</span></td>
               <td class="pr-2">${escapeHtml(p.planned_departure)}</td>
               <td class="pr-2">${p.orders_count} đơn${stopsPreview}</td>
@@ -2319,9 +2572,12 @@
           const residualHtml = residualLoss > 0
             ? `<div class="text-[9px] text-amber-400 font-normal">Tồn dư: ${formatMillionsVnd(residualLoss)}</div>`
             : '';
+          const facEntBadge = a.enterprise_name
+            ? `<div class="text-[9px] text-amber-300 font-sans font-semibold truncate max-w-[180px]" title="${escapeHtml(a.enterprise_name)}">🏢 ${escapeHtml(a.enterprise_name)}</div>`
+            : '';
           return `
             <tr class="hover:bg-slate-800/40">
-              <td class="py-2 pr-2 font-bold text-white font-sans">${escapeHtml(a.facility_name)}<div class="text-[9px] text-slate-400 font-mono">${depthSub}</div></td>
+              <td class="py-2 pr-2 font-bold text-white font-sans">${escapeHtml(a.facility_name)}${facEntBadge}<div class="text-[9px] text-slate-400 font-mono">${depthSub}</div></td>
               <td class="pr-2">${formatMillionsVnd(invVal)}${assetSubHtml}</td>
               <td class="pr-2">${pumpHtml}</td>
               <td class="${avoided > 0 ? 'text-emerald-400 font-bold' : 'text-slate-400'}">${avoided > 0 ? '+' + formatMillionsVnd(avoided) : '0 đ'}${residualHtml}</td>
@@ -2338,9 +2594,12 @@
       } else {
         ordersBody.innerHTML = orders.map((o) => {
           const priCls = o.priority === 'CRITICAL' ? 'text-rose-400 font-bold' : (o.priority === 'HIGH' ? 'text-amber-400 font-bold' : 'text-slate-300');
+          const ordEntBadge = o.enterprise_name
+            ? `<div class="text-[9px] text-amber-300 font-sans font-semibold truncate max-w-[170px]" title="${escapeHtml(o.enterprise_name)}">🏢 ${escapeHtml(o.enterprise_name)}</div>`
+            : '';
           return `
             <tr class="hover:bg-slate-800/40">
-              <td class="py-2 pr-2 font-bold text-white">${escapeHtml(o.destination_node)}<div class="text-[9px] text-slate-400">${escapeHtml(o.customer_node_code)}</div></td>
+              <td class="py-2 pr-2 font-bold text-white">${escapeHtml(o.destination_node)}<div class="text-[9px] text-slate-400">${escapeHtml(o.customer_node_code)}</div>${ordEntBadge}</td>
               <td class="pr-2 text-blue-300">${formatMillionsVnd(o.order_value_vnd)}</td>
               <td class="pr-2">${escapeHtml(o.time_window)}</td>
               <td class="${priCls}">${escapeHtml(o.priority)}</td>
@@ -3270,6 +3529,13 @@
         }
         showStatusBanner(data.execution_summary || 'Trợ lý AI đã thực thi lệnh điều phối thành công!', data.trade_off_warning ? 'warn' : 'success');
         await loadDashboardData(currentScenarioId);
+        try {
+          new BroadcastChannel('fec_crm_sync').postMessage({
+            type: 'SCENARIO_UPDATED',
+            dataset_version_id: currentDatasetVersionId,
+            scenario_id: currentScenarioId,
+          });
+        } catch (_) {}
         if (data.suggested_tab) {
           switchTab(data.suggested_tab);
         }
@@ -3749,26 +4015,75 @@
       loadSosDashboardFeed(true);
     }
 
+    let isLoadingSosFeed = false;
+    let pendingForcedSosRefresh = false;
     function startSosLivePolling() {
       const ind = document.getElementById('sos-sync-indicator');
-      if (ind) ind.innerText = 'Đồng bộ tức thời 2s';
+      if (ind) ind.innerText = 'SSE Realtime 4 Cổng';
       try {
         const bc = new BroadcastChannel('fec_sos_channel');
         bc.onmessage = (ev) => {
-          if (ev.data && ev.data.type === 'SOS_CREATED') {
-            shouldRecenterSplitMap = true;
-            loadSosDashboardFeed(false);
+          if (!ev.data) return;
+          if (ev.data.type === 'SOS_CREATED' || ev.data.type === 'SOS_DISPATCHED' || ev.data.type === 'SOS_RESOLVED') {
+            if (ev.data.type === 'SOS_CREATED') shouldRecenterSplitMap = true;
+            loadSosDashboardFeed(false, true);
+          } else if (ev.data.type === 'STATION_INVENTORY_UPDATED') {
+            loadSosDashboardFeed(false, true);
+            loadDashboardData(null, currentDatasetVersionId, false);
           }
         };
       } catch {}
+      try {
+        const bcCrm = new BroadcastChannel('fec_crm_sync');
+        bcCrm.onmessage = (ev) => {
+          if (!ev.data) return;
+          if (ev.data.type === 'SOS_DISPATCHED' || ev.data.type === 'SOS_RESOLVED') {
+            loadSosDashboardFeed(false, true);
+          } else if (ev.data.type === 'STATION_INVENTORY_UPDATED') {
+            loadSosDashboardFeed(false, true);
+            loadDashboardData(null, currentDatasetVersionId, false);
+          }
+        };
+      } catch {}
+      // Unified 4-Portal Cross-Device SSE Stream (/sos, /rescue, /enterprise <-> /dashboard)
+      try {
+        const cmdSse = new EventSource('/api/v1/events/stream');
+        cmdSse.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (!msg || !msg.type || msg.type === 'CONNECTED') return;
+            if (msg.type === 'SOS_CREATED') {
+              shouldRecenterSplitMap = true;
+              loadSosDashboardFeed(false, true);
+              loadAuditLogs();
+            } else if (msg.type === 'MISSION_DISPATCHED' || msg.type === 'MISSION_RESOLVED') {
+              loadSosDashboardFeed(false, true);
+              loadAuditLogs();
+            } else if (msg.type === 'STATION_INVENTORY_UPDATED') {
+              loadSosDashboardFeed(false, true);
+              loadDashboardData(null, currentDatasetVersionId, false);
+              showStatusBanner('🔄 Nguồn lực trạm cứu hộ & máy bơm vừa cập nhật từ /rescue — Đã đồng bộ lại MILP & Bản đồ Chỉ huy!', 'info');
+            } else if (msg.type === 'EXCEPTION_CREATED' || msg.type === 'EXCEPTION_RESOLVED' || msg.type === 'CHAT_MESSAGE') {
+              if (typeof refreshCommandCrmInbox === 'function') {
+                refreshCommandCrmInbox(true);
+              }
+            }
+          } catch {}
+        };
+      } catch {}
       setInterval(() => {
-        if (!document.hidden) {
-          loadSosDashboardFeed(false);
+        if (!document.hidden && !isLoadingSosFeed) {
+          loadSosDashboardFeed(false, false);
         }
-      }, 2000);
+      }, 8000);
     }
 
-    async function loadSosDashboardFeed(isInitialOrClusterSwitch = false) {
+    async function loadSosDashboardFeed(isInitialOrClusterSwitch = false, force = false) {
+      if (isLoadingSosFeed) {
+        if (force || isInitialOrClusterSwitch) pendingForcedSosRefresh = true;
+        return;
+      }
+      isLoadingSosFeed = true;
       try {
         const qs = new URLSearchParams();
         qs.set('scope', sosFeedScope);
@@ -3817,7 +4132,40 @@
         }
       } catch (err) {
         console.warn('SOS live sync skipped:', err);
+      } finally {
+        isLoadingSosFeed = false;
+        if (pendingForcedSosRefresh) {
+          pendingForcedSosRefresh = false;
+          setTimeout(() => loadSosDashboardFeed(true, false), 50);
+        }
       }
+    }
+
+    let sosStatusFilter = 'ALL'; // 'ALL' | 'PENDING' | 'DISPATCHED' | 'RESOLVED'
+    let sosSearchQuery = '';
+
+    function setSosStatusFilter(nextFilter) {
+      sosStatusFilter = nextFilter || 'ALL';
+      ['ALL', 'PENDING', 'DISPATCHED', 'RESOLVED'].forEach((k) => {
+        const el = document.getElementById(`sos-filter-${k}`);
+        if (!el) return;
+        const activeCls = k === 'PENDING'
+          ? 'px-2 py-0.5 rounded bg-rose-600 text-white font-bold fec-keep-white'
+          : (k === 'DISPATCHED'
+            ? 'px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold'
+            : (k === 'RESOLVED'
+              ? 'px-2 py-0.5 rounded bg-emerald-600 text-white font-bold fec-keep-white'
+              : 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold fec-keep-white'));
+        el.className = k === sosStatusFilter
+          ? activeCls
+          : 'px-2 py-0.5 rounded text-slate-400 hover:text-white font-semibold';
+      });
+      if (latestSosPayload) renderSosRescueCenter(latestSosPayload);
+    }
+
+    function setSosSearchQuery(val) {
+      sosSearchQuery = String(val || '').trim().toLowerCase();
+      if (latestSosPayload) renderSosRescueCenter(latestSosPayload);
     }
 
     function renderSosRescueCenter(data) {
@@ -3846,11 +4194,33 @@
       document.getElementById('sos-kpi-tow').innerText = `${kpis.tow_trucks_available ?? 0} / ${kpis.tow_trucks_total ?? 0}`;
 
       const listEl = document.getElementById('sos-incidents-list');
-      const incidents = data.incidents || [];
+      const allIncidents = data.incidents || [];
       const stations = data.stations || [];
 
+      const cntAllEl = document.getElementById('sos-f-cnt-ALL');
+      const cntPenEl = document.getElementById('sos-f-cnt-PENDING');
+      const cntDisEl = document.getElementById('sos-f-cnt-DISPATCHED');
+      const cntResEl = document.getElementById('sos-f-cnt-RESOLVED');
+      if (cntAllEl) cntAllEl.innerText = String(allIncidents.length);
+      if (cntPenEl) cntPenEl.innerText = String(allIncidents.filter((x) => x.status === 'PENDING').length);
+      if (cntDisEl) cntDisEl.innerText = String(allIncidents.filter((x) => x.status === 'DISPATCHED').length);
+      if (cntResEl) cntResEl.innerText = String(allIncidents.filter((x) => x.status === 'RESOLVED').length);
+
+      const incidents = allIncidents.filter((inc) => {
+        if (sosStatusFilter !== 'ALL' && inc.status !== sosStatusFilter) return false;
+        if (sosSearchQuery) {
+          const hay = `${inc.incident_code || ''} ${inc.reporter_name || ''} ${inc.reporter_phone || ''} ${inc.address_hint || ''} ${inc.description || ''}`.toLowerCase();
+          if (!hay.includes(sosSearchQuery)) return false;
+        }
+        return true;
+      });
+
       if (!incidents.length) {
-        listEl.innerHTML = '<div class="p-6 rounded-xl bg-[#070d1e] border border-slate-800 text-center text-xs text-slate-400">Chưa có yêu cầu SOS nào trong cụm này.</div>';
+        listEl.innerHTML = `<div class="p-6 rounded-xl bg-[#070d1e] border border-slate-800 text-center text-xs text-slate-400">${
+          allIncidents.length
+            ? 'Không có hồ sơ SOS nào khớp bộ lọc / từ khóa đang chọn.'
+            : 'Chưa có yêu cầu SOS nào trong cụm này.'
+        }</div>`;
       } else {
         const catMeta = {
           CITIZEN_RESCUE: { icon: '🆘', label: 'Người dân / Công nhân mắc kẹt' },
@@ -3882,7 +4252,7 @@
           if (inc.status === 'DISPATCHED') {
             statusPill = `<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 text-[10px] font-bold">🚑 ĐANG TIẾP CẬN (${escapeHtml(inc.dispatched_by || 'HQ')})</span>`;
           } else if (inc.status === 'RESOLVED') {
-            statusPill = '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-bold">✅ ĐÃ ỨNG CỨU AN TOÀN</span>';
+            statusPill = `<span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-emerald-700/60 text-[10px] font-bold">✅ ĐÃ ỨNG CỨU AN TOÀN${inc.dispatched_by ? ` (${escapeHtml(inc.dispatched_by)})` : ''}</span>`;
           }
 
           const vulnTag = inc.has_vulnerable
@@ -3893,7 +4263,7 @@
             ? `<a href="${escapeHtml(inc.media_url)}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700 text-[10px] font-semibold hover:bg-cyan-900">📷 Xem ảnh/video hiện trường</a>`
             : '';
 
-          const stName = inc.status === 'DISPATCHED'
+          const stName = inc.status !== 'PENDING'
             ? (inc.assigned_station_name || inc.suggested_station_name || 'Trạm trung tâm')
             : (inc.suggested_station_name || 'Trạm trung tâm');
 
@@ -3904,13 +4274,13 @@
           `;
           if (inc.status === 'PENDING') {
             actionBtns += `
-              <button type="button" onclick="confirmSosDispatch('${inc.id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold shadow transition">
+              <button type="button" onclick="confirmSosDispatch('${inc.id}', this)" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold shadow transition">
                 🚑 Xác Nhận Điều Đội
               </button>
             `;
           } else if (inc.status === 'DISPATCHED') {
             actionBtns += `
-              <button type="button" onclick="resolveSosIncident('${inc.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow transition">
+              <button type="button" onclick="resolveSosIncident('${inc.id}', this)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow transition">
                 ✅ Hoàn Tất Cứu Hộ
               </button>
             `;
@@ -3949,7 +4319,7 @@
 
               <div class="pt-2 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-2">
                 <div class="text-[11px] text-slate-300">
-                  <span class="text-slate-400">${inc.status === 'DISPATCHED' ? 'Trạm đang đi:' : 'AI đề xuất trạm:'}</span>
+                  <span class="text-slate-400">${inc.status === 'DISPATCHED' ? 'Trạm đang đi:' : (inc.status === 'RESOLVED' ? 'Trạm thực hiện:' : 'AI đề xuất trạm:')}</span>
                   <strong class="text-emerald-300"> ${escapeHtml(stName)}</strong>
                   <span class="text-slate-400"> (${unitLabels[inc.assigned_unit_type] || inc.assigned_unit_type} • ETA </span>
                   <strong class="text-amber-300 font-mono">${inc.eta_minutes ?? '--'}p</strong>
@@ -4072,58 +4442,81 @@
       }, 950);
     }
 
-    async function confirmSosDispatch(incidentId) {
+    const pendingSosActionIds = new Set();
+    async function confirmSosDispatch(incidentId, btnEl = null) {
+      if (pendingSosActionIds.has(incidentId)) return;
       return ensureAuthenticated(
         'Vui lòng đăng nhập bằng tài khoản Nhân viên Cứu hộ (emergency_op) hoặc Quản trị (admin) để xác nhận điều động đội cứu hộ.',
         async () => {
           if (!canAuthorizeSosRescue()) {
             openLoginModal(
               'Tài khoản hiện tại chưa có quyền điều động cứu hộ. Vui lòng đăng nhập bằng tài khoản emergency_op (ROLE_EMERGENCY) hoặc admin.',
-              () => confirmSosDispatch(incidentId)
+              () => confirmSosDispatch(incidentId, btnEl)
             );
             return;
           }
-          const res = await authFetch(`/api/v1/sos/${encodeURIComponent(incidentId)}/dispatch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({}),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            showStatusBanner(data.detail || 'Không thể điều động đội cứu hộ.', 'error');
-            return;
+          pendingSosActionIds.add(incidentId);
+          const origHtml = btnEl ? btnEl.innerHTML : '';
+          if (btnEl) { btnEl.disabled = true; btnEl.classList.add('opacity-60', 'cursor-wait'); btnEl.innerHTML = '⏳ Đang xuất đội...'; }
+          try {
+            const res = await authFetch(`/api/v1/sos/${encodeURIComponent(incidentId)}/dispatch`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({}),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showStatusBanner(data.detail || 'Không thể điều động đội cứu hộ.', 'error');
+              return;
+            }
+            showStatusBanner(data.message || 'Đã điều động đội cứu hộ thành công!', 'success');
+            await loadSosDashboardFeed(true, true);
+            try { new BroadcastChannel('fec_crm_sync').postMessage({ type: 'SOS_DISPATCHED', incident_id: incidentId }); } catch {}
+            try { new BroadcastChannel('fec_sos_channel').postMessage({ type: 'SOS_DISPATCHED', incident_id: incidentId }); } catch {}
+            loadAuditLogs();
+          } finally {
+            pendingSosActionIds.delete(incidentId);
+            if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('opacity-60', 'cursor-wait'); if (origHtml) btnEl.innerHTML = origHtml; }
           }
-          showStatusBanner(data.message || 'Đã điều động đội cứu hộ thành công!', 'success');
-          await loadSosDashboardFeed(true);
-          loadAuditLogs();
         }
       );
     }
 
-    async function resolveSosIncident(incidentId) {
+    async function resolveSosIncident(incidentId, btnEl = null) {
+      if (pendingSosActionIds.has(incidentId)) return;
       return ensureAuthenticated(
         'Vui lòng đăng nhập quyền ROLE_EMERGENCY hoặc ROLE_ADMIN để xác nhận hoàn tất ứng cứu.',
         async () => {
           if (!canAuthorizeSosRescue()) {
             openLoginModal(
               'Cần quyền ROLE_EMERGENCY (emergency_op) hoặc ROLE_ADMIN để đóng hồ sơ cứu hộ.',
-              () => resolveSosIncident(incidentId)
+              () => resolveSosIncident(incidentId, btnEl)
             );
             return;
           }
-          const res = await authFetch(`/api/v1/sos/${encodeURIComponent(incidentId)}/resolve`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ resolution_note: 'Đã tiếp cận hiện trường và ứng cứu an toàn.' }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            showStatusBanner(data.detail || 'Không thể cập nhật trạng thái hồ sơ.', 'error');
-            return;
+          pendingSosActionIds.add(incidentId);
+          const origHtml = btnEl ? btnEl.innerHTML : '';
+          if (btnEl) { btnEl.disabled = true; btnEl.classList.add('opacity-60', 'cursor-wait'); btnEl.innerHTML = '⏳ Đang hoàn tất...'; }
+          try {
+            const res = await authFetch(`/api/v1/sos/${encodeURIComponent(incidentId)}/resolve`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ resolution_note: 'Đã tiếp cận hiện trường và ứng cứu an toàn.' }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showStatusBanner(data.detail || 'Không thể cập nhật trạng thái hồ sơ.', 'error');
+              return;
+            }
+            showStatusBanner(data.message || 'Đã hoàn tất ứng cứu và thu hồi quân số về trạm.', 'success');
+            await loadSosDashboardFeed(true, true);
+            try { new BroadcastChannel('fec_crm_sync').postMessage({ type: 'SOS_RESOLVED', incident_id: incidentId }); } catch {}
+            try { new BroadcastChannel('fec_sos_channel').postMessage({ type: 'SOS_RESOLVED', incident_id: incidentId }); } catch {}
+            loadAuditLogs();
+          } finally {
+            pendingSosActionIds.delete(incidentId);
+            if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('opacity-60', 'cursor-wait'); if (origHtml) btnEl.innerHTML = origHtml; }
           }
-          showStatusBanner(data.message || 'Đã hoàn tất ứng cứu và thu hồi quân số về trạm.', 'success');
-          await loadSosDashboardFeed(true);
-          loadAuditLogs();
         }
       );
     }
@@ -4242,5 +4635,75 @@
       });
     }
   </script>
+  <!-- GLOBAL COMMAND CENTER DRAWER: SHOPEE / OMNICHANNEL CRM MULTI-ENTERPRISE SPLIT INBOX -->
+  <div id="fec3-command-drawer" onclick="if(event.target===this) closeCommandExceptionDrawer()" class="hidden fixed inset-0 z-[9998] bg-black/75 backdrop-blur-sm flex justify-end">
+    <div class="w-full max-w-5xl bg-[#0b1120] border-l-2 border-blue-500/60 h-screen max-h-screen overflow-hidden flex flex-col text-slate-100 shadow-2xl">
+      <!-- Top Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-800 shrink-0 bg-[#070d1e]">
+        <div>
+          <h3 class="text-sm font-black text-white uppercase tracking-wide flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+            Trung Tâm Tin Nhắn Đa Doanh Nghiệp &amp; Điều Độ Ngoại Lệ (Omnichannel CRM)
+          </h3>
+          <p class="text-[11px] text-slate-400">Phân luồng độc lập từng Doanh nghiệp như cửa hàng đa khách • Ưu tiên Ghim Đỏ ca Ngoại lệ &amp; Gói ULTRA/PRO</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/api/v1/marketplace/consolidated-report?format=html" target="_blank" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold text-xs hover:bg-amber-500/30">
+            📊 Báo Cáo Tổng Hợp 10 DN
+          </a>
+          <button onclick="closeCommandExceptionDrawer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">✕ Đóng</button>
+        </div>
+      </div>
+
+      <!-- 2-COLUMN SPLIT BODY: Left Thread List (38%) | Right Active 1-on-1 Workspace (62%) -->
+      <div class="flex-1 grid grid-cols-1 md:grid-cols-12 min-h-0">
+        <!-- LEFT 5 COLS: CATEGORIZED CONVERSATION LIST -->
+        <div class="md:col-span-5 border-r border-slate-800 flex flex-col min-h-0 bg-[#080f22]">
+          <div class="p-3 border-b border-slate-800 space-y-2 shrink-0">
+            <!-- Filter Tabs (Priority & CRM Status) -->
+            <div class="grid grid-cols-5 gap-1 bg-[#050914] p-1 rounded-lg border border-slate-800 text-[10px] font-bold">
+              <button type="button" id="crm-flt-all" onclick="setCrmInboxFilter('ALL')" class="py-1 rounded bg-blue-600 text-white fec-keep-white">Tất cả</button>
+              <button type="button" id="crm-flt-exc" onclick="setCrmInboxFilter('EXCEPTION')" class="py-1 rounded text-rose-300 hover:text-white">🚨 Ngoại lệ</button>
+              <button type="button" id="crm-flt-open" onclick="setCrmInboxFilter('OPEN')" class="py-1 rounded text-amber-300 hover:text-white">📥 Đang mở</button>
+              <button type="button" id="crm-flt-done" onclick="setCrmInboxFilter('RESOLVED')" class="py-1 rounded text-emerald-300 hover:text-white">✅ Đã xong</button>
+              <button type="button" id="crm-flt-sos" onclick="setCrmInboxFilter('SOS')" class="py-1 rounded text-cyan-300 hover:text-white">🆘 SOS</button>
+            </div>
+            <input id="crm-thread-search" type="text" oninput="renderCrmInboxUI()" placeholder="🔍 Tìm tên doanh nghiệp, mã số thuế, cụm..." class="w-full bg-[#0c1630] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div id="fec3-crm-thread-list" class="flex-1 overflow-y-auto divide-y divide-slate-800/70"></div>
+        </div>
+
+        <!-- RIGHT 7 COLS: ACTIVE 1-ON-1 CONVERSATION + ENTERPRISE CONTEXT + EXCEPTION ACTIONS -->
+        <div class="md:col-span-7 flex flex-col min-h-0 bg-[#0b1329]">
+          <!-- 1. Selected Enterprise Operational Profile Header -->
+          <div id="fec3-crm-active-header" class="px-4 py-3 border-b border-slate-800 bg-[#091024] shrink-0"></div>
+
+          <!-- 2. Scoped Operational Exceptions for Selected Enterprise ONLY -->
+          <div id="fec3-drawer-exceptions-list" class="px-4 py-2 space-y-2 max-h-[175px] overflow-y-auto shrink-0 border-b border-slate-800/80 empty:hidden"></div>
+
+          <!-- 3. Isolated 1-on-1 Chat Stream -->
+          <div id="fec3-drawer-chat-stream" class="flex-1 overflow-y-auto px-4 py-2.5 space-y-2 min-h-0"></div>
+
+          <!-- 4. Quick Canned Directives + Direct Reply Form -->
+          <form onsubmit="submitDrawerCommandReply(event)" class="p-3 border-t border-slate-800 bg-[#070d1e] space-y-2 shrink-0">
+            <input type="hidden" id="fec3-drawer-target-select" value="" />
+            <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+              <span class="text-slate-400 shrink-0 font-semibold">Mẫu phản hồi nhanh:</span>
+              <button type="button" onclick="fillQuickCommandReply('Trung tâm Chỉ huy xác nhận hành lang đội xe của quý đơn vị hiện an toàn (<25cm), cho phép xuất bến đúng lịch.')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300">✓ Tuyến xe an toàn</button>
+              <button type="button" onclick="fillQuickCommandReply('Đã phê duyệt điều động bổ sung 2 máy bơm lưu động từ trạm dự phòng tới kho của đơn vị trong 12 phút tới!')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300">⚡ Đã điều 2 bơm chi viện</button>
+              <button type="button" onclick="fillQuickCommandReply('Đơn vị nâng cấp lên gói ENTERPRISE PRO/ULTRA sẽ được miễn phí 0đ/lượt Xử lý Ngoại lệ (SLA ≤15p / 5p) và MILP máy bơm tự động.')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300">👑 Tư vấn nâng gói PRO</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="fec3-drawer-reply-inp" type="text" required placeholder="Nhập phương án / chỉ đạo gửi riêng cho Doanh nghiệp đang chọn..." class="flex-1 bg-[#0c1630] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs shadow fec-keep-white">Gửi Phản Hồi Riêng</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/fec3_platform.js"></script>
 </body>
 </html>

@@ -70,6 +70,11 @@ class CopilotChatService:
         now_iso = datetime.now(timezone.utc).isoformat()
         msg = req.message.strip()
 
+        # 0. Check if Commander is asking AI FEC to inspect, analyze, or dispatch an Enterprise Exception!
+        exc_resp = self._try_handle_enterprise_exception_command(msg, now_iso)
+        if exc_resp is not None:
+            return exc_resp
+
         if self._is_qa_question(msg):
             snapshot = self._build_live_snapshot(
                 scenario_id=req.scenario_id,
@@ -157,12 +162,116 @@ class CopilotChatService:
             timestamp=now_iso,
         )
 
+    def _try_handle_enterprise_exception_command(self, msg: str, now_iso: str) -> Optional[CopilotChatResponse]:
+        """Connect AI FEC Copilot (F06) directly to EnterpriseException workflow (Read -> AI Propose -> Approve & Push)."""
+        low = msg.lower()
+        if not any(k in low for k in ("ngoại lệ", "exc-", "sự cố doanh nghiệp", "sự cố nhà máy", "ngoai le")):
+            return None
+
+        from app.schemas.business import EnterpriseExceptionResolveRequest
+        from app.services.business.enterprise_portal_service import EnterprisePortalService
+
+        portal = EnterprisePortalService(self.db)
+        portal.ensure_ecosystem_seeded()
+
+        all_excs = portal.list_exceptions()
+        if not all_excs:
+            return CopilotChatResponse(
+                status="SUCCESS",
+                mode="QA",
+                reply="Hiện không có phiếu Sự cố Ngoại lệ nào từ các doanh nghiệp gửi về Trung tâm Chỉ huy.",
+                provenance="[AI_COPILOT_EXCEPTION_SYNC]",
+                timestamp=now_iso,
+            )
+
+        code_m = re.search(r"(exc-[a-z0-9\-]+)", low)
+        target_exc = None
+        if code_m:
+            wanted = code_m.group(1).upper()
+            target_exc = next((e for e in all_excs if e["exception_code"].upper() == wanted), None)
+        if not target_exc:
+            for e in all_excs:
+                comp_low = (e.get("company_name") or "").lower()
+                if any(tok in low for tok in comp_low.split() if len(tok) >= 4):
+                    target_exc = e
+                    break
+        if not target_exc:
+            target_exc = next((e for e in all_excs if e["status"] in ("OPEN", "AI_PROPOSED")), all_excs[0])
+
+        # Case A: Commander explicitly orders to approve & push new dispatch to Enterprise
+        if any(k in low for k in ("duyệt", "phê duyệt", "gửi điều phối", "đẩy về doanh nghiệp", "áp dụng phương án")):
+            if target_exc["status"] == "OPEN":
+                portal.ai_analyze_and_propose_exception(target_exc["id"], commander_instruction=msg)
+            res = portal.resolve_exception(
+                target_exc["id"],
+                EnterpriseExceptionResolveRequest(
+                    use_ai_proposal=True,
+                    command_resolution_note=f"Chỉ huy trưởng phê duyệt phương án Trợ lý AI FEC qua khẩu lệnh: '{msg}'.",
+                    resolved_by="Chỉ huy trưởng (qua Trợ lý AI FEC)",
+                ),
+            )
+            r_exc = res["resolved_exception"]
+            return CopilotChatResponse(
+                status="SUCCESS",
+                mode="ACTION",
+                reply=(
+                    f"✅ Đã phê duyệt phương án Trợ lý AI FEC và đẩy lệnh điều phối mới cho phiếu #{r_exc['exception_code']} "
+                    f"({r_exc['company_name']})!\n"
+                    f"• Phương án áp dụng: {r_exc['dispatch_override_mode']} (+{r_exc['extra_pumps_granted']} máy bơm chi viện).\n"
+                    f"• Dữ liệu bản đồ, tuyến xe và phân bổ máy bơm đã tự động cập nhật sang trang /enterprise của {r_exc['company_name']}!"
+                ),
+                provenance="[AI_EXCEPTION_APPROVED_AND_PUSHED]",
+                execution_summary=f"Đã phê duyệt & gửi điều phối mới cho phiếu #{r_exc['exception_code']} ({r_exc['status']})",
+                execution_result={"exception_code": r_exc["exception_code"], "status": r_exc["status"]},
+                timestamp=now_iso,
+            )
+
+        # Case B: Commander asks AI FEC to analyze & build a new dispatch proposal
+        if any(k in low for k in ("phân tích", "cập nhật", "điều phối", "đề xuất", "xử lý", "lập phương án")):
+            prop_res = portal.ai_analyze_and_propose_exception(target_exc["id"], commander_instruction=msg)
+            kpis = prop_res["proposal"]["simulated_kpis"]
+            return CopilotChatResponse(
+                status="SUCCESS",
+                mode="ACTION",
+                reply=(
+                    prop_res["analysis_summary"]
+                    + "\n\n💡 Để gửi lệnh điều phối mới này về trang Doanh nghiệp, bạn có thể bấm nút "
+                    "'✅ Phê Duyệt & Gửi Điều Phối Mới Về Doanh Nghiệp' trong Hộp thư Ngoại lệ, "
+                    f"hoặc gõ ngay tại đây: 'Phê duyệt và gửi điều phối ngoại lệ #{target_exc['exception_code']} về doanh nghiệp'."
+                ),
+                provenance="[AI_EXCEPTION_PROPOSAL]",
+                execution_summary=(
+                    f"AI đã cập nhật hiện trường & lập phương án điều phối mới cho #{target_exc['exception_code']} "
+                    f"(NEB={kpis.get('neb_vnd', 0):,.0f}đ, ROI={kpis.get('roi', 0)}x)"
+                ),
+                execution_result=prop_res["proposal"],
+                timestamp=now_iso,
+            )
+
+        # Case C: Pure QA listing open exceptions
+        open_list = [e for e in all_excs if e["status"] in ("OPEN", "AI_PROPOSED")]
+        lines = [f"Hiện có {len(open_list)} phiếu Sự cố Ngoại lệ đang chờ xử lý trên hệ thống:"]
+        for e in (open_list or all_excs[:3]):
+            lines.append(
+                f"• #{e['exception_code']} ({e['company_name']} • {e['status']}): {e['location_label']} "
+                f"(ngập thực đo {e['reported_depth_cm']}cm) — {e['description'][:120]}"
+            )
+        lines.append("💡 Bạn có thể gõ: 'Phân tích ngoại lệ #EXC-001 và lập điều phối mới' để tôi cập nhật hiện trường và tính lại phương án!")
+        return CopilotChatResponse(
+            status="SUCCESS",
+            mode="QA",
+            reply="\n".join(lines),
+            provenance="[AI_COPILOT_EXCEPTION_QA]",
+            timestamp=now_iso,
+        )
+
     def _is_qa_question(self, text: str) -> bool:
         """Distinguish read-only informational questions from imperative dispatch/simulation commands."""
         t = text.lower().strip()
 
         imperative_action_pattern = (
             r"(dồn toàn bộ|dồn hết|tập trung toàn bộ|tập trung hết|ưu tiên|phân bổ|"
+            r"không phân bổ|không cấp|cấm cấp|cắt bơm|cắt máy bơm|ngừng cấp|đừng cấp|0\s*máy\s*bơm|0\s*bơm|"
             r"điều phối|cấp máy bơm|cấp bơm|khóa xe|khóa toàn bộ|hold and protect|"
             r"ngừng xuất bến|giả lập|mô phỏng|thay đổi lượng mưa|kích hoạt|"
             r"dừng chờ|chờ nước rút|không vượt ngân sách|trần ngân sách|"

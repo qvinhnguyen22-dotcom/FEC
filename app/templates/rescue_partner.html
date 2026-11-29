@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cổng Điều Phối Đội Cứu Hộ &amp; Nguồn Lực (/rescue) — FEC 3.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+    }
+    .rp-card {
+      background: #111827;
+      border: 1px solid #263248;
+      border-radius: 1rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .rp-subcard {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 0.75rem;
+    }
+    @keyframes rpPulse {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65); }
+      70% { box-shadow: 0 0 0 12px rgba(244, 63, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+    .rp-pulse {
+      animation: rpPulse 1.8s infinite;
+    }
+    .leaflet-container {
+      background: #0f172a;
+      border-radius: 0.75rem;
+    }
+    .leaflet-control-attribution { display: none !important; }
+    .rp-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .rp-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .rp-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+  <!-- TOP RESCUE PARTNER NAVBAR -->
+  <header class="sticky top-0 z-40 bg-[#0b1120]/95 backdrop-blur border-b border-amber-500/25 shadow-lg">
+    <div class="max-w-[1480px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-rose-600 flex items-center justify-center text-white text-xl font-black shadow-lg shadow-amber-900/30">
+          🛟
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm md:text-base font-black tracking-tight text-white uppercase">
+              CỔNG ĐIỀU PHỐI ĐỘI CỨU HỘ ĐỐI TÁC
+            </h1>
+            <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-black tracking-wide">
+              FEC RESCUE DRIVER • 4-PORTAL MESH
+            </span>
+            <span id="rp-sse-pill" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
+              ● SSE Realtime 4 Cổng
+            </span>
+            <span id="rp-scenario-pill" class="px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-700/70 text-cyan-200 text-[10px] font-mono font-bold">
+              🌧️ Đang đồng bộ kịch bản...
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            Nhận SOS từ /sos &amp; Lệnh máy bơm ULTRA/Chỉ huy từ /enterprise, /dashboard • Quản trị máy bơm, nhân lực, xe kéo đồng bộ ngược về bộ giải MILP
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div id="rp-auth-logged-out" class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="openAuthModal('login')"
+            class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-md transition"
+          >
+            🔐 Đăng Nhập Đội Cứu Hộ
+          </button>
+        </div>
+        <div id="rp-auth-logged-in" class="hidden flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-600/70">
+          <div class="text-right">
+            <div id="rp-user-station" class="text-[11px] font-extrabold text-emerald-300 leading-tight">Trạm Cứu Hộ</div>
+            <div id="rp-user-email" class="text-[10px] text-slate-300 font-mono">cuuho@fec-rescue.vn</div>
+          </div>
+          <button type="button" onclick="openAuthModal('login')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 border border-slate-700">
+            Đổi TK
+          </button>
+          <button type="button" onclick="logoutRescuePartner()" class="px-2 py-1 rounded-lg bg-rose-950 hover:bg-rose-900 text-[10px] font-bold text-rose-200 border border-rose-700">
+            Thoát
+          </button>
+        </div>
+
+        <a href="/sos" target="_blank" class="px-2.5 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/70 text-rose-200 font-bold text-xs transition">
+          🆘 /sos ↗
+        </a>
+        <a href="/enterprise" target="_blank" class="px-2.5 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-700/70 text-emerald-200 font-bold text-xs transition">
+          🏭 /enterprise ↗
+        </a>
+        <a href="/dashboard" target="_blank" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">
+          📡 /dashboard ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1480px] mx-auto px-4 pt-4 space-y-4">
+    <!-- Toast / Alert Banner -->
+    <div id="rp-banner" class="hidden p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-3">
+      <span id="rp-banner-text"></span>
+      <button type="button" onclick="hideBanner()" class="text-xs opacity-70 hover:opacity-100">✕</button>
+    </div>
+
+    <!-- 5 TACTICAL KPI CARDS (LIVE POOL SYNCED TO /dashboard MILP) -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="rp-card p-3.5 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400">Nhiệm vụ chờ nhận</div>
+          <div id="kpi-pending" class="text-2xl font-black text-rose-400 font-mono mt-0.5">0</div>
+          <div id="kpi-critical-sub" class="text-[10px] text-rose-300/85 mt-0.5">0 nguy cấp • 0 B2B bơm</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-base">🚨</div>
+      </div>
+
+      <div class="rp-card p-3.5 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400">Đang xuất đội trên tuyến</div>
+          <div id="kpi-dispatched" class="text-2xl font-black text-amber-400 font-mono mt-0.5">0</div>
+          <div id="kpi-resolved-sub" class="text-[10px] text-emerald-300/90 mt-0.5">0 ca hoàn tất an toàn</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-base">🚤</div>
+      </div>
+
+      <div class="rp-card p-3.5 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400">Máy bơm lưu động (Pool)</div>
+          <div id="kpi-pumps" class="text-2xl font-black text-cyan-300 font-mono mt-0.5">0 / 0</div>
+          <div id="kpi-pumps-sub" class="text-[10px] text-cyan-300/80 mt-0.5">Đồng bộ trực tiếp MILP</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-base">⚙️</div>
+      </div>
+
+      <div class="rp-card p-3.5 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400">Đội xuồng, Nhân lực &amp; Xe kéo</div>
+          <div id="kpi-capacity" class="text-2xl font-black text-indigo-300 font-mono mt-0.5">0 / 0</div>
+          <div id="kpi-tow-sub" class="text-[10px] text-slate-400 mt-0.5">0 người • 0 xe kéo</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/40 flex items-center justify-center text-base">🛟</div>
+      </div>
+
+      <div class="rp-card p-3.5 flex items-center justify-between col-span-2 lg:col-span-1">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400">Thù lao &amp; Trợ giá CSR</div>
+          <div id="kpi-payout" class="text-xl font-black text-emerald-400 font-mono mt-0.5">0đ</div>
+          <div id="kpi-stations-sub" class="text-[10px] text-slate-400 mt-0.5">0 trạm (0 Mutual-Aid)</div>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-base">💰</div>
+      </div>
+    </section>
+
+    <!-- MAIN 2-COLUMN TACTICAL WORKSPACE -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- LEFT COLUMN (7 cols): 4-LAYER TACTICAL FLOOD/DISPATCH MAP + 1-ON-1 CHAT -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- Map Panel -->
+        <div class="rp-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-black text-white uppercase tracking-wide flex items-center gap-1.5">
+                🗺️ BẢN ĐỒ TÁC CHIẾN 4 LỚP (NGẬP LIGHTGBM • TRẠM &amp; BƠM • KHO/XƯỞNG • LỘ TRÌNH ĐIỀU PHỐI)
+              </h2>
+              <p class="text-[11px] text-slate-400">
+                Bật/tắt từng lớp dữ liệu bên dưới • Chọn 1 nhiệm vụ SOS/B2B để xem lộ trình né ngập từ Trạm xuất đội → Điểm sự cố
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-map-street" onclick="setRescueMapLayer('street')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold">
+                Đường phố
+              </button>
+              <button type="button" id="btn-map-sat" onclick="setRescueMapLayer('satellite')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold">
+                Vệ tinh
+              </button>
+              <button type="button" onclick="fitAllMapMarkers()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-[11px] font-bold">
+                🎯 Toàn khu vực
+              </button>
+            </div>
+          </div>
+
+          <!-- 5 Layer Toggle Chips -->
+          <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+            <button type="button" id="lyr-btn-flood" onclick="toggleMapLayer('flood')" class="px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-500/70 text-rose-200 font-bold">
+              🌊 Ngập LightGBM (<span id="cnt-flood-segs">0</span>)
+            </button>
+            <button type="button" id="lyr-btn-incidents" onclick="toggleMapLayer('incidents')" class="px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-500/70 text-amber-200 font-bold">
+              🆘 SOS &amp; B2B Bơm
+            </button>
+            <button type="button" id="lyr-btn-stations" onclick="toggleMapLayer('stations')" class="px-2.5 py-1 rounded-lg bg-sky-950/90 border border-sky-500/70 text-sky-200 font-bold">
+              🛟 Trạm &amp; Mutual-Aid
+            </button>
+            <button type="button" id="lyr-btn-facilities" onclick="toggleMapLayer('facilities')" class="px-2.5 py-1 rounded-lg bg-purple-950/90 border border-purple-500/70 text-purple-200 font-bold">
+              🏭 Kho / Nhà máy
+            </button>
+            <button type="button" id="lyr-btn-routes" onclick="toggleMapLayer('routes')" class="px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-500/70 text-emerald-200 font-bold">
+              🧭 Tuyến điều phối
+            </button>
+            <span class="ml-auto text-[10px] text-slate-400 hidden sm:inline">
+              🔴 ≥35cm • 🟠 10–35cm • 🟢 An toàn
+            </span>
+          </div>
+
+          <div id="rescue-map" class="w-full h-[450px] border border-slate-700/80 z-10"></div>
+
+          <!-- Selected Mission Route Telemetry HUD -->
+          <div id="selected-route-hud" class="rp-subcard p-3.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="hud-code" class="font-mono font-black text-amber-300 text-sm">Chưa chọn nhiệm vụ</span>
+                <span id="hud-source-pill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black"></span>
+                <span id="hud-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">--</span>
+              </div>
+              <a
+                id="hud-gmaps-link"
+                href="#"
+                target="_blank"
+                class="hidden px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition"
+              >
+                🧭 Mở chỉ đường Google Maps ↗
+              </a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px] text-slate-300">
+              <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Trạm xuất phát</div>
+                <div id="hud-station" class="font-bold text-cyan-300 mt-0.5">--</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Cự ly &amp; ETA né ngập</div>
+                <div id="hud-eta" class="font-bold text-amber-300 font-mono mt-0.5">--</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400">Ngập hiện trường / LightGBM</div>
+                <div id="hud-depth" class="font-bold text-rose-300 font-mono mt-0.5">--</div>
+              </div>
+            </div>
+            <div id="hud-streets" class="text-[11px] text-emerald-300/95 bg-emerald-950/30 border border-emerald-800/50 rounded-lg px-2.5 py-1.5 hidden"></div>
+          </div>
+        </div>
+
+        <!-- 1-ON-1 DIRECT CHAT WITH CITIZEN / ENTERPRISE (SOS_RESCUE_CHAT) -->
+        <div class="rp-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-black text-white uppercase tracking-wide flex items-center gap-1.5">
+                💬 LIÊN LẠC TRỰC TIẾP VỚI NGƯỜI DÂN / DOANH NGHIỆP (2 CHIỀU)
+              </h2>
+              <p id="chat-target-subtitle" class="text-[11px] text-slate-400">
+                Chọn 1 nhiệm vụ SOS/B2B để nhắn tin trực tuyến (đồng bộ tức thời về /sos và /enterprise)
+              </p>
+            </div>
+            <span id="chat-incident-chip" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 font-mono text-[11px] font-bold text-amber-300">
+              #--
+            </span>
+          </div>
+
+          <div id="rp-chat-messages" class="h-44 overflow-y-auto rp-scroll space-y-2 p-3 rounded-xl bg-[#070d1a] border border-slate-800 text-xs">
+            <div class="text-slate-500 italic text-[11px]">Chưa có hồ sơ nhiệm vụ nào được chọn...</div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="sendQuickChat('Đội cứu hộ đã xuất phát theo lộ trình né ngập, dự kiến tới nơi trong vài phút tới. Vui lòng giữ liên lạc!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10.5px] text-slate-200 transition">
+              🚤 Đã xuất phát, sắp tới
+            </button>
+            <button type="button" onclick="sendQuickChat('Đội máy bơm lưu động đã tới cổng kho/nhà máy, đề nghị mở cổng và chỉ vị trí lắp ống hút!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10.5px] text-slate-200 transition">
+              ⚙️ Đội bơm đã tới cổng xưởng
+            </button>
+            <button type="button" onclick="sendQuickChat('Đội đã tới gần đầu hẻm, vui lòng nháy đèn pin hoặc ra tín hiệu để đội định vị chính xác!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10.5px] text-slate-200 transition">
+              🔦 Tới đầu hẻm, ra tín hiệu
+            </button>
+          </div>
+
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="rp-chat-input"
+              placeholder="Nhắn hướng dẫn vị trí, tiến độ máy bơm hoặc SĐT đội trưởng cho người dân / nhà máy..."
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400"
+              onkeydown="if(event.key==='Enter') sendRescueChat();"
+            />
+            <button
+              type="button"
+              id="btn-rp-send-chat"
+              onclick="sendRescueChat()"
+              class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow transition"
+            >
+              Gửi Tin
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (5 cols): SWITCHABLE MISSIONS QUEUE & RESOURCE/STATION MANAGER -->
+      <div class="lg:col-span-5 space-y-3.5">
+        <!-- Main Mode Switcher -->
+        <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#111827] border border-slate-700/80">
+          <button
+            type="button"
+            id="mode-tab-missions"
+            onclick="switchRightMode('missions')"
+            class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-xs shadow transition"
+          >
+            📋 Hàng Đợi Nhiệm Vụ (<span id="badge-missions-cnt">0</span>)
+          </button>
+          <button
+            type="button"
+            id="mode-tab-resources"
+            onclick="switchRightMode('resources')"
+            class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-extrabold text-xs transition"
+          >
+            🚒 Máy Bơm, Nhân Lực &amp; Trạm (<span id="badge-stations-cnt">0</span>)
+          </button>
+        </div>
+
+        <!-- PANEL 1: LIVE MISSIONS DISPATCH QUEUE -->
+        <div id="right-panel-missions" class="space-y-3.5">
+          <!-- Dispatch Station Selector Bar -->
+          <div class="rp-card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-black text-amber-300 uppercase tracking-wide">
+                🚒 Trạm xuất đội &amp; Phương tiện điều động
+              </span>
+              <button type="button" onclick="loadTacticalFeed(true)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10.5px] font-bold text-cyan-300 transition">
+                🔄 Đồng bộ
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1">Chọn Trạm Cứu Hộ xuất phát</label>
+                <select id="dispatch-station-select" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-semibold focus:outline-none focus:border-amber-400">
+                  <option value="">✨ Tự động theo Trạm AI gần nhất</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-1">Loại lực lượng điều động</label>
+                <select id="dispatch-unit-select" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-semibold focus:outline-none focus:border-amber-400">
+                  <option value="">✨ Tự động theo loại nhiệm vụ</option>
+                  <option value="RESPONSE_TEAM">🚤 Đội xuồng / Phản ứng nhanh</option>
+                  <option value="MOBILE_PUMP">⚙️ Đội máy bơm lưu động chống ngập</option>
+                  <option value="TOW_TRUCK">🚛 Xe cẩu kéo cứu hộ giao thông</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <input
+                type="text"
+                id="dispatch-custom-note"
+                placeholder="Ghi chú kèm lệnh xuất đội (VD: Đội bơm số 1 - Anh Hùng 0909xxx đang qua cầu Tân Thuận...)"
+                class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-[11.5px] text-slate-100 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+          </div>
+
+          <!-- Filter Tabs + Live Queue -->
+          <div class="rp-card p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h2 class="text-xs font-black text-white uppercase tracking-wide">
+                📡 TÍN HIỆU SOS &amp; LỆNH MÁY BƠM ĐỒNG BỘ
+              </h2>
+              <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-[10.5px]">
+                <button type="button" id="tab-PENDING" onclick="setQueueFilter('PENDING')" class="px-2 py-1 rounded-lg bg-rose-600 text-white font-extrabold">
+                  Chờ (<span id="cnt-PENDING">0</span>)
+                </button>
+                <button type="button" id="tab-DISPATCHED" onclick="setQueueFilter('DISPATCHED')" class="px-2 py-1 rounded-lg text-slate-400 hover:text-white font-bold">
+                  Đang đi (<span id="cnt-DISPATCHED">0</span>)
+                </button>
+                <button type="button" id="tab-RESOLVED" onclick="setQueueFilter('RESOLVED')" class="px-2 py-1 rounded-lg text-slate-400 hover:text-white font-bold">
+                  Xong (<span id="cnt-RESOLVED">0</span>)
+                </button>
+                <button type="button" id="tab-ALL" onclick="setQueueFilter('ALL')" class="px-2 py-1 rounded-lg text-slate-400 hover:text-white font-bold">
+                  Tất cả
+                </button>
+              </div>
+            </div>
+
+            <div id="rp-queue-list" class="space-y-3 max-h-[640px] overflow-y-auto rp-scroll pr-1">
+              <div class="p-6 text-center text-xs text-slate-400">Đang kết nối luồng dữ liệu 4 cổng...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: RESCUE RESOURCES & STATION INVENTORY MANAGER (SYNCS BACK TO /dashboard MILP) -->
+        <div id="right-panel-resources" class="hidden space-y-3.5">
+          <div class="rp-card p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-black text-cyan-300 uppercase tracking-wide">
+                  🚒 QUẢN TRỊ NGUỒN LỰC TRẠM (ĐỒNG BỘ LÊN /dashboard &amp; MILP)
+                </h2>
+                <p class="text-[10.5px] text-slate-400 mt-0.5">
+                  Mọi thay đổi máy bơm, đội xuồng, nhân lực, xe kéo sẽ cập nhật tức thời lên Trung tâm Chỉ huy &amp; bộ giải MILP
+                </p>
+              </div>
+            </div>
+
+            <!-- Action Buttons: Add Station + Upload Excel/CSV + Download Template -->
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onclick="openStationModal(null)"
+                class="flex-1 py-2 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs shadow transition"
+              >
+                ➕ Thêm Trạm / Nguồn Lực Mới
+              </button>
+              <label class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow cursor-pointer transition flex items-center gap-1">
+                <span>📤 Nạp Excel/CSV</span>
+                <input id="station-upload-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="uploadStationsFile(this)" />
+              </label>
+              <button
+                type="button"
+                onclick="downloadStationCsvTemplate()"
+                class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-[11px] transition"
+                title="Tải tệp mẫu CSV để thử nạp nguồn lực"
+              >
+                📄 Mẫu CSV
+              </button>
+            </div>
+
+            <!-- Live Pool Totals Bar -->
+            <div id="resource-pool-bar" class="grid grid-cols-3 gap-2 text-center text-[11px]">
+              <div class="p-2 rounded-xl bg-slate-900 border border-cyan-800/60">
+                <div class="text-[10px] text-slate-400">⚙️ Máy bơm lưu động</div>
+                <div id="pool-pumps-val" class="font-mono font-black text-cyan-300 text-sm">0 / 0</div>
+              </div>
+              <div class="p-2 rounded-xl bg-slate-900 border border-indigo-800/60">
+                <div class="text-[10px] text-slate-400">🚤 Đội xuồng / Nhân lực</div>
+                <div id="pool-teams-val" class="font-mono font-black text-indigo-300 text-sm">0 (0 người)</div>
+              </div>
+              <div class="p-2 rounded-xl bg-slate-900 border border-amber-800/60">
+                <div class="text-[10px] text-slate-400">🚛 Xe cẩu kéo</div>
+                <div id="pool-tow-val" class="font-mono font-black text-amber-300 text-sm">0 / 0</div>
+              </div>
+            </div>
+
+            <!-- Station Cards List -->
+            <div id="rp-stations-list" class="space-y-2.5 max-h-[600px] overflow-y-auto rp-scroll pr-1">
+              <div class="p-4 text-center text-xs text-slate-400">Đang tải danh sách trạm...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ADD / EDIT RESCUE STATION MODAL -->
+  <div id="rp-station-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111827] border border-cyan-500/40 rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div>
+          <h3 id="station-modal-title" class="text-sm font-black text-white uppercase">🚒 Thêm Trạm Cứu Hộ &amp; Nguồn Lực</h3>
+          <p class="text-[11px] text-slate-400">Dữ liệu lưu xong sẽ đồng bộ lập tức về /dashboard &amp; bộ giải MILP</p>
+        </div>
+        <button type="button" onclick="closeStationModal()" class="text-slate-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+
+      <div id="station-modal-err" class="hidden p-2.5 rounded-xl bg-rose-950 border border-rose-700 text-rose-200 text-xs font-semibold"></div>
+
+      <form id="rp-station-form" onsubmit="submitStationForm(event)" class="space-y-3">
+        <input type="hidden" id="st-edit-id" value="" />
+        <div>
+          <label class="text-[11px] text-slate-300 font-semibold block mb-1">Tên Trạm / Đội Cứu Hộ *</label>
+          <input id="st-name" type="text" required placeholder="VD: Trạm Máy Bơm Cơ Động KCX Tân Thuận" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-300 font-semibold block mb-1">Thuộc Cụm Khu Vực (đồng bộ MILP của Cụm)</label>
+          <select id="st-cluster" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+            <option value="">✨ Tự động gắn cụm gần tọa độ nhất</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Vĩ độ (Lat) *</label>
+            <input id="st-lat" type="number" step="0.00001" required value="10.74250" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-mono" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Kinh độ (Lng) *</label>
+            <input id="st-lng" type="number" step="0.00001" required value="106.72350" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-mono" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10.5px] text-cyan-300 font-bold block mb-1">⚙️ Máy bơm</label>
+            <input id="st-pumps" type="number" min="0" max="100" required value="4" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-cyan-700/70 text-xs text-white font-mono font-bold" />
+          </div>
+          <div>
+            <label class="text-[10.5px] text-indigo-300 font-bold block mb-1">🚤 Đội xuồng</label>
+            <input id="st-teams" type="number" min="0" max="100" required value="4" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-indigo-700/70 text-xs text-white font-mono font-bold" />
+          </div>
+          <div>
+            <label class="text-[10.5px] text-amber-300 font-bold block mb-1">🚛 Xe kéo</label>
+            <input id="st-tow" type="number" min="0" max="100" required value="2" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-700/70 text-xs text-white font-mono font-bold" />
+          </div>
+        </div>
+        <p class="text-[10.5px] text-slate-400">
+          💡 Mỗi đội xuồng/phản ứng nhanh tương đương <strong>4 nhân lực ứng cứu</strong> được tự động cộng vào tổng quân số MILP của Trung tâm Chỉ huy.
+        </p>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeStationModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+            Hủy
+          </button>
+          <button type="submit" id="btn-station-save" class="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs shadow-lg transition">
+            💾 Lưu &amp; Đồng Bộ Chỉ Huy
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL: LOGIN & REGISTER RESCUE PARTNER -->
+  <div id="rp-auth-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111827] border border-amber-500/40 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm font-black text-white uppercase">🔐 Tài Khoản Đối Tác Cứu Hộ</h3>
+          <p class="text-[11px] text-slate-400">Đăng nhập quyền <code>ROLE_EMERGENCY</code> hoặc đăng ký Trạm mới</p>
+        </div>
+        <button type="button" onclick="closeAuthModal()" class="text-slate-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+        <button type="button" id="auth-tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-amber-500 text-slate-950 font-black">
+          Đăng Nhập
+        </button>
+        <button type="button" id="auth-tab-register" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-slate-400 hover:text-white font-bold">
+          Đăng Ký Trạm Mới
+        </button>
+      </div>
+
+      <div id="auth-modal-err" class="hidden p-2.5 rounded-xl bg-rose-950/90 border border-rose-700 text-rose-200 text-xs font-semibold"></div>
+
+      <!-- LOGIN FORM -->
+      <form id="rp-login-form" onsubmit="submitRescueLogin(event)" class="space-y-3">
+        <div>
+          <label class="text-[11px] text-slate-300 font-semibold block mb-1">Email / Tên đăng nhập Đội Cứu Hộ</label>
+          <input id="login-username" type="text" required value="cuuho.namsg@fec-rescue.vn" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-300 font-semibold block mb-1">Mật khẩu</label>
+          <input id="login-password" type="password" required value="Rescue1@2026" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1.5">
+          <div class="text-[10px] font-bold text-amber-300 uppercase">Chọn nhanh tài khoản Demo Đội Cứu Hộ:</div>
+          <div class="grid grid-cols-1 gap-1.5 text-[11px]">
+            <button type="button" onclick="quickFillRescue('cuuho.namsg@fec-rescue.vn','Rescue1@2026')" class="text-left px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">
+              🚤 Trạm Cứu Hộ Nam Sài Gòn – Q7 (<span class="font-mono text-amber-300">cuuho.namsg@fec-rescue.vn</span>)
+            </button>
+            <button type="button" onclick="quickFillRescue('cuuho.khudong@fec-rescue.vn','Rescue2@2026')" class="text-left px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">
+              🛟 Trạm Cứu Hộ Thủy Bộ Khu Đông – Thủ Đức (<span class="font-mono text-cyan-300">cuuho.khudong@fec-rescue.vn</span>)
+            </button>
+            <button type="button" onclick="quickFillRescue('emergency_op','Emergency@2026')" class="text-left px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">
+              🛡️ Trực Ban Điều Phối Cứu Hộ (<span class="font-mono text-emerald-300">emergency_op</span>)
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-login-submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg transition">
+          🔓 ĐĂNG NHẬP &amp; KÍCH HOẠT QUYỀN ĐIỀU PHỐI
+        </button>
+      </form>
+
+      <!-- REGISTER NEW RESCUE STATION FORM -->
+      <form id="rp-register-form" onsubmit="submitRescueRegister(event)" class="hidden space-y-2.5">
+        <div>
+          <label class="text-[11px] text-slate-300 font-semibold block mb-1">Tên Trạm / Đội Cứu Hộ *</label>
+          <input id="reg-station-name" type="text" required placeholder="VD: Đội Xuồng Cứu Hộ Nhà Bè" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Đội trưởng *</label>
+            <input id="reg-fullname" type="text" required placeholder="Nguyễn Văn Hùng" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">SĐT Hotline *</label>
+            <input id="reg-phone" type="tel" required placeholder="0909888777" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Email đăng nhập *</label>
+            <input id="reg-email" type="email" required placeholder="tram.nhabe@fec-rescue.vn" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Mật khẩu (≥6 ký tự) *</label>
+            <input id="reg-password" type="password" required minlength="6" placeholder="Rescue@2026" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Vĩ độ Trạm (Lat)</label>
+            <input id="reg-lat" type="number" step="0.0001" value="10.7425" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-mono" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-300 font-semibold block mb-1">Kinh độ Trạm (Lng)</label>
+            <input id="reg-lng" type="number" step="0.0001" value="106.7235" class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-mono" />
+          </div>
+        </div>
+        <button type="submit" id="btn-reg-submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg transition">
+          ✨ ĐĂNG KÝ TRẠM ĐỐI TÁC &amp; KÍCH HOẠT NGAY
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = 'fec_rescue_token';
+    const USER_KEY = 'fec_rescue_user_json';
+
+    let rescueMap = null;
+    let rescueTileLayer = null;
+    let floodLayer = null;
+    let facilitiesLayer = null;
+    let rescueStationsLayer = null;
+    let rescueIncidentsLayer = null;
+    let allRoutesLayer = null;
+    let rescueActiveRouteLayer = null;
+
+    const layerVisibility = {
+      flood: true,
+      incidents: true,
+      stations: true,
+      facilities: true,
+      routes: true,
+    };
+
+    let activeScenario = null;
+    let allFloodSegments = [];
+    let allFacilities = [];
+    let allStations = [];
+    let allClusters = [];
+    let poolSummary = {};
+    let allIncidents = [];
+
+    let rightMode = 'missions'; // 'missions' | 'resources'
+    let currentFilter = 'PENDING';
+    let selectedIncidentId = null;
+    let isFetchingFeed = false;
+    let pendingActionAfterLogin = null;
+    const busyIncidentIds = new Set();
+
+    const UNIT_LABELS = {
+      RESPONSE_TEAM: '🚤 Đội xuồng / Phản ứng nhanh',
+      TOW_TRUCK: '🚛 Xe cẩu kéo cứu hộ',
+      MOBILE_PUMP: '⚙️ Đội máy bơm lưu động',
+    };
+
+    const CAT_META = {
+      CITIZEN_RESCUE: { icon: '🆘', label: 'Cứu hộ nhân mạng', cls: 'text-rose-300' },
+      FLEET_STALL: { icon: '🚛', label: 'Cứu hộ xe hàng / giao thông', cls: 'text-amber-300' },
+      FLOOD_HAZARD: { icon: '⚙️', label: 'Điều động máy bơm / Xử lý ngập', cls: 'text-cyan-300' },
+    };
+
+    const SOURCE_BADGES = {
+      CITIZEN_SOS: { label: '🆘 DÂN CƯ (/sos)', cls: 'bg-rose-950 text-rose-200 border border-rose-600' },
+      ULTRA_PUMP_DISPATCH: { label: '⚡ DOANH NGHIỆP ULTRA BƠM', cls: 'bg-emerald-950 text-emerald-200 border border-emerald-500' },
+      COMMAND_PUMP_DISPATCH: { label: '🛡️ LỆNH CHỈ HUY CHI VIỆN BƠM', cls: 'bg-blue-950 text-blue-200 border border-blue-500' },
+      B2B_RESCUE_BOOKING: { label: '🏭 CỨU HỘ B2B (/enterprise)', cls: 'bg-indigo-950 text-indigo-200 border border-indigo-500' },
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getRescueToken() {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    }
+
+    function getRescueUser() {
+      try {
+        const raw = localStorage.getItem(USER_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function showBanner(msg, type = 'info') {
+      const box = document.getElementById('rp-banner');
+      const txt = document.getElementById('rp-banner-text');
+      const styles = {
+        success: 'bg-emerald-950/90 border-emerald-600 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-600 text-rose-200',
+        warning: 'bg-amber-950/90 border-amber-500 text-amber-200',
+        info: 'bg-slate-800/95 border-cyan-600 text-cyan-200',
+      };
+      box.className = `p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-3 ${styles[type] || styles.info}`;
+      txt.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideBanner() {
+      document.getElementById('rp-banner').classList.add('hidden');
+    }
+
+    function broadcastSosSync(payload) {
+      try {
+        const bc1 = new BroadcastChannel('fec_sos_channel');
+        bc1.postMessage(payload);
+        bc1.close();
+      } catch {}
+      try {
+        const bc2 = new BroadcastChannel('fec_crm_sync');
+        bc2.postMessage(payload);
+        bc2.close();
+      } catch {}
+    }
+
+    // -------------------------------------------------------------------------
+    // AUTH MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderAuthHeader() {
+      const token = getRescueToken();
+      const user = getRescueUser();
+      const loggedOutEl = document.getElementById('rp-auth-logged-out');
+      const loggedInEl = document.getElementById('rp-auth-logged-in');
+      if (token && user) {
+        loggedOutEl.classList.add('hidden');
+        loggedInEl.classList.remove('hidden');
+        document.getElementById('rp-user-station').textContent = user.station_name || user.full_name || 'Đội Cứu Hộ FEC';
+        document.getElementById('rp-user-email').textContent = `${user.email || user.username} (${user.role})`;
+      } else {
+        loggedOutEl.classList.remove('hidden');
+        loggedInEl.classList.add('hidden');
+      }
+      autoMatchUserStationOption();
+    }
+
+    function openAuthModal(tab = 'login') {
+      document.getElementById('auth-modal-err').classList.add('hidden');
+      switchAuthTab(tab);
+      document.getElementById('rp-auth-modal').classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('rp-auth-modal').classList.add('hidden');
+    }
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('rp-login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('rp-register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('auth-tab-login').className = isLogin
+        ? 'py-2 rounded-lg bg-amber-500 text-slate-950 font-black'
+        : 'py-2 rounded-lg text-slate-400 hover:text-white font-bold';
+      document.getElementById('auth-tab-register').className = !isLogin
+        ? 'py-2 rounded-lg bg-emerald-500 text-slate-950 font-black'
+        : 'py-2 rounded-lg text-slate-400 hover:text-white font-bold';
+    }
+
+    function quickFillRescue(username, password) {
+      document.getElementById('login-username').value = username;
+      document.getElementById('login-password').value = password;
+    }
+
+    async function submitRescueLogin(ev) {
+      ev.preventDefault();
+      const errBox = document.getElementById('auth-modal-err');
+      errBox.classList.add('hidden');
+      const btn = document.getElementById('btn-login-submit');
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang xác thực...';
+      try {
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('login-username').value.trim(),
+            password: document.getElementById('login-password').value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = data.detail || 'Sai tài khoản hoặc mật khẩu!';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const tokenData = data.data;
+        if (tokenData.user.role !== 'ROLE_EMERGENCY' && tokenData.user.role !== 'ROLE_ADMIN') {
+          errBox.textContent = `Tài khoản có quyền ${tokenData.user.role}. Cổng này chỉ dành cho Đội Cứu Hộ (ROLE_EMERGENCY) hoặc Quản trị (ROLE_ADMIN)!`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        localStorage.setItem(TOKEN_KEY, tokenData.access_token);
+        localStorage.setItem(USER_KEY, JSON.stringify(tokenData.user));
+        renderAuthHeader();
+        closeAuthModal();
+        showBanner(`✅ Đăng nhập thành công: ${tokenData.user.station_name || tokenData.user.full_name}!`, 'success');
+        if (typeof pendingActionAfterLogin === 'function') {
+          const fn = pendingActionAfterLogin;
+          pendingActionAfterLogin = null;
+          fn();
+        }
+      } catch (err) {
+        errBox.textContent = 'Lỗi kết nối: ' + err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔓 ĐĂNG NHẬP & KÍCH HOẠT QUYỀN ĐIỀU PHỐI';
+      }
+    }
+
+    async function submitRescueRegister(ev) {
+      ev.preventDefault();
+      const errBox = document.getElementById('auth-modal-err');
+      errBox.classList.add('hidden');
+      const btn = document.getElementById('btn-reg-submit');
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang khởi tạo Trạm Cứu Hộ...';
+      try {
+        const res = await fetch('/api/v1/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            account_type: 'RESCUE',
+            station_name: document.getElementById('reg-station-name').value.trim(),
+            full_name: document.getElementById('reg-fullname').value.trim(),
+            phone_number: document.getElementById('reg-phone').value.trim(),
+            email: document.getElementById('reg-email').value.trim(),
+            password: document.getElementById('reg-password').value,
+            lat: parseFloat(document.getElementById('reg-lat').value) || 10.7425,
+            lng: parseFloat(document.getElementById('reg-lng').value) || 106.7235,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = data.detail || 'Không thể đăng ký trạm mới!';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const tokenData = data.data;
+        localStorage.setItem(TOKEN_KEY, tokenData.access_token);
+        localStorage.setItem(USER_KEY, JSON.stringify(tokenData.user));
+        renderAuthHeader();
+        closeAuthModal();
+        showBanner(`🎉 Đã kích hoạt Trạm Cứu Hộ mới: ${tokenData.user.station_name}!`, 'success');
+        await loadTacticalFeed(true);
+      } catch (err) {
+        errBox.textContent = 'Lỗi kết nối: ' + err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ ĐĂNG KÝ TRẠM ĐỐI TÁC & KÍCH HOẠT NGAY';
+      }
+    }
+
+    function logoutRescuePartner() {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      renderAuthHeader();
+      showBanner('Đã đăng xuất tài khoản Đội Cứu Hộ (đang ở chế độ xem giám sát).', 'info');
+    }
+
+    function ensureRescueLoggedIn(callback) {
+      const token = getRescueToken();
+      const user = getRescueUser();
+      if (token && user && (user.role === 'ROLE_EMERGENCY' || user.role === 'ROLE_ADMIN')) {
+        callback();
+        return;
+      }
+      pendingActionAfterLogin = callback;
+      openAuthModal('login');
+      showBanner('Vui lòng đăng nhập tài khoản Đội Cứu Hộ (ROLE_EMERGENCY) để thao tác điều phối hoặc cập nhật quân số!', 'warning');
+    }
+
+    // -------------------------------------------------------------------------
+    // 4-LAYER TACTICAL GIS MAP
+    // -------------------------------------------------------------------------
+    function initRescueMap() {
+      rescueMap = L.map('rescue-map', { zoomControl: true }).setView([10.7528, 106.7265], 12);
+      setRescueMapLayer('street');
+      floodLayer = L.layerGroup().addTo(rescueMap);
+      facilitiesLayer = L.layerGroup().addTo(rescueMap);
+      allRoutesLayer = L.layerGroup().addTo(rescueMap);
+      rescueStationsLayer = L.layerGroup().addTo(rescueMap);
+      rescueIncidentsLayer = L.layerGroup().addTo(rescueMap);
+      rescueActiveRouteLayer = L.layerGroup().addTo(rescueMap);
+    }
+
+    function setRescueMapLayer(mode) {
+      if (!rescueMap) return;
+      if (rescueTileLayer) rescueMap.removeLayer(rescueTileLayer);
+      if (mode === 'satellite') {
+        rescueTileLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 19 }
+        ).addTo(rescueMap);
+      } else {
+        rescueTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(rescueMap);
+      }
+      document.getElementById('btn-map-street').className = mode === 'street'
+        ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold'
+        : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold';
+      document.getElementById('btn-map-sat').className = mode === 'satellite'
+        ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold'
+        : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold';
+    }
+
+    function toggleMapLayer(key) {
+      layerVisibility[key] = !layerVisibility[key];
+      const activeStyles = {
+        flood: 'px-2.5 py-1 rounded-lg bg-rose-950/90 border border-rose-500/70 text-rose-200 font-bold',
+        incidents: 'px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-500/70 text-amber-200 font-bold',
+        stations: 'px-2.5 py-1 rounded-lg bg-sky-950/90 border border-sky-500/70 text-sky-200 font-bold',
+        facilities: 'px-2.5 py-1 rounded-lg bg-purple-950/90 border border-purple-500/70 text-purple-200 font-bold',
+        routes: 'px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-500/70 text-emerald-200 font-bold',
+      };
+      const btn = document.getElementById(`lyr-btn-${key}`);
+      if (btn) {
+        btn.className = layerVisibility[key]
+          ? activeStyles[key]
+          : 'px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-500 font-semibold line-through';
+      }
+      renderMapLayers();
+    }
+
+    function fitAllMapMarkers() {
+      if (!rescueMap) return;
+      const pts = [];
+      allStations.forEach((s) => pts.push([s.lat, s.lng]));
+      allIncidents.filter((i) => i.status !== 'RESOLVED').forEach((i) => pts.push([i.lat, i.lng]));
+      if (pts.length >= 2) {
+        rescueMap.fitBounds(L.latLngBounds(pts), { padding: [36, 36] });
+      } else if (pts.length === 1) {
+        rescueMap.setView(pts[0], 14);
+      }
+    }
+
+    function flyToStation(stationId) {
+      const st = allStations.find((s) => s.station_id === stationId);
+      if (st && rescueMap) {
+        rescueMap.flyTo([st.lat, st.lng], 15, { duration: 0.7 });
+      }
+    }
+
+    function renderMapLayers() {
+      if (!rescueMap) return;
+      floodLayer.clearLayers();
+      facilitiesLayer.clearLayers();
+      allRoutesLayer.clearLayers();
+      rescueStationsLayer.clearLayers();
+      rescueIncidentsLayer.clearLayers();
+
+      // Layer 1: Live LightGBM Flood Segments
+      let floodedCnt = 0;
+      if (layerVisibility.flood) {
+        allFloodSegments.forEach((seg) => {
+          if (!Array.isArray(seg.latlngs) || seg.latlngs.length < 2) return;
+          const d = Number(seg.depth_cm || 0);
+          if (d >= 10) floodedCnt += 1;
+          const color = d >= 35 ? '#ef4444' : d >= 10 ? '#f59e0b' : '#22c55e';
+          const weight = d >= 35 ? 4.5 : d >= 10 ? 3.2 : 2;
+          const opacity = d >= 35 ? 0.85 : d >= 10 ? 0.72 : 0.32;
+          L.polyline(seg.latlngs, { color, weight, opacity })
+            .addTo(floodLayer)
+            .bindTooltip(`<strong>${escapeHtml(seg.road_name)}</strong><br/>Dự báo ngập LightGBM: <strong>${d.toFixed(1)} cm</strong>`, { sticky: true });
+        });
+      }
+      document.getElementById('cnt-flood-segs').textContent = floodedCnt;
+
+      // Layer 2: Facilities (Warehouses / Factories)
+      if (layerVisibility.facilities) {
+        allFacilities.forEach((fac) => {
+          const isFlooded = Number(fac.predicted_depth_cm || 0) >= 20;
+          const iconHtml = `
+            <div style="width:24px;height:24px;border-radius:7px;background:${isFlooded ? '#7e22ce' : '#334155'};border:1.5px solid ${isFlooded ? '#e9d5ff' : '#94a3b8'};display:flex;align-items:center;justify-content:center;font-size:12px;">
+              🏭
+            </div>
+          `;
+          L.marker([fac.lat, fac.lng], {
+            icon: L.divIcon({ className: '', html: iconHtml, iconSize: [24, 24], iconAnchor: [12, 12] }),
+          })
+            .addTo(facilitiesLayer)
+            .bindTooltip(
+              `<strong>${escapeHtml(fac.name)}</strong><br/>Đơn vị: ${escapeHtml(fac.company_name)}<br/>Ngập dự báo: <strong>${fac.predicted_depth_cm} cm</strong> • Bơm cố định: ${fac.fixed_pumps}`,
+              { direction: 'top' }
+            );
+        });
+      }
+
+      // Layer 3: Stations & Mutual-Aid B2B Stations
+      if (layerVisibility.stations) {
+        allStations.forEach((st) => {
+          const isMutual = st.station_kind === 'MUTUAL_AID_B2B';
+          const bg = isMutual ? '#7c3aed' : '#0284c7';
+          const border = isMutual ? '#ddd6fe' : '#e0f2fe';
+          const iconHtml = `
+            <div style="width:30px;height:30px;border-radius:10px;background:${bg};border:2px solid ${border};display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 3px 10px rgba(2,132,199,0.5);">
+              ${isMutual ? '🤝' : '🛟'}
+            </div>
+          `;
+          L.marker([st.lat, st.lng], {
+            icon: L.divIcon({ className: '', html: iconHtml, iconSize: [30, 30], iconAnchor: [15, 15] }),
+          })
+            .addTo(rescueStationsLayer)
+            .bindTooltip(
+              `<strong>${escapeHtml(st.name)}</strong>${isMutual ? ' <span style="color:#c4b5fd">[MUTUAL-AID B2B]</span>' : ''}<br/>` +
+              `⚙️ Máy bơm: <strong>${st.mobile_pumps_available}/${st.mobile_pumps_total}</strong> • 🚤 Đội: <strong>${st.response_teams_available}/${st.response_teams_total}</strong> (${st.workers_available} người)<br/>` +
+              `🚛 Xe kéo: <strong>${st.tow_trucks_available}/${st.tow_trucks_total}</strong>`,
+              { direction: 'top' }
+            );
+        });
+      }
+
+      // Layer 4: All Active Dispatch Routes + Incidents
+      if (layerVisibility.routes) {
+        allIncidents.forEach((inc) => {
+          if (inc.status === 'RESOLVED' || inc.id === selectedIncidentId) return;
+          if (!Array.isArray(inc.route_polyline) || inc.route_polyline.length < 2) return;
+          const isDisp = inc.status === 'DISPATCHED';
+          L.polyline(inc.route_polyline, {
+            color: isDisp ? '#10b981' : '#fbbf24',
+            weight: isDisp ? 3 : 2,
+            opacity: isDisp ? 0.65 : 0.4,
+            dashArray: isDisp ? null : '5,6',
+          }).addTo(allRoutesLayer);
+        });
+      }
+
+      if (layerVisibility.incidents) {
+        allIncidents.forEach((inc) => {
+          if (inc.status === 'RESOLVED' && inc.id !== selectedIncidentId) return;
+          const isSelected = inc.id === selectedIncidentId;
+          const isPump = inc.assigned_unit_type === 'MOBILE_PUMP';
+          const color = inc.status === 'DISPATCHED'
+            ? '#10b981'
+            : inc.status === 'RESOLVED'
+              ? '#64748b'
+              : isPump
+                ? '#0ea5e9'
+                : inc.severity_level === 'CRITICAL'
+                  ? '#e11d48'
+                  : '#f59e0b';
+          const size = isSelected ? 36 : 28;
+          const pulseCls = inc.status === 'PENDING' ? 'rp-pulse' : '';
+          const pinText = isPump ? 'BƠM' : 'SOS';
+          const iconHtml = `
+            <div class="${pulseCls}" style="width:${size}px;height:${size}px;border-radius:999px;background:${color};border:${isSelected ? '3px solid #fef08a' : '2px solid #ffffff'};display:flex;align-items:center;justify-content:center;font-size:${isSelected ? '10px' : '8.5px'};font-weight:900;color:#fff;box-shadow:0 0 14px ${color};">
+              ${pinText}
+            </div>
+          `;
+          const marker = L.marker([inc.lat, inc.lng], {
+            icon: L.divIcon({ className: '', html: iconHtml, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
+          }).addTo(rescueIncidentsLayer);
+
+          marker.on('click', () => selectIncident(inc.id, true));
+          marker.bindTooltip(
+            `<strong>${escapeHtml(inc.incident_code)}</strong> • ${escapeHtml(inc.reporter_name)} (${inc.effective_depth_cm}cm)`,
+            { direction: 'top' }
+          );
+        });
+      }
+
+      renderSelectedRouteOnMap(false);
+    }
+
+    function renderSelectedRouteOnMap(shouldFit = true) {
+      if (!rescueActiveRouteLayer) return;
+      rescueActiveRouteLayer.clearLayers();
+      const inc = allIncidents.find((x) => x.id === selectedIncidentId);
+      const gmapsLink = document.getElementById('hud-gmaps-link');
+      const streetsBox = document.getElementById('hud-streets');
+      const srcPill = document.getElementById('hud-source-pill');
+
+      if (!inc) {
+        document.getElementById('hud-code').textContent = 'Chưa chọn nhiệm vụ';
+        document.getElementById('hud-status-pill').textContent = '--';
+        document.getElementById('hud-station').textContent = '--';
+        document.getElementById('hud-eta').textContent = '--';
+        document.getElementById('hud-depth').textContent = '--';
+        gmapsLink.classList.add('hidden');
+        streetsBox.classList.add('hidden');
+        srcPill.classList.add('hidden');
+        return;
+      }
+
+      const stId = inc.assigned_station_id || inc.suggested_station_id;
+      const stName = inc.assigned_station_name || inc.suggested_station_name || 'Trạm Cứu Hộ Trung Tâm';
+      const stObj = allStations.find((s) => s.station_id === stId);
+
+      document.getElementById('hud-code').textContent = `${inc.incident_code} — ${inc.reporter_name}`;
+      const srcMeta = SOURCE_BADGES[inc.mission_source] || SOURCE_BADGES.CITIZEN_SOS;
+      srcPill.textContent = srcMeta.label;
+      srcPill.className = `px-2 py-0.5 rounded-full text-[9.5px] font-black ${srcMeta.cls}`;
+      srcPill.classList.remove('hidden');
+
+      const pill = document.getElementById('hud-status-pill');
+      if (inc.status === 'PENDING') {
+        pill.textContent = '⏳ CHỜ ĐỘI NHẬN CUỐC';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-950 text-rose-300 border border-rose-600';
+      } else if (inc.status === 'DISPATCHED') {
+        pill.textContent = `🚑 ĐANG XUẤT ĐỘI (${inc.dispatched_by || 'RESCUE'})`;
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-950 text-emerald-300 border border-emerald-500';
+      } else {
+        pill.textContent = '✅ ĐÃ HOÀN TẤT';
+        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-800 text-slate-300 border border-slate-600';
+      }
+
+      document.getElementById('hud-station').textContent = stName;
+      document.getElementById('hud-eta').textContent = `${inc.route_distance_km ?? '--'} km • ~${inc.eta_minutes ?? '--'} phút`;
+      document.getElementById('hud-depth').textContent = `Báo ${inc.reported_depth_cm} cm | AI ${inc.predicted_depth_cm} cm`;
+
+      if (inc.route_street_summary) {
+        streetsBox.textContent = `🛣️ Hành lang né ngập điều phối: ${inc.route_street_summary}`;
+        streetsBox.classList.remove('hidden');
+      } else {
+        streetsBox.classList.add('hidden');
+      }
+
+      if (stObj) {
+        gmapsLink.href = `https://www.google.com/maps/dir/?api=1&origin=${stObj.lat},${stObj.lng}&destination=${inc.lat},${inc.lng}&travelmode=driving`;
+      } else {
+        gmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${inc.lat},${inc.lng}`;
+      }
+      gmapsLink.classList.remove('hidden');
+
+      if (Array.isArray(inc.route_polyline) && inc.route_polyline.length >= 2) {
+        const isDisp = inc.status === 'DISPATCHED';
+        L.polyline(inc.route_polyline, {
+          color: isDisp ? '#34d399' : '#38bdf8',
+          weight: 9,
+          opacity: 0.28,
+        }).addTo(rescueActiveRouteLayer);
+        const routeLine = L.polyline(inc.route_polyline, {
+          color: isDisp ? '#10b981' : '#f59e0b',
+          weight: 4.5,
+          opacity: 0.96,
+          dashArray: isDisp ? null : '8, 7',
+        }).addTo(rescueActiveRouteLayer);
+
+        L.circleMarker(inc.route_polyline[0], {
+          radius: 7,
+          color: '#38bdf8',
+          fillColor: '#0284c7',
+          fillOpacity: 1,
+        }).addTo(rescueActiveRouteLayer).bindTooltip(`Xuất phát: ${stName}`);
+
+        if (shouldFit) {
+          rescueMap.fitBounds(routeLine.getBounds(), { padding: [46, 46] });
+        }
+      } else if (shouldFit) {
+        rescueMap.setView([inc.lat, inc.lng], 15);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TACTICAL FEED LOADING & RENDERING
+    // -------------------------------------------------------------------------
+    function switchRightMode(mode) {
+      rightMode = mode === 'resources' ? 'resources' : 'missions';
+      document.getElementById('right-panel-missions').classList.toggle('hidden', rightMode !== 'missions');
+      document.getElementById('right-panel-resources').classList.toggle('hidden', rightMode !== 'resources');
+      document.getElementById('mode-tab-missions').className = rightMode === 'missions'
+        ? 'py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-xs shadow transition'
+        : 'py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-extrabold text-xs transition';
+      document.getElementById('mode-tab-resources').className = rightMode === 'resources'
+        ? 'py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black text-xs shadow transition'
+        : 'py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-extrabold text-xs transition';
+    }
+
+    function populateStationSelector() {
+      const sel = document.getElementById('dispatch-station-select');
+      const prevVal = sel.value;
+      const opts = ['<option value="">✨ Tự động theo Trạm AI gần nhất</option>'];
+      allStations.forEach((st) => {
+        opts.push(
+          `<option value="${escapeHtml(st.station_id)}">${escapeHtml(st.name)} (Bơm:${st.mobile_pumps_available} | Xuồng:${st.response_teams_available} | Kéo:${st.tow_trucks_available})</option>`
+        );
+      });
+      sel.innerHTML = opts.join('');
+      if (prevVal && allStations.some((s) => s.station_id === prevVal)) {
+        sel.value = prevVal;
+      } else {
+        autoMatchUserStationOption();
+      }
+
+      const clSel = document.getElementById('st-cluster');
+      if (clSel && allClusters.length) {
+        const curCl = clSel.value;
+        clSel.innerHTML = '<option value="">✨ Tự động gắn cụm gần tọa độ nhất</option>' +
+          allClusters.map((c) => `<option value="${escapeHtml(c.dataset_version_id)}">${escapeHtml(c.cluster_name)}</option>`).join('');
+        if (curCl) clSel.value = curCl;
+      }
+    }
+
+    function autoMatchUserStationOption() {
+      const user = getRescueUser();
+      const sel = document.getElementById('dispatch-station-select');
+      if (!user || !user.station_name || !sel || !allStations.length) return;
+      const target = user.station_name.toLowerCase();
+      const matched = allStations.find(
+        (s) => s.name.toLowerCase().includes(target) || target.includes(s.name.toLowerCase())
+      );
+      if (matched) sel.value = matched.station_id;
+    }
+
+    async function loadTacticalFeed(forceFit = false) {
+      if (isFetchingFeed) return;
+      isFetchingFeed = true;
+      try {
+        const res = await fetch('/api/v1/rescue/tactical-feed');
+        if (!res.ok) return;
+        const data = await res.json();
+        activeScenario = data.active_scenario || null;
+        allFloodSegments = data.flood_segments || [];
+        allFacilities = data.facilities || [];
+        allStations = data.stations || [];
+        allClusters = data.clusters || [];
+        poolSummary = data.pool_summary || {};
+        allIncidents = data.incidents || [];
+
+        if (activeScenario) {
+          document.getElementById('rp-scenario-pill').textContent =
+            `🌧️ Mưa ${activeScenario.rainfall_mm}mm • Triều +${activeScenario.tide_level_m}m`;
+        }
+
+        populateStationSelector();
+        updateKpis();
+
+        if (!selectedIncidentId || !allIncidents.some((x) => x.id === selectedIncidentId)) {
+          const firstActive = allIncidents.find((x) => x.status === 'PENDING')
+            || allIncidents.find((x) => x.status === 'DISPATCHED')
+            || allIncidents[0];
+          if (firstActive) selectedIncidentId = firstActive.id;
+        }
+
+        renderQueue();
+        renderStationsInventory();
+        renderMapLayers();
+        if (forceFit) {
+          if (selectedIncidentId) renderSelectedRouteOnMap(true);
+          else fitAllMapMarkers();
+        }
+        loadSelectedChat();
+      } catch (err) {
+        console.error('Tactical feed error:', err);
+      } finally {
+        isFetchingFeed = false;
+      }
+    }
+
+    function updateKpis() {
+      const pending = allIncidents.filter((i) => i.status === 'PENDING');
+      const dispatched = allIncidents.filter((i) => i.status === 'DISPATCHED');
+      const resolved = allIncidents.filter((i) => i.status === 'RESOLVED');
+      const critPending = pending.filter((i) => i.severity_level === 'CRITICAL').length;
+      const pumpPending = pending.filter((i) => i.assigned_unit_type === 'MOBILE_PUMP').length;
+
+      document.getElementById('kpi-pending').textContent = pending.length;
+      document.getElementById('kpi-critical-sub').textContent = `${critPending} nguy cấp • ${pumpPending} lệnh bơm`;
+      document.getElementById('kpi-dispatched').textContent = dispatched.length;
+      document.getElementById('kpi-resolved-sub').textContent = `${resolved.length} ca hoàn tất an toàn`;
+
+      document.getElementById('cnt-PENDING').textContent = pending.length;
+      document.getElementById('cnt-DISPATCHED').textContent = dispatched.length;
+      document.getElementById('cnt-RESOLVED').textContent = resolved.length;
+      document.getElementById('badge-missions-cnt').textContent = pending.length + dispatched.length;
+      document.getElementById('badge-stations-cnt').textContent = allStations.length;
+
+      const pAvail = poolSummary.mobile_pumps_available ?? 0;
+      const pTot = poolSummary.mobile_pumps_total ?? 0;
+      const tAvail = poolSummary.response_teams_available ?? 0;
+      const tTot = poolSummary.response_teams_total ?? 0;
+      const wAvail = poolSummary.tow_trucks_available ?? 0;
+      const wTot = poolSummary.tow_trucks_total ?? 0;
+      const workersAvail = poolSummary.workers_available ?? (tAvail * 4);
+      const workersTot = poolSummary.workers_total ?? (tTot * 4);
+
+      document.getElementById('kpi-pumps').textContent = `${pAvail} / ${pTot}`;
+      document.getElementById('kpi-capacity').textContent = `${tAvail + wAvail} / ${tTot + wTot}`;
+      document.getElementById('kpi-tow-sub').textContent = `${workersAvail}/${workersTot} nhân lực • ${wAvail}/${wTot} xe kéo`;
+      document.getElementById('kpi-stations-sub').textContent = `${poolSummary.stations_count || allStations.length} trạm (${poolSummary.mutual_aid_stations_count || 0} Mutual-Aid)`;
+
+      document.getElementById('pool-pumps-val').textContent = `${pAvail} / ${pTot}`;
+      document.getElementById('pool-teams-val').textContent = `${tAvail}/${tTot} (${workersAvail} người)`;
+      document.getElementById('pool-tow-val').textContent = `${wAvail} / ${wTot}`;
+
+      const totalEarned = allIncidents
+        .filter((i) => i.status === 'DISPATCHED' || i.status === 'RESOLVED')
+        .reduce((acc, i) => acc + Number(i.rescuer_payout_vnd || 0) + Number(i.csr_subsidy_vnd || 0), 0);
+      document.getElementById('kpi-payout').textContent = totalEarned.toLocaleString('vi-VN') + 'đ';
+    }
+
+    function setQueueFilter(statusTab) {
+      currentFilter = statusTab;
+      ['PENDING', 'DISPATCHED', 'RESOLVED', 'ALL'].forEach((t) => {
+        const el = document.getElementById(`tab-${t}`);
+        if (!el) return;
+        const activeColor = t === 'PENDING'
+          ? 'bg-rose-600 text-white font-extrabold'
+          : t === 'DISPATCHED'
+            ? 'bg-amber-500 text-slate-950 font-extrabold'
+            : t === 'RESOLVED'
+              ? 'bg-emerald-600 text-white font-extrabold'
+              : 'bg-cyan-600 text-white font-extrabold';
+        el.className = t === currentFilter
+          ? `px-2 py-1 rounded-lg ${activeColor}`
+          : 'px-2 py-1 rounded-lg text-slate-400 hover:text-white font-bold';
+      });
+      renderQueue();
+    }
+
+    function selectIncident(incId, fitMap = true) {
+      selectedIncidentId = incId;
+      renderQueue();
+      renderMapLayers();
+      renderSelectedRouteOnMap(fitMap);
+      loadSelectedChat();
+    }
+
+    function renderQueue() {
+      const container = document.getElementById('rp-queue-list');
+      const items = currentFilter === 'ALL'
+        ? allIncidents
+        : allIncidents.filter((i) => i.status === currentFilter);
+
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="p-6 rounded-xl bg-slate-900/70 border border-slate-800 text-center text-xs text-slate-400">
+            Hiện không có nhiệm vụ nào ở trạng thái <strong>${currentFilter}</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = items.map((inc) => {
+        const isSelected = inc.id === selectedIncidentId;
+        const cat = CAT_META[inc.incident_category] || { icon: '🆘', label: 'Khẩn cấp', cls: 'text-rose-300' };
+        const srcMeta = SOURCE_BADGES[inc.mission_source] || SOURCE_BADGES.CITIZEN_SOS;
+        const isProxy = (inc.description || '').includes('[ĐẶT CỨU HỘ DÙM]');
+        const payoutVnd = inc.incident_category === 'CITIZEN_RESCUE'
+          ? Number(inc.csr_subsidy_vnd || 350000)
+          : Number(inc.rescuer_payout_vnd || 0);
+        const payoutLabel = inc.incident_category === 'CITIZEN_RESCUE'
+          ? `+${payoutVnd.toLocaleString('vi-VN')}đ (CSR)`
+          : `+${payoutVnd.toLocaleString('vi-VN')}đ`;
+
+        const sevBadge = inc.severity_level === 'CRITICAL'
+          ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-600 text-[9.5px] font-black">NGUY CẤP ${inc.priority_score}</span>`
+          : inc.severity_level === 'HIGH'
+            ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-600 text-[9.5px] font-black">CAO ${inc.priority_score}</span>`
+            : `<span class="px-1.5 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-700 text-[9.5px] font-bold">TB ${inc.priority_score}</span>`;
+
+        const stationDisplay = inc.assigned_station_name || inc.suggested_station_name || 'Trạm trung tâm';
+
+        let actionHtml = '';
+        if (inc.status === 'PENDING') {
+          actionHtml = `
+            <button
+              type="button"
+              onclick="event.stopPropagation(); acceptAndDispatchSos('${inc.id}', this)"
+              class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-white font-black text-xs shadow-lg transition"
+            >
+              ⚡ NHẬN LỆNH &amp; GỬI LỘ TRÌNH XUẤT ĐỘI
+            </button>
+          `;
+        } else if (inc.status === 'DISPATCHED') {
+          actionHtml = `
+            <button
+              type="button"
+              onclick="event.stopPropagation(); completeSosMission('${inc.id}', this)"
+              class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg transition"
+            >
+              ✅ XÁC NHẬN HOÀN TẤT NHIỆM VỤ
+            </button>
+          `;
+        } else {
+          actionHtml = `
+            <span class="flex-1 py-1.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-emerald-300 font-bold text-[11px] text-center">
+              ✅ Đã hoàn tất &amp; thu hồi quân số
+            </span>
+          `;
+        }
+
+        return `
+          <div
+            onclick="selectIncident('${inc.id}', true)"
+            class="p-3.5 rounded-xl border cursor-pointer transition space-y-2 ${
+              isSelected
+                ? 'bg-[#162038] border-amber-400 shadow-lg shadow-amber-950/40'
+                : 'bg-[#0b1326] border-slate-800 hover:border-slate-600'
+            }"
+          >
+            <div class="flex items-center justify-between gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-mono font-black text-white text-xs">${escapeHtml(inc.incident_code)}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black ${srcMeta.cls}">${srcMeta.label}</span>
+                ${sevBadge}
+                ${isProxy ? '<span class="px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-600 text-[9px] font-bold">🤝 ĐẶT DÙM</span>' : ''}
+              </div>
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-950/90 border border-emerald-700/70 text-emerald-300 font-mono text-[10px] font-extrabold">
+                ${payoutLabel}
+              </span>
+            </div>
+
+            <div class="text-xs text-slate-200 space-y-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-white">${cat.icon} ${escapeHtml(inc.reporter_name)}</span>
+                <a href="tel:${escapeHtml(inc.reporter_phone)}" onclick="event.stopPropagation()" class="font-mono text-[11px] text-cyan-300 hover:underline">
+                  📞 ${escapeHtml(inc.reporter_phone)}
+                </a>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                📍 ${escapeHtml(inc.address_hint || `(${inc.lat.toFixed(4)}, ${inc.lng.toFixed(4)})`)}
+              </div>
+              <div class="text-[11px] text-slate-300">
+                👥 <strong>${inc.people_count}</strong> • 🌊 Ngập <strong>${inc.reported_depth_cm}cm</strong> (AI: ${inc.predicted_depth_cm}cm) • ⏱️ ETA <strong class="text-amber-300">${inc.eta_minutes ?? '--'}p</strong> (${inc.route_distance_km ?? '--'} km)
+              </div>
+            </div>
+
+            ${inc.description ? `<p class="text-[11px] text-slate-300 bg-slate-900/90 p-2 rounded-lg border border-slate-800 leading-relaxed">"${escapeHtml(inc.description)}"</p>` : ''}
+
+            <div class="text-[10.5px] text-slate-400 flex items-center justify-between gap-2">
+              <span>🛟 ${escapeHtml(stationDisplay)} (${UNIT_LABELS[inc.assigned_unit_type] || inc.assigned_unit_type})</span>
+              ${inc.media_url ? `<a href="${escapeHtml(inc.media_url)}" target="_blank" onclick="event.stopPropagation()" class="text-cyan-300 hover:underline font-bold">📷 Ảnh</a>` : ''}
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 flex items-center gap-2">
+              ${actionHtml}
+              <button
+                type="button"
+                onclick="event.stopPropagation(); selectIncident('${inc.id}', true)"
+                class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-[11px] font-bold"
+              >
+                🗺️ Tuyến
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // RESOURCE & STATION INVENTORY MANAGER (SYNCS BACK TO /dashboard & MILP)
+    // -------------------------------------------------------------------------
+    function renderStationsInventory() {
+      const box = document.getElementById('rp-stations-list');
+      if (!allStations.length) {
+        box.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">Chưa có trạm cứu hộ nào trong hệ thống.</div>';
+        return;
+      }
+      box.innerHTML = allStations.map((st) => {
+        const isMutual = st.station_kind === 'MUTUAL_AID_B2B';
+        return `
+          <div class="p-3 rounded-xl bg-[#0b1326] border ${isMutual ? 'border-purple-600/60' : 'border-slate-800'} space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-extrabold text-white">${isMutual ? '🤝' : '🛟'} ${escapeHtml(st.name)}</span>
+                  ${isMutual ? '<span class="px-1.5 py-0.5 rounded bg-purple-950 text-purple-200 border border-purple-600 text-[9px] font-black">MUTUAL-AID B2B</span>' : ''}
+                </div>
+                <div class="text-[10.5px] text-slate-400 mt-0.5">
+                  📍 ${escapeHtml(st.cluster_name)} • <span class="font-mono">${st.lat.toFixed(4)}, ${st.lng.toFixed(4)}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="flyToStation('${st.station_id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-bold" title="Xem trên bản đồ">📍</button>
+                <button type="button" onclick="openStationModal('${st.station_id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-bold" title="Sửa số lượng máy bơm / nhân lực">✏️</button>
+                <button type="button" onclick="deleteStation('${st.station_id}', '${escapeHtml(st.name)}')" class="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-[10px] font-bold" title="Xóa trạm">🗑️</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-[10.5px]">
+              <div class="px-2 py-1.5 rounded-lg bg-slate-900 border border-cyan-900/60">
+                <div class="text-slate-400 text-[9.5px]">⚙️ Máy bơm</div>
+                <div class="font-mono font-black text-cyan-300">${st.mobile_pumps_available}/${st.mobile_pumps_total} rảnh</div>
+              </div>
+              <div class="px-2 py-1.5 rounded-lg bg-slate-900 border border-indigo-900/60">
+                <div class="text-slate-400 text-[9.5px]">🚤 Đội / Nhân lực</div>
+                <div class="font-mono font-black text-indigo-300">${st.response_teams_available}/${st.response_teams_total} (${st.workers_available}đ)</div>
+              </div>
+              <div class="px-2 py-1.5 rounded-lg bg-slate-900 border border-amber-900/60">
+                <div class="text-slate-400 text-[9.5px]">🚛 Xe cẩu kéo</div>
+                <div class="font-mono font-black text-amber-300">${st.tow_trucks_available}/${st.tow_trucks_total} rảnh</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openStationModal(stationId) {
+      ensureRescueLoggedIn(() => {
+        document.getElementById('station-modal-err').classList.add('hidden');
+        const st = stationId ? allStations.find((s) => s.station_id === stationId) : null;
+        document.getElementById('st-edit-id').value = st ? st.station_id : '';
+        document.getElementById('station-modal-title').textContent = st
+          ? `✏️ Cập Nhật Nguồn Lực: ${st.name}`
+          : '🚒 Thêm Trạm Cứu Hộ & Nguồn Lực Mới';
+        document.getElementById('st-name').value = st ? st.name : '';
+        document.getElementById('st-cluster').value = (st && st.dataset_version_id) ? st.dataset_version_id : '';
+        document.getElementById('st-lat').value = st ? st.lat.toFixed(5) : '10.74250';
+        document.getElementById('st-lng').value = st ? st.lng.toFixed(5) : '106.72350';
+        document.getElementById('st-pumps').value = st ? st.mobile_pumps_total : 4;
+        document.getElementById('st-teams').value = st ? st.response_teams_total : 4;
+        document.getElementById('st-tow').value = st ? st.tow_trucks_total : 2;
+        document.getElementById('rp-station-modal').classList.remove('hidden');
+      });
+    }
+
+    function closeStationModal() {
+      document.getElementById('rp-station-modal').classList.add('hidden');
+    }
+
+    async function submitStationForm(ev) {
+      ev.preventDefault();
+      const errBox = document.getElementById('station-modal-err');
+      errBox.classList.add('hidden');
+      const btn = document.getElementById('btn-station-save');
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang lưu & đồng bộ MILP...';
+      try {
+        const editId = document.getElementById('st-edit-id').value.trim();
+        const body = {
+          name: document.getElementById('st-name').value.trim(),
+          lat: parseFloat(document.getElementById('st-lat').value),
+          lng: parseFloat(document.getElementById('st-lng').value),
+          dataset_version_id: document.getElementById('st-cluster').value || null,
+          mobile_pumps_count: parseInt(document.getElementById('st-pumps').value, 10) || 0,
+          response_teams_count: parseInt(document.getElementById('st-teams').value, 10) || 0,
+          tow_trucks_count: parseInt(document.getElementById('st-tow').value, 10) || 0,
+        };
+        const url = editId ? `/api/v1/rescue/stations/${encodeURIComponent(editId)}` : '/api/v1/rescue/stations';
+        const method = editId ? 'PATCH' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${getRescueToken()}`,
+          },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = data.detail || 'Không thể lưu trạm cứu hộ!';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        closeStationModal();
+        showBanner(`✅ ${data.message}`, 'success');
+        await loadTacticalFeed(false);
+        broadcastSosSync({ type: 'STATION_INVENTORY_UPDATED' });
+      } catch (err) {
+        errBox.textContent = 'Lỗi kết nối: ' + err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Lưu & Đồng Bộ Chỉ Huy';
+      }
+    }
+
+    function deleteStation(stationId, stationName) {
+      ensureRescueLoggedIn(async () => {
+        if (!confirm(`Xác nhận xóa trạm "${stationName}" và cập nhật lại nguồn lực lên Trung tâm Chỉ huy?`)) return;
+        const res = await fetch(`/api/v1/rescue/stations/${encodeURIComponent(stationId)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${getRescueToken()}` },
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.detail || 'Không thể xóa trạm này!', 'error');
+          return;
+        }
+        showBanner(`✅ ${data.message}`, 'success');
+        await loadTacticalFeed(false);
+        broadcastSosSync({ type: 'STATION_INVENTORY_UPDATED' });
+      });
+    }
+
+    function uploadStationsFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      ensureRescueLoggedIn(async () => {
+        const fd = new FormData();
+        fd.append('file', file);
+        showBanner(`⏳ Đang nạp nguồn lực từ '${file.name}' và đồng bộ lên Trung tâm Chỉ huy...`, 'info');
+        try {
+          const res = await fetch('/api/v1/rescue/stations/upload', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${getRescueToken()}` },
+            body: fd,
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.detail || 'Nạp tệp thất bại!', 'error');
+            return;
+          }
+          showBanner(`✅ ${data.message}`, 'success');
+          await loadTacticalFeed(false);
+          broadcastSosSync({ type: 'STATION_INVENTORY_UPDATED' });
+        } catch (err) {
+          showBanner('Lỗi tải tệp: ' + err.message, 'error');
+        } finally {
+          input.value = '';
+        }
+      });
+    }
+
+    function downloadStationCsvTemplate() {
+      const csv = 'name,lat,lng,mobile_pumps_count,tow_trucks_count,response_teams_count\n' +
+        'Trạm Máy Bơm Cơ Động Tân Thuận Q7,10.7512,106.7365,5,2,4\n' +
+        'Trạm Xuồng Cứu Hộ Thảo Điền Thủ Đức,10.8035,106.7380,3,3,5\n';
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mau_nguon_luc_tram_cuu_ho_fec.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // -------------------------------------------------------------------------
+    // GRAB-STYLE ACCEPT, DISPATCH ROUTE & COMPLETE RESCUE
+    // -------------------------------------------------------------------------
+    function acceptAndDispatchSos(incidentId, btnEl) {
+      if (busyIncidentIds.has(incidentId)) return;
+      ensureRescueLoggedIn(async () => {
+        busyIncidentIds.add(incidentId);
+        const orig = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.innerHTML = '⏳ Đang tính lộ trình né ngập &amp; xuất đội...';
+        }
+        try {
+          const stationId = document.getElementById('dispatch-station-select').value || null;
+          const unitType = document.getElementById('dispatch-unit-select').value || null;
+          const customNote = document.getElementById('dispatch-custom-note').value.trim() || null;
+
+          const body = {};
+          if (stationId) body.station_id = stationId;
+          if (unitType) body.unit_type = unitType;
+          if (customNote) body.dispatch_note = customNote;
+
+          const res = await fetch(`/api/v1/sos/${encodeURIComponent(incidentId)}/dispatch`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${getRescueToken()}`,
+            },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json();
+          if (res.status === 401 || res.status === 403) {
+            localStorage.removeItem(TOKEN_KEY);
+            localStorage.removeItem(USER_KEY);
+            renderAuthHeader();
+            openAuthModal('login');
+            showBanner(data.detail || 'Phiên đăng nhập hết hạn, vui lòng đăng nhập lại!', 'error');
+            return;
+          }
+          if (!res.ok) {
+            showBanner(data.detail || 'Không thể nhận nhiệm vụ này!', 'error');
+            return;
+          }
+
+          selectedIncidentId = incidentId;
+          document.getElementById('dispatch-custom-note').value = '';
+          showBanner(`🚑 ${data.message} Đã gửi lộ trình né ngập trực tiếp về màn hình /sos & /enterprise!`, 'success');
+          setQueueFilter('DISPATCHED');
+          await loadTacticalFeed(true);
+          broadcastSosSync({ type: 'SOS_DISPATCHED', incident_id: incidentId, tenant_id: data.data?.tenant_id || null });
+        } catch (err) {
+          showBanner('Lỗi kết nối khi xuất đội: ' + err.message, 'error');
+        } finally {
+          busyIncidentIds.delete(incidentId);
+          if (btnEl) {
+            btnEl.disabled = false;
+            if (orig) btnEl.innerHTML = orig;
+          }
+        }
+      });
+    }
+
+    function completeSosMission(incidentId, btnEl) {
+      if (busyIncidentIds.has(incidentId)) return;
+      ensureRescueLoggedIn(async () => {
+        busyIncidentIds.add(incidentId);
+        const orig = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.innerHTML = '⏳ Đang xác nhận hoàn tất...';
+        }
+        try {
+          const user = getRescueUser();
+          const stationLabel = user?.station_name || user?.full_name || 'Đội Cứu Hộ';
+          const res = await fetch(`/api/v1/sos/${encodeURIComponent(incidentId)}/resolve`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${getRescueToken()}`,
+            },
+            body: JSON.stringify({
+              resolution_note: `${stationLabel} đã tiếp cận và ứng cứu/bơm thoát nước an toàn, giải phóng lực lượng sẵn sàng.`,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.detail || 'Không thể hoàn tất hồ sơ!', 'error');
+            return;
+          }
+          showBanner(`✅ ${data.message}`, 'success');
+          await loadTacticalFeed(false);
+          broadcastSosSync({ type: 'SOS_RESOLVED', incident_id: incidentId, tenant_id: data.data?.tenant_id || null });
+        } catch (err) {
+          showBanner('Lỗi kết nối: ' + err.message, 'error');
+        } finally {
+          busyIncidentIds.delete(incidentId);
+          if (btnEl) {
+            btnEl.disabled = false;
+            if (orig) btnEl.innerHTML = orig;
+          }
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 1-ON-1 REAL-TIME CHAT (/sos & /enterprise <-> /rescue)
+    // -------------------------------------------------------------------------
+    async function loadSelectedChat() {
+      const inc = allIncidents.find((x) => x.id === selectedIncidentId);
+      const box = document.getElementById('rp-chat-messages');
+      const chip = document.getElementById('chat-incident-chip');
+      const sub = document.getElementById('chat-target-subtitle');
+
+      if (!inc) {
+        chip.textContent = '#--';
+        sub.textContent = 'Chọn 1 nhiệm vụ SOS/B2B để nhắn tin trực tuyến 2 chiều';
+        box.innerHTML = '<div class="text-slate-500 italic text-[11px]">Chưa có hồ sơ nhiệm vụ nào được chọn...</div>';
+        return;
+      }
+
+      chip.textContent = inc.incident_code;
+      sub.textContent = `Đang kết nối 1-1 với ${inc.reporter_name} (${inc.reporter_phone}) • Đồng bộ về ${inc.tenant_id ? '/enterprise & /sos' : '/sos'}`;
+
+      try {
+        const res = await fetch(`/api/v1/marketplace/messages?channel_type=SOS_RESCUE_CHAT&incident_code=${encodeURIComponent(inc.incident_code)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const msgs = data.messages || [];
+        if (!msgs.length) {
+          box.innerHTML = '<div class="text-slate-400 italic text-[11px]">Chưa có tin nhắn. Gửi tin hoặc bấm câu nhanh bên dưới để báo tiến độ!</div>';
+          return;
+        }
+        box.innerHTML = msgs.map((m) => {
+          const isIncoming = m.sender_role === 'CITIZEN' || m.sender_role === 'ENTERPRISE';
+          return `
+            <div class="p-2.5 rounded-xl ${
+              isIncoming
+                ? 'bg-slate-800 border border-slate-700 text-slate-100 mr-8'
+                : 'bg-amber-500/20 border border-amber-500/50 text-amber-100 ml-8'
+            }">
+              <div class="text-[10px] font-extrabold ${isIncoming ? 'text-rose-300' : 'text-amber-300'} mb-0.5">
+                ${escapeHtml(m.sender_name)}
+              </div>
+              <div class="leading-relaxed">${escapeHtml(m.message_text)}</div>
+            </div>
+          `;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      } catch {}
+    }
+
+    function sendQuickChat(text) {
+      document.getElementById('rp-chat-input').value = text;
+      sendRescueChat();
+    }
+
+    async function sendRescueChat() {
+      const inc = allIncidents.find((x) => x.id === selectedIncidentId);
+      const inp = document.getElementById('rp-chat-input');
+      const txt = inp.value.trim();
+      if (!inc) {
+        showBanner('Vui lòng chọn 1 nhiệm vụ trước khi gửi tin nhắn!', 'warning');
+        return;
+      }
+      if (!txt) return;
+
+      const user = getRescueUser();
+      const senderLabel = user
+        ? `Đội Cứu Hộ • ${user.station_name || user.full_name}`
+        : 'Đội Cứu Hộ Hiện Trường';
+
+      const btn = document.getElementById('btn-rp-send-chat');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/v1/marketplace/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel_type: 'SOS_RESCUE_CHAT',
+            incident_code: inc.incident_code,
+            tenant_id: inc.tenant_id || null,
+            sender_role: 'COMMAND_CENTER',
+            sender_name: senderLabel,
+            message_text: txt,
+            trigger_ai_copilot: false,
+          }),
+        });
+        if (res.ok) {
+          inp.value = '';
+          await loadSelectedChat();
+          broadcastSosSync({ type: 'SOS_CHAT_MESSAGE', incident_code: inc.incident_code, tenant_id: inc.tenant_id || null });
+        }
+      } catch (err) {
+        showBanner('Không thể gửi tin nhắn: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4-PORTAL REALTIME SYNC: SSE STREAM (CROSS-DEVICE LAN) + BROADCASTCHANNEL
+    // -------------------------------------------------------------------------
+    let sseSource = null;
+    function setupRealtimeSync() {
+      // 1. Server-Sent Events (works across laptops & mobile phones on LAN)
+      try {
+        sseSource = new EventSource('/api/v1/events/stream');
+        const pill = document.getElementById('rp-sse-pill');
+        sseSource.onopen = () => {
+          if (pill) {
+            pill.textContent = '● SSE Realtime 4 Cổng';
+            pill.className = 'px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold';
+          }
+        };
+        sseSource.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (!msg || !msg.type || msg.type === 'CONNECTED') return;
+            if (msg.type === 'SOS_CREATED') {
+              const p = msg.payload || {};
+              const isPump = p.assigned_unit_type === 'MOBILE_PUMP';
+              showBanner(
+                isPump
+                  ? `⚙️ LỆNH ĐIỀU ĐỘNG MÁY BƠM MỚI ${p.incident_code || ''} vừa gửi sang hàng đợi!`
+                  : `🚨 TÍN HIỆU SOS MỚI ${p.incident_code || ''} vừa tiếp nhận!`,
+                'warning'
+              );
+              if (p.incident_id) selectedIncidentId = p.incident_id;
+              loadTacticalFeed(true);
+            } else if (
+              msg.type === 'MISSION_DISPATCHED' ||
+              msg.type === 'MISSION_RESOLVED' ||
+              msg.type === 'STATION_INVENTORY_UPDATED' ||
+              msg.type === 'SCENARIO_UPDATED' ||
+              msg.type === 'EXCEPTION_RESOLVED'
+            ) {
+              loadTacticalFeed(false);
+            } else if (msg.type === 'CHAT_MESSAGE') {
+              loadSelectedChat();
+            }
+          } catch {}
+        };
+        sseSource.onerror = () => {
+          if (pill) {
+            pill.textContent = '○ Đang kết nối lại SSE...';
+            pill.className = 'px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold';
+          }
+        };
+      } catch {}
+
+      // 2. BroadcastChannel instant 0ms same-browser fallback
+      try {
+        const bcSos = new BroadcastChannel('fec_sos_channel');
+        bcSos.onmessage = (ev) => {
+          if (!ev.data) return;
+          if (ev.data.type === 'SOS_CREATED') {
+            if (ev.data.incident?.id) selectedIncidentId = ev.data.incident.id;
+            loadTacticalFeed(true);
+          } else {
+            loadTacticalFeed(false);
+          }
+        };
+      } catch {}
+
+      try {
+        const bcCrm = new BroadcastChannel('fec_crm_sync');
+        bcCrm.onmessage = (ev) => {
+          if (!ev.data) return;
+          if (ev.data.type === 'SOS_CHAT_MESSAGE') loadSelectedChat();
+          else loadTacticalFeed(false);
+        };
+      } catch {}
+
+      // 3. Low-frequency background safety net (12s)
+      setInterval(() => {
+        if (!document.hidden && !isFetchingFeed) {
+          loadTacticalFeed(false);
+        }
+      }, 12000);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initRescueMap();
+      renderAuthHeader();
+      loadTacticalFeed(true);
+      setupRealtimeSync();
+    });
+  </script>
+</body>
+</html>

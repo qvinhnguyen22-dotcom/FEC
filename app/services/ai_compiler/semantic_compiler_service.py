@@ -221,6 +221,9 @@ class SemanticCompilerService:
                         scenario_id=target_scenario_id,
                         mitigation_budget_cap_vnd=budget_val,
                         priority_facility_ids=compiled_data.priority_facility_ids,
+                        excluded_facility_ids=compiled_data.excluded_facility_ids,
+                        facility_pump_targets=compiled_data.facility_pump_targets,
+                        allocate_all_to_priority=compiled_data.allocate_all_to_priority,
                     ),
                 ),
                 persist_to_db=True,
@@ -249,14 +252,15 @@ class SemanticCompilerService:
             )
 
         elif compiled_data.intent == DirectiveIntent.EMERGENCY_RESOURCE_ALLOCATION:
-            # Align scenario's dataset_version_id with prioritized facility if user named a facility from another cluster
-            if compiled_data.priority_facility_ids and base_scenario:
-                first_fac = db.query(Facility).filter(Facility.id == compiled_data.priority_facility_ids[0]).first()
+            # Align scenario's dataset_version_id with targeted/excluded facility if user named a facility from another cluster
+            anchor_fac_ids = compiled_data.priority_facility_ids or compiled_data.excluded_facility_ids
+            if anchor_fac_ids and base_scenario:
+                first_fac = db.query(Facility).filter(Facility.id == anchor_fac_ids[0]).first()
                 if first_fac and first_fac.dataset_version_id != base_scenario.dataset_version_id:
                     budget_val = compiled_data.mitigation_budget_cap_vnd or base_scenario.mitigation_budget_cap_vnd
                     aligned_sc = Scenario(
                         dataset_version_id=first_fac.dataset_version_id,
-                        name=f"AI Ưu tiên: {first_fac.name[:60]} ({base_scenario.rainfall_accum_3h_mm}mm / +{base_scenario.peak_tide_level_m}m)",
+                        name=f"AI Điều phối: {first_fac.name[:60]} ({base_scenario.rainfall_accum_3h_mm}mm / +{base_scenario.peak_tide_level_m}m)",
                         rainfall_accum_3h_mm=base_scenario.rainfall_accum_3h_mm,
                         peak_tide_level_m=base_scenario.peak_tide_level_m,
                         mitigation_budget_cap_vnd=budget_val,
@@ -279,9 +283,14 @@ class SemanticCompilerService:
 
             res_req = ResourceAllocationRequest(
                 scenario_id=target_scenario_id,
-                mitigation_budget_cap_vnd=compiled_data.mitigation_budget_cap_vnd
-                or (base_scenario.mitigation_budget_cap_vnd if base_scenario else 10000000),
+                mitigation_budget_cap_vnd=(
+                    compiled_data.mitigation_budget_cap_vnd
+                    if compiled_data.mitigation_budget_cap_vnd is not None
+                    else (base_scenario.mitigation_budget_cap_vnd if base_scenario else 10000000)
+                ),
                 priority_facility_ids=compiled_data.priority_facility_ids,
+                excluded_facility_ids=compiled_data.excluded_facility_ids,
+                facility_pump_targets=compiled_data.facility_pump_targets,
                 allocate_all_to_priority=compiled_data.allocate_all_to_priority,
             )
             full_req = FullOptimizationRequest(
@@ -292,19 +301,31 @@ class SemanticCompilerService:
             execution_result = run_res.model_dump()
 
             prio_set = set(compiled_data.priority_facility_ids)
+            excl_set = set(compiled_data.excluded_facility_ids)
             prio_protected = [
                 f"{a.facility_name} ({a.pumps_allocated} bơm / {a.workers_allocated} người)"
                 for a in run_res.resources.allocations
                 if a.facility_id in prio_set and a.pumps_allocated > 0
             ]
-            if compiled_data.allocate_all_to_priority and prio_protected:
+            excl_zeroed = [
+                f"{a.facility_name} (0 bơm)"
+                for a in run_res.resources.allocations
+                if a.facility_id in excl_set
+            ]
+            if excl_zeroed:
+                execution_summary = (
+                    f"Đã áp dụng ràng buộc cứng CẮT 0 MÁY BƠM cho: {', '.join(excl_zeroed)} và đồng bộ ngay xuống cổng Doanh nghiệp. "
+                    f"Tổng toàn cụm: {run_res.resources.total_pumps_deployed} máy bơm, "
+                    f"{run_res.resources.total_workers_deployed} nhân sự; NEB đạt {run_res.financial_ledger.net_economic_benefit_vnd:,} VNĐ."
+                )
+            elif compiled_data.allocate_all_to_priority and prio_protected:
                 execution_summary = (
                     f"Đã DỒN TOÀN BỘ máy bơm khả dụng cho: {', '.join(prio_protected)} "
-                    f"(các cơ sở khác = 0 bơm); tổng NEB đạt {run_res.financial_ledger.net_economic_benefit_vnd:,} VNĐ."
+                    f"(các cơ sở khác = 0 bơm) và đồng bộ xuống cổng Doanh nghiệp; tổng NEB đạt {run_res.financial_ledger.net_economic_benefit_vnd:,} VNĐ."
                 )
             elif prio_protected:
                 execution_summary = (
-                    f"Đã ưu tiên phân bổ máy bơm thành công cho: {', '.join(prio_protected)}. "
+                    f"Đã ưu tiên phân bổ máy bơm thành công cho: {', '.join(prio_protected)} và đồng bộ xuống cổng Doanh nghiệp. "
                     f"Tổng toàn cụm: {run_res.resources.total_pumps_deployed} máy bơm, "
                     f"{run_res.resources.total_workers_deployed} nhân sự; NEB đạt {run_res.financial_ledger.net_economic_benefit_vnd:,} VNĐ."
                 )
@@ -339,6 +360,38 @@ class SemanticCompilerService:
                 f"lợi ích kinh tế ròng (NEB) đạt {run_res.financial_ledger.net_economic_benefit_vnd:,} VNĐ, "
                 f"ROI {run_res.financial_ledger.roi_multiplier}."
             )
+
+        # Persist active Command Center AI Copilot directive onto the Scenario so /enterprise stays 100% synchronized!
+        target_sc_obj = db.query(Scenario).filter(Scenario.id == target_scenario_id).first()
+        if target_sc_obj is not None and execution_result:
+            import json as _json
+            from app.services.business.enterprise_portal_service import _TENANT_OPT_CACHE
+
+            res_block = execution_result.get("resources") or {}
+            alloc_map = {}
+            for a_item in res_block.get("allocations") or []:
+                fid_key = str(a_item.get("facility_id") or "")
+                if fid_key:
+                    alloc_map[fid_key] = {
+                        "facility_name": a_item.get("facility_name", ""),
+                        "pumps_allocated": int(a_item.get("pumps_allocated") or 0),
+                        "workers_allocated": int(a_item.get("workers_allocated") or 0),
+                    }
+            directive_payload = {
+                "intent": compiled_data.intent.value,
+                "command_text": req.user_command,
+                "summary": execution_summary,
+                "force_hold": compiled_data.intent == DirectiveIntent.TRIGGER_EMERGENCY_HOLD,
+                "priority_facility_ids": list(compiled_data.priority_facility_ids or []),
+                "excluded_facility_ids": list(compiled_data.excluded_facility_ids or []),
+                "allocate_all_to_priority": bool(compiled_data.allocate_all_to_priority),
+                "facility_pump_targets": dict(compiled_data.facility_pump_targets or {}),
+                "resolved_allocations_by_facility": alloc_map,
+                "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            }
+            target_sc_obj.command_directive_json = _json.dumps(directive_payload, ensure_ascii=False)
+            db.commit()
+            _TENANT_OPT_CACHE.clear()
 
         return ExecuteDirectiveResponse(
             status="SUCCESS",
@@ -383,6 +436,8 @@ class SemanticCompilerService:
         has_specific_constraints = bool(
             data.priority_order_ids
             or data.priority_facility_ids
+            or data.excluded_facility_ids
+            or data.facility_pump_targets
             or data.priority_criteria
             or data.deadline_overrides
             or (data.max_allowable_wading_depth_cm is not None)

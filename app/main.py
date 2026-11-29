@@ -30,6 +30,13 @@ async def lifespan(app: FastAPI):
     """Application lifespan context manager for startup and shutdown procedures."""
     setup_logging()
     ensure_schema_migrations()
+    try:
+        from app.core.database import SessionLocal
+        from app.services.business.enterprise_portal_service import EnterprisePortalService
+        with SessionLocal() as startup_db:
+            EnterprisePortalService(startup_db).ensure_ecosystem_seeded()
+    except Exception as exc:
+        logger.warning(f"Startup ecosystem reconciliation skipped: {exc}")
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.PROJECT_VERSION} in {settings.ENVIRONMENT} mode...")
     yield
     logger.info(f"Shutting down {settings.PROJECT_NAME}...")
@@ -106,6 +113,26 @@ def create_application() -> FastAPI:
             content = f.read()
         return HTMLResponse(content=content)
 
+    @app.get("/rescue", response_class=HTMLResponse, tags=["Frontend"])
+    def rescue_partner_ui():
+        """Serve the Dedicated Rescue Center & Partner Dispatch Portal (Grab Driver-Style UI)."""
+        template_path = os.path.join(settings.PROJECT_ROOT, "app", "templates", "rescue_partner.html")
+        if not os.path.exists(template_path):
+            return HTMLResponse("<h1>Rescue Partner Portal not found</h1>", status_code=404)
+        with open(template_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        return HTMLResponse(content=content)
+
+    @app.get("/enterprise", response_class=HTMLResponse, tags=["Frontend"])
+    def enterprise_portal_ui():
+        """Serve the Unified Enterprise Logistics & Manufacturing Factory SaaS Portal (FEC 3.0)."""
+        template_path = os.path.join(settings.PROJECT_ROOT, "app", "templates", "enterprise.html")
+        if not os.path.exists(template_path):
+            return HTMLResponse("<h1>Enterprise Portal UI not found</h1>", status_code=404)
+        with open(template_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        return HTMLResponse(content=content)
+
     @app.get("/", tags=["Root"])
     def root():
         return {
@@ -114,7 +141,9 @@ def create_application() -> FastAPI:
             "status": "ONLINE",
             "docs": "/docs",
             "dashboard_ui": "/dashboard",
+            "enterprise_ui": "/enterprise",
             "sos_mobile_ui": "/sos",
+            "rescue_partner_ui": "/rescue",
             "datacenter_ui": "/datacenter",
             "flood_map_ui": "/flood-map",
             "api_v1": settings.API_V1_STR

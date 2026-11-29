@@ -370,9 +370,19 @@ class DatasetService:
         return version
 
     def list_datasets(self) -> List[DatasetDetailResponse]:
-        """Query all datasets with versions count and entity breakdown."""
-        stmt = select(Dataset).order_by(Dataset.created_at.desc())
+        """Query all ready datasets with versions count, entity breakdown, and aggregated Enterprise ownership."""
+        from app.models.schema import EnterpriseTenant
+
+        stmt = select(Dataset).where(Dataset.readiness_status != "ARCHIVED_SAMPLE").order_by(Dataset.created_at.desc())
         datasets = self.db.scalars(stmt).all()
+
+        tenants_by_ver: Dict[str, List[str]] = {}
+        try:
+            for t in self.db.scalars(select(EnterpriseTenant).order_by(EnterpriseTenant.created_at.asc())).all():
+                if t.dataset_version_id:
+                    tenants_by_ver.setdefault(t.dataset_version_id, []).append(t.company_name)
+        except Exception:
+            tenants_by_ver = {}
 
         results = []
         for d in datasets:
@@ -381,6 +391,7 @@ class DatasetService:
                 fac_cnt = len(v.facilities)
                 veh_cnt = len(v.fleet_vehicles)
                 ord_cnt = len(v.logistics_orders)
+                ent_names = tenants_by_ver.get(v.id, [])
                 version_summaries.append(
                     DatasetVersionSummary(
                         id=v.id,
@@ -390,7 +401,9 @@ class DatasetService:
                         created_at=v.created_at,
                         facilities_count=fac_cnt,
                         vehicles_count=veh_cnt,
-                        orders_count=ord_cnt
+                        orders_count=ord_cnt,
+                        enterprises_count=len(ent_names),
+                        enterprise_names=ent_names,
                     )
                 )
 
@@ -408,10 +421,21 @@ class DatasetService:
                 )
             )
 
+        # Sort federated multi-enterprise hubs first (e.g., Cụm 1 with 4 Enterprises on top!)
+        if any(r.latest_version and r.latest_version.enterprises_count > 0 for r in results):
+            results.sort(
+                key=lambda r: (
+                    -(r.latest_version.enterprises_count if r.latest_version else 0),
+                    -(r.created_at.timestamp() if r.created_at else 0.0),
+                )
+            )
+
         return results
 
     def get_dataset_detail(self, dataset_id: str) -> DatasetDetailResponse:
         """Fetch single dataset with detailed version history."""
+        from app.models.schema import EnterpriseTenant
+
         dataset = self.db.get(Dataset, dataset_id)
         if not dataset:
             raise EntityNotFoundException("Dataset", dataset_id)
@@ -421,6 +445,10 @@ class DatasetService:
             fac_cnt = len(v.facilities)
             veh_cnt = len(v.fleet_vehicles)
             ord_cnt = len(v.logistics_orders)
+            ent_names = [
+                t.company_name
+                for t in self.db.scalars(select(EnterpriseTenant).where(EnterpriseTenant.dataset_version_id == v.id)).all()
+            ]
             version_summaries.append(
                 DatasetVersionSummary(
                     id=v.id,
@@ -430,7 +458,9 @@ class DatasetService:
                     created_at=v.created_at,
                     facilities_count=fac_cnt,
                     vehicles_count=veh_cnt,
-                    orders_count=ord_cnt
+                    orders_count=ord_cnt,
+                    enterprises_count=len(ent_names),
+                    enterprise_names=ent_names,
                 )
             )
 

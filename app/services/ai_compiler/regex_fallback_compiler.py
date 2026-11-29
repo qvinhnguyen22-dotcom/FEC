@@ -42,8 +42,34 @@ class RegexFallbackCompiler(BaseSemanticCompiler):
             facilities=facilities,
             preferred_dataset_version_id=preferred_ver_id,
         )
-        priority_facility_ids = [str(f["id"]) for f in matched_facilities]
-        priority_facility_names = [str(f["name"]) for f in matched_facilities]
+        is_negated_pump_cmd = bool(
+            re.search(
+                r"(không phân bổ|không cấp|cấm cấp|cắt bơm|cắt máy bơm|ngừng cấp|đừng cấp|không chia|0\s*máy\s*bơm|0\s*bơm)",
+                cmd_lower,
+            )
+        )
+        exact_pump_match = re.search(
+            r"(?:phân bổ|cấp|điều|gửi|bố trí|cho)\s*(?:đúng|chính xác|tổng cộng)?\s*(\d+)\s*(?:máy\s*bơm|bơm)",
+            cmd_lower,
+        )
+        exact_pump_num = int(exact_pump_match.group(1)) if exact_pump_match else None
+        if exact_pump_num == 0:
+            is_negated_pump_cmd = True
+
+        excluded_facility_ids: List[str] = []
+        excluded_facility_names: List[str] = []
+        facility_pump_targets: Dict[str, int] = {}
+        if is_negated_pump_cmd:
+            excluded_facility_ids = [str(f["id"]) for f in matched_facilities]
+            excluded_facility_names = [str(f["name"]) for f in matched_facilities]
+            priority_facility_ids = []
+            priority_facility_names = []
+        else:
+            priority_facility_ids = [str(f["id"]) for f in matched_facilities]
+            priority_facility_names = [str(f["name"]) for f in matched_facilities]
+            if exact_pump_num is not None and exact_pump_num > 0:
+                for fid in priority_facility_ids:
+                    facility_pump_targets[fid] = exact_pump_num
 
         # 2. Intent Detection
         intent = self._detect_intent(cmd_lower)
@@ -65,13 +91,13 @@ class RegexFallbackCompiler(BaseSemanticCompiler):
         rainfall_mm = self._extract_rainfall(cmd_lower)
         tide_m = self._extract_tide(cmd_lower)
 
-        # Auto-route to EMERGENCY_RESOURCE_ALLOCATION when user explicitly prioritizes a Facility/KCX/KCN/Kho
-        if priority_facility_ids and intent == DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE:
+        # Auto-route to EMERGENCY_RESOURCE_ALLOCATION when user explicitly targets or excludes a Facility/KCX/KCN/Kho
+        if (priority_facility_ids or excluded_facility_ids) and intent == DirectiveIntent.LOGISTICS_DISPATCH_OVERRIDE:
             explicit_order_focus = bool(re.search(r"(đơn hàng|giao đơn|giao hàng|ord_|dh_)", cmd_lower))
             if not explicit_order_focus:
                 intent = DirectiveIntent.EMERGENCY_RESOURCE_ALLOCATION
 
-        allocate_all_to_priority = bool(priority_facility_ids) and bool(
+        allocate_all_to_priority = bool(priority_facility_ids) and not bool(excluded_facility_ids) and bool(
             re.search(
                 r"(toàn bộ máy bơm|tất cả máy bơm|dồn toàn bộ|dồn hết|tập trung toàn bộ|tập trung hết|100%\s*máy bơm|duy nhất|chỉ mỗi|hết máy bơm)",
                 cmd_lower,
@@ -104,8 +130,17 @@ class RegexFallbackCompiler(BaseSemanticCompiler):
         else:
             explanation_parts.append("Điều chỉnh kế hoạch điều vận logistics né ngập.")
 
+        if excluded_facility_names:
+            explanation_parts.append(
+                f"Áp dụng ràng buộc cứng CẮT 0 MÁY BƠM (không phân bổ) cho: {', '.join(excluded_facility_names)}."
+            )
         if priority_facility_names:
-            if allocate_all_to_priority:
+            if facility_pump_targets:
+                t_val = next(iter(facility_pump_targets.values()))
+                explanation_parts.append(
+                    f"Chỉ định phân bổ mục tiêu {t_val} máy bơm cho: {', '.join(priority_facility_names)}."
+                )
+            elif allocate_all_to_priority:
                 explanation_parts.append(
                     f"Dồn TOÀN BỘ máy bơm khả dụng bảo vệ độc quyền cho: {', '.join(priority_facility_names)} (các cơ sở khác = 0 bơm)."
                 )
@@ -158,6 +193,8 @@ class RegexFallbackCompiler(BaseSemanticCompiler):
                 "scenario_id": scenario_id or "SCENARIO_Q7_PEAK_FLOOD",
                 "mitigation_budget_cap_vnd": mitigation_budget or 10000000,
                 "priority_facility_ids": priority_facility_ids,
+                "excluded_facility_ids": excluded_facility_ids,
+                "facility_pump_targets": facility_pump_targets,
                 "allocate_all_to_priority": allocate_all_to_priority,
             }
         elif intent == DirectiveIntent.TRIGGER_EMERGENCY_HOLD:
@@ -174,6 +211,9 @@ class RegexFallbackCompiler(BaseSemanticCompiler):
             priority_order_ids=priority_orders,
             priority_facility_ids=priority_facility_ids,
             priority_facility_names=priority_facility_names,
+            excluded_facility_ids=excluded_facility_ids,
+            excluded_facility_names=excluded_facility_names,
+            facility_pump_targets=facility_pump_targets,
             allocate_all_to_priority=allocate_all_to_priority,
             priority_criteria=priority_criteria,
             deadline_overrides=deadlines,

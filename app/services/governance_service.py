@@ -161,6 +161,19 @@ class GovernanceService:
         now_iso = datetime.now(timezone.utc).isoformat()
 
         # 1. Resolve Active Scenario & Dataset Version (strictly honoring explicit dataset_version_id!)
+        from app.models.schema import EnterpriseTenant
+
+        tenant_map: Dict[str, str] = {}
+        ver_tenants_map: Dict[str, List[str]] = {}
+        try:
+            for t in self.db.query(EnterpriseTenant).order_by(EnterpriseTenant.created_at.asc()).all():
+                tenant_map[t.id] = t.company_name
+                if t.dataset_version_id:
+                    ver_tenants_map.setdefault(t.dataset_version_id, []).append(t.company_name)
+        except Exception:
+            tenant_map = {}
+            ver_tenants_map = {}
+
         scenario = None
         if scenario_id:
             scenario = self.db.query(Scenario).filter(Scenario.id == scenario_id).first()
@@ -172,7 +185,18 @@ class GovernanceService:
                 .first()
             )
         else:
-            scenario = self.db.query(Scenario).order_by(desc(Scenario.created_at)).first()
+            # Prefer primary federated multi-enterprise cluster when Enterprises exist
+            if ver_tenants_map:
+                top_ver_id = max(ver_tenants_map.keys(), key=lambda vid: len(ver_tenants_map[vid]))
+                dataset_version_id = top_ver_id
+                scenario = (
+                    self.db.query(Scenario)
+                    .filter(Scenario.dataset_version_id == top_ver_id)
+                    .order_by(desc(Scenario.created_at))
+                    .first()
+                )
+            if not scenario:
+                scenario = self.db.query(Scenario).order_by(desc(Scenario.created_at)).first()
 
         active_version_id = dataset_version_id or (scenario.dataset_version_id if scenario else None)
         dataset_name = "Mặc định Quận 7"
@@ -181,11 +205,15 @@ class GovernanceService:
             if ver and ver.dataset:
                 dataset_name = ver.dataset.name
 
+        active_enterprise_names = ver_tenants_map.get(active_version_id or "", [])
+
         scenario_info = {
             "id": scenario.id if scenario else None,
             "name": scenario.name if scenario else f"Chưa chạy mô phỏng ({dataset_name})",
             "dataset_version_id": active_version_id,
             "dataset_name": dataset_name,
+            "enterprises_count": len(active_enterprise_names),
+            "enterprise_names": active_enterprise_names,
             "rainfall_accum_3h_mm": scenario.rainfall_accum_3h_mm if scenario else 0.0,
             "peak_tide_level_m": scenario.peak_tide_level_m if scenario else 1.20,
             "peak_flood_hour": float(getattr(scenario, "peak_flood_hour", 17.0) or 17.0) if scenario else 17.0,
@@ -552,6 +580,8 @@ class GovernanceService:
                     "vehicle_id": dp.vehicle_id,
                     "vehicle_label": v_label,
                     "vehicle_type": v_type,
+                    "tenant_id": getattr(veh, "tenant_id", None) if veh else None,
+                    "enterprise_name": tenant_map.get(getattr(veh, "tenant_id", None) or "", "") if veh else "",
                     "max_payload_kg": float(veh.max_payload_kg) if veh else 1500.0,
                     "max_wading_depth_cm": float(veh.max_wading_depth_cm) if veh else 30.0,
                     "dispatch_strategy": dp.dispatch_strategy,
@@ -574,6 +604,7 @@ class GovernanceService:
             dispatch_rows.sort(key=lambda r: (0 if r["orders_count"] > 0 else 1, r["planned_departure"]))
 
         # Resource allocations (real persisted MILP output or facility list)
+        fac_by_id = {f.id: f for f in facilities}
         resource_allocs = breakdown.get("resource_allocations")
         if not isinstance(resource_allocs, list):
             resource_allocs = [
@@ -581,6 +612,8 @@ class GovernanceService:
                     "facility_id": f.id,
                     "facility_name": f.name,
                     "facility_type": getattr(f, "facility_type", "WAREHOUSE"),
+                    "tenant_id": getattr(f, "tenant_id", None),
+                    "enterprise_name": tenant_map.get(getattr(f, "tenant_id", None) or "", ""),
                     "ground_inventory_value_vnd": f.inventory_value_vnd,
                     "water_depth_cm": round(max(0.0, peak_depth - f.ground_elevation_offset_cm), 1),
                     "residual_water_depth_cm": round(max(0.0, peak_depth - f.ground_elevation_offset_cm), 1),
@@ -595,6 +628,13 @@ class GovernanceService:
                 }
                 for f in facilities
             ]
+        else:
+            for a in resource_allocs:
+                if isinstance(a, dict):
+                    f_obj = fac_by_id.get(a.get("facility_id", ""))
+                    if f_obj:
+                        a["tenant_id"] = getattr(f_obj, "tenant_id", None)
+                        a["enterprise_name"] = tenant_map.get(getattr(f_obj, "tenant_id", None) or "", "")
 
         stations, total_pumps_available, total_workers_available = resolve_cluster_emergency_stations(
             self.db, active_version_id, facilities
@@ -629,6 +669,8 @@ class GovernanceService:
                 "customer_node_code": o.customer_node_code,
                 "destination_node": o.destination_node,
                 "location_name": format_location_name(o.destination_node, o.customer_node_code),
+                "tenant_id": getattr(o, "tenant_id", None),
+                "enterprise_name": tenant_map.get(getattr(o, "tenant_id", None) or "", ""),
                 "order_value_vnd": o.order_value_vnd,
                 "weight_kg": round(float(o.weight_kg or 0.0), 1),
                 "time_window": f"{tw_s_h:02d}:{tw_s_m:02d} - {tw_e_h:02d}:{tw_e_m:02d}",
@@ -666,6 +708,8 @@ class GovernanceService:
                 "id": f.id,
                 "name": f.name,
                 "facility_type": getattr(f, "facility_type", "WAREHOUSE"),
+                "tenant_id": getattr(f, "tenant_id", None),
+                "enterprise_name": tenant_map.get(getattr(f, "tenant_id", None) or "", ""),
                 "lat": f.lat,
                 "lng": f.lng,
                 "inventory_value_vnd": f.inventory_value_vnd,

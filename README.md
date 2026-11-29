@@ -1,443 +1,366 @@
-# FLOOD ECONOMIC COMMANDER (FEC 2.1)
-> **Cyber-Physical Decision Support System for Urban Logistics Resilience & Climate Adaptation**  
-> *Transforming Inundation Intelligence into Microeconomic Optimization*
+<div align="center">
 
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB.svg?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Google OR-Tools](https://img.shields.io/badge/Google%20OR--Tools-9.11+-4285F4.svg?style=flat&logo=google&logoColor=white)](https://developers.google.com/optimization)
-[![Docker](https://img.shields.io/badge/Docker-Enabled-2496ED.svg?style=flat&logo=docker&logoColor=white)](https://www.docker.com/)
-[![Testing](https://img.shields.io/badge/pytest-110%20Passed%20(100%25)-success.svg?style=flat&logo=pytest&logoColor=white)](https://docs.pytest.org/)
-[![Competition](https://img.shields.io/badge/Competition-AI%20in%20Economics%202026-orange.svg?style=flat)](https://github.com/qvinhnguyen22-dotcom/FEC)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+# FLOOD ECONOMIC COMMANDER (FEC 3.0)
 
----
+### Hệ Điều Hành Kinh Tế Phòng Vệ Ngập Lụt & Sàn Điều Phối Cứu Hộ 3 Mặt Thời Gian Thực
+*Real-Time Climate-Resilient Financial Operating System & Tri-Sided Urban Rescue Marketplace*
 
-## Table of Contents
-1. [Executive Summary & Problem Statement](#1-executive-summary--problem-statement)
-2. [Core Microeconomic Formulation](#2-core-microeconomic-formulation)
-3. [System Architecture & Core Principles](#3-system-architecture--core-principles)
-4. [Functional Modules & Subsystems](#4-functional-modules--subsystems)
-5. [Audited Experimental Results & Sensitivity Analysis](#5-audited-experimental-results--sensitivity-analysis)
-6. [Technology Stack](#6-technology-stack)
-7. [Repository Structure](#7-repository-structure)
-8. [Installation & Getting Started](#8-installation--getting-started)
-9. [Configuration & Environment Variables](#9-configuration--environment-variables)
-10. [Automated Verification Suite](#10-automated-verification-suite)
-11. [Data Provenance & System Limitations](#11-data-provenance--system-limitations)
-12. [Future Roadmap & Project Control](#12-future-roadmap--project-control)
-13. [Author Team & Acknowledgments](#13-author-team--acknowledgments)
+> **“Không bán dự báo thời tiết — Không bán nỗi sợ hãi — Không trục lợi thiên tai.”**  
+> *Dùng toán học tối ưu bảo vệ bảng cân đối kế toán của doanh nghiệp, và dùng chính dòng tiền doanh nghiệp dựng nên tấm khiên sinh mạng `0 VNĐ` cho người dân.*
+
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Google OR-Tools](https://img.shields.io/badge/OR--Tools-9.15%20MILP%2FVRPTW-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://developers.google.com/optimization)
+[![LightGBM](https://img.shields.io/badge/LightGBM-4.7%20Flood%20AI-059669?style=for-the-badge)](https://lightgbm.readthedocs.io/)
+[![4-Portal SSE](https://img.shields.io/badge/4--Portal%20Sync-SSE%20%3C%2050ms-1D4ED8?style=for-the-badge)](#-2-kiến-trúc-4-cổng-hợp-nhất--bảo-mật-dữ-liệu-2-cấp)
+[![API](https://img.shields.io/badge/OpenAPI-107%20Endpoints-6366F1?style=for-the-badge)](#-9-hướng-dẫn-cài-đặt--demo-4-cổng-trong-3-phút)
+[![Competition](https://img.shields.io/badge/AI%20in%20Economics-2026%20Round%202-EA580C?style=for-the-badge)](https://github.com/qvinhnguyen22-dotcom/FEC)
+[![License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge)](LICENSE)
+
+</div>
 
 ---
 
-## 1. Executive Summary & Problem Statement
+### Ảnh Chụp Chỉ Số Kinh Tế & Vận Hành Thực Tế (`LIVE FEC 3.0` — 10 Doanh Nghiệp Mẫu)
 
-### 1.1 Context & Urban Vulnerability
-Ho Chi Minh City (HCMC) is among the most vulnerable coastal megacities worldwide to combined pluvial, fluvial, and tidal inundation. Low-elevation southern economic corridors (District 7 and Nhà Bè) suffer recurrent flooding driven by high tidal amplitudes ($+1.60\text{ m}$ to $+1.75\text{ m}$ at Phú An station on the Sài Gòn River) combined with tropical monsoon downpours exceeding $80\text{ mm}$. Under municipal freight curfew regulations (**Decision No. 23/2018/QĐ-UBND** and amended **Decision No. 23/2019/QĐ-UBND**), heavy trucks ($> 2,500\text{ kg}$) are barred from urban centers during daytime hours (06:00–22:00), while light commercial vehicles (LCVs) are banned during peak congestion windows (06:00–09:00 and 16:00–20:00). 
-
-Crucially, the evening curfew window (16:00–20:00) overlaps almost identically with peak tidal surge crests (16:30–19:30). Urban delivery fleets are consequently forced to operate low-clearance light vans and trucks (wading threshold $28\text{–}35\text{ cm}$), leaving them critically exposed to deep flood hotspots along key arteries such as Huỳnh Tấn Phát, Trần Xuân Soạn, and Lê Văn Lương.
-
-### 1.2 Enterprise Economic Damages
-Logistics, retail, and e-commerce enterprises incur severe, recurring economic losses during flood events across three primary channels:
-1. **Vehicle Hydrostatic Lock (Thủy kích):** Water ingestion into engine combustion chambers when traversing water $> 30\text{ cm}$ leads to bent connecting rods and cracked engine blocks. Average overhaul and towing cost is standardized at $\approx 35,000,000\text{ VND/truck}$, with $1\text{–}2$ weeks of revenue-generating fleet downtime.
-2. **Contractual SLA Breach Penalties:** Inundation and traffic standstills cause $2\text{–}4$ hour delivery delays, triggering contractual penalties averaging $1,000,000\text{–}2,000,000\text{ VND/order}$ plus customer attrition risk.
-3. **Ground-Floor Warehouse Inventory Inundation:** Tidal backflow through stormwater drains breaches facility thresholds ($> 15\text{ cm}$), destroying palletized FMCG, carton packaging, and electronics.
-4. **Ad-hoc Detour & Idle Driver Overhead:** Unplanned, fragmented rerouting and uncoordinated waiting at depots induce elevated fuel burn and driver overtime costs.
-
-### 1.3 Solution Positioning
-**Flood Economic Commander (FEC 2.1)** is an operational **Cyber-Physical Decision Support System (DSS)** designed to bridge the structural gap between hydrological forecasting, prescriptive mathematical optimization, and enterprise microeconomics. Rather than providing passive inundation heatmaps, FEC 2.1 translates dynamic water depth profiles into actionable, cost-minimized dispatching and facility protection schedules.
+| Doanh Thu Định Kỳ B2B (Live) | Lợi Ích Ròng 1 Trận Ngập ($\Sigma \text{NEB}$) | Tự Hoàn Vốn Bảo Hiểm (`SHA-256`) | Hoa Hồng Nghịch Chu Kỳ | Tường Lửa Đạo Đức `MILP` |
+| :---: | :---: | :---: | :---: | :---: |
+| **`1,788 Tỷ VNĐ/năm`**<br>*(149 tr/th • 97,04% DT • ARPU 14,9tr)* | **`+7,89 Tỷ VNĐ`**<br>*(Cắt TEEL 11,64 tỷ → 3,69 tỷ • **ROI 139,0x**)* | **`6 / 10 Doanh Nghiệp`**<br>*(Chi phí ròng âm • Tổng dư **+414 tr/năm**)* | **`15% → 12% → 8%`**<br>*(Ngập ≥50cm: nhường **92%** cho đội cứu hộ)* | **`+100.000 điểm`**<br>*(Cứu người **0đ** • Quỹ CSR trả **350k/ca**)* |
 
 ---
 
-## 2. Core Microeconomic Formulation
-
-FEC 2.1 optimizes operational schedules by explicitly minimizing total expected direct economic losses while maximizing net returns on defensive intervention expenditures.
-
-### 2.1 Total Expected Economic Loss (TEEL)
-The total economic cost of an operational schedule under flood hazard $H$ across fleet $V$, order set $O$, facility set $W$, and routing network $E$ is defined as:
-$$\text{TEEL} = \text{Damage}_{\text{vehicle}} + \text{Penalty}_{\text{SLA}} + \text{Loss}_{\text{warehouse}} + \text{Cost}_{\text{detour}}$$
-
-Where:
-- $\text{Damage}_{\text{vehicle}} = \sum_{v \in V} \max_{e \in \text{Route}(v)} P(\text{stall} \mid h_e) \cdot C_{\text{overhaul}}$  
-  $P(\text{stall} \mid h_e) = 1.0$ if water depth $h_e > h_{\text{wading}}^{\text{crit}}$ ($40\text{ cm}$), and $C_{\text{overhaul}} = 35,000,000\text{ VND}$.
-- $\text{Penalty}_{\text{SLA}} = \sum_{o \in O} \left[ \mathbf{1}_{\{T_o > T_o^{\text{due}}\}} \cdot C_{\text{flat}} + \max(0, T_o - T_o^{\text{due}}) \cdot C_{\text{hourly}} \right]$  
-  $C_{\text{flat}} = 2,000,000\text{ VND/delayed order}$.
-- $\text{Loss}_{\text{warehouse}} = \sum_{w \in W} V_w^{\text{floor}} \cdot D(h_w, \text{Mitigation}_w)$  
-  Where $V_w^{\text{floor}}$ is ground inventory value ($18,200,000\text{ VND}$) and $D \in [0, 1]$ is the empirical depth-damage loss ratio.
-- $\text{Cost}_{\text{detour}} = \sum_{v \in V} \left( \Delta d_v \cdot \frac{\text{FuelRate}}{100} \cdot P_{\text{fuel}} \right) + \sum_{v \in V} \Delta t_v^{\text{wait}} \cdot C_{\text{driver}}$  
-  With diesel at $22,500\text{ VND/L}$ ($11.5\text{ L}/100\text{ km}$) and driver hourly cost at $150,000\text{ VND/hour}$.
-
-### 2.2 Avoided Loss, Net Economic Benefit (NEB), and Efficiency Ratios
-- **Gross Avoided Loss:**
-  $$\text{Avoided Loss} = \text{TEEL}_{\text{Baseline}} - \text{TEEL}_{\text{FEC}}$$
-- **Net Economic Benefit (NEB):**
-  $$\text{NEB} = \text{Avoided Loss} - C_{\text{mitigation}}$$
-  Where $C_{\text{mitigation}}$ is proactive defensive operational spending (sump pump fuel, modular floodgate assembly, overtime allowance for 4 emergency warehouse workers; standardized at $1,715,000\text{ VND}$).
-- **Benefit-to-Intervention-Cost Ratio:**
-  $$\text{Ratio}_{\text{intervention}} = \frac{\text{Avoided Loss}}{C_{\text{mitigation}}} = \frac{151,800,000}{1,715,000} \approx \mathbf{88.51\times}$$
-- **Net Return on Investment (Net ROI):**
-  $$\text{Net ROI} = \frac{\text{Avoided Loss} - C_{\text{mitigation}}}{C_{\text{mitigation}}} = \frac{150,085,000}{1,715,000} \approx \mathbf{87.51\times}$$
-- **Comprehensive Benefit-Cost Ratio (Comprehensive BCR):**
-  $$\text{BCR}_{\text{total}} = \frac{\text{Avoided Loss}}{\text{Cost}_{\text{detour}} + C_{\text{mitigation}}} = \frac{151,800,000}{30,400,000 + 1,715,000} = \frac{151,800,000}{32,115,000} \approx \mathbf{4.73\times}$$
-  *(Or evaluated against total unmitigated gross exposure: $\frac{182,200,000}{32,115,000} = \mathbf{5.67\times}$, compared to $4.44\times$ for manual dispatch).*
-- **Strict Non-Double-Counting Standard:** Fleet detour expenses ($30.4\text{M VND}$) and facility intervention costs ($1.715\text{M VND}$) are computed in separate accounting registers, preventing overlapping deductions.
+## Mục Lục
+1. [Bối Cảnh Kinh Tế Vĩ Mô & Hai Thất Bại Thị Trường](#-1-bối-cảnh-kinh-tế-vĩ-mô--hai-thất-bại-thị-trường)
+2. [Kiến Trúc 4 Cổng Hợp Nhất (`SSE < 50ms`) & Bảo Mật Dữ Liệu 2 Cấp (`NĐ 13/2023`)](#-2-kiến-trúc-4-cổng-hợp-nhất--bảo-mật-dữ-liệu-2-cấp)
+3. [Ba Trụ Cột Kinh Tế Học Cơ Chế (*Mechanism Design Core*)](#-3-ba-trụ-cột-kinh-tế-học-cơ-chế-mechanism-design-core)
+4. [Hệ Sinh Thái 3 Mặt, Bánh Đà `CAC ≈ 0đ`, Bảo Hiểm `SHA-256` & `Mutual-Aid B2B`](#-4-hệ-sinh-thái-3-mặt-bánh-đà-cac--0đ-bảo-hiểm-sha-256--mutual-aid-b2b)
+5. [Định Lượng Kinh Tế Vi Mô (`TEEL / NEB / ROI`) & Chiến Lược 7 Gói Dịch Vụ (`B2B + B2C`)](#-5-định-lượng-kinh-tế-vi-mô-teel--neb--roi--chiến-lược-7-gói-dịch-vụ)
+6. [Phân Tích Tài Chính, Sổ Cái Live, Điểm Hòa Vốn & 4 Van Khóa Thương Mại Hóa (`FEC 4.0`)](#-6-phân-tích-tài-chính-sổ-cái-live-điểm-hòa-vốn--4-van-khóa-thương-mại-hóa)
+7. [Kiến Trúc Kỹ Thuật, Kiểm Thử Tự Động & Chuẩn Minh Bạch Khoa Học](#-7-kiến-trúc-kỹ-thuật-kiểm-thử-tự-động--chuẩn-minh-bạch-khoa-học)
+8. [Cấu Trúc Mã Nguồn (Repository Structure)](#-8-cấu-trúc-mã-nguồn-repository-structure)
+9. [Hướng Dẫn Cài Đặt & Demo 4 Cổng Trong 3 Phút Cho Ban Giám Khảo](#-9-hướng-dẫn-cài-đặt--demo-4-cổng-trong-3-phút)
+10. [Lộ Trình Phát Triển & Đội Ngũ Tác Giả (HCMUTE)](#-10-lộ-trình-phát-triển--đội-ngũ-tác-giả-hcmute)
 
 ---
 
-## 3. System Architecture & Core Principles
+## 1. Bối Cảnh Kinh Tế Vĩ Mô & Hai Thất Bại Thị Trường
+
+### 1.1. "Khoảng Trống Phối Hợp 10 Năm" của Kinh Tế Đô Thị TP.HCM
+Ngập lụt tại TP.HCM không còn là bài toán hạ tầng kỹ thuật thuần túy mà là **rủi ro hệ thống đối với tăng trưởng GDP và chuỗi cung ứng quốc gia**:
+
+| Chỉ Tiêu Vĩ Mô – Hạ Tầng | Quy Mô Thực Tế / Dự Báo | Ý Nghĩa Chiến Lược Đối Với FEC 3.0 |
+| :--- | :--- | :--- |
+| **Thiệt hại trực tiếp do ngập tại TP.HCM** | **~1,3 tỷ USD/năm** (`> 30.000 tỷ VNĐ/năm`) | Tổng thị trường tổn thất kinh tế cần cắt giảm (TAM) khổng lồ và cấp bách. |
+| **Vị thế kinh tế của TP.HCM** | Đóng góp **gần 23% GDP Việt Nam** | Gián đoạn chuỗi cung ứng tại KCX Tân Thuận, Cát Lái, Tân Tạo gây hiệu ứng domino toàn quốc. |
+| **Dự báo dài hạn (McKinsey Global Institute)** | Tổn thất có thể tăng **5–10 lần vào năm 2050** | Nhu cầu quản trị rủi ro thủy văn mang tính cấu trúc dài hạn, không thời vụ. |
+| **Kế hoạch hạ tầng cứng TP.HCM 2026–2030** | **142.340 tỷ VNĐ** cho **87 dự án** chống ngập | Hạ tầng bê tông cần **5–10 năm** hoàn thiện — FEC 3.0 lấp đầy khoảng trống bằng **hạ tầng phần mềm điều phối ngay hôm nay**. |
+
+### 1.2. Hai Thất Bại Thị Trường Mà FEC 3.0 Giải Quyết Triệt Để
+1. **Bất cân xứng Thông tin & Thất bại Phối hợp (Coordination Failure):** Doanh nghiệp có thể xem bản đồ dự báo mưa, nhưng không thể tự tính *tuyến đường nào vượt ngưỡng thủy kích của từng xe tải (`35 triệu VNĐ/xe`)*, *kho hàng nào vượt chiều cao pallet `15cm`*, hay *tổ máy bơm lưu động nào gần nhất còn sẵn sàng*.
+2. **Thất bại Đạo đức & Khủng hoảng Cung Cầu trong Thiên tai:** Khi nước ngập `≥ 50cm`, thị trường cứu hộ tự phát bị ép giá hỗn loạn (*price gouging*), đội cứu hộ ngại vào tâm lũ vì rủi ro cao, trong khi người dân gặp nguy hiểm tính mạng lại bị cạnh tranh nguồn lực bởi các đơn cứu hộ tài sản.
+
+---
+
+## 2. Kiến Trúc 4 Cổng Hợp Nhất & Bảo Mật Dữ Liệu 2 Cấp
+
+FEC 3.0 không phải bản thiết kế trên giấy mà là **hệ thống vận hành live đồng bộ thời gian thực 4 cổng dưới `50ms`** thông qua **Realtime SSE Event Bus** nội bộ không phụ thuộc hạ tầng trung gian nặng (`app/services/realtime_event_bus.py`):
+
+```mermaid
+flowchart LR
+    SOS["Cong Nguoi Dan (/sos) - Cuu sinh mang 0d, Dat ho ban do, Bao gia OSM"]
+    ENT["Cong Doanh Nghiep (/enterprise) - TEEL/NEB, Tu goi bom ULTRA, Mutual-Aid"]
+    RES["Cong Doi Tac Cuu Ho (/rescue) - Ban do GIS 4 lop, CRUD Tram, Chia cuoc 85-92%"]
+    CMD["Trung Tam Chi Huy (/dashboard) - LightGBM, OR-Tools MILP, Copilot HITL, So cai"]
+    BUS["Realtime SSE Event Bus (< 50ms) - Dong bo khep kin 4 cong"]
+
+    SOS --> BUS
+    ENT --> BUS
+    RES --> BUS
+    CMD --> BUS
+    BUS --> CMD
+    BUS --> RES
+    BUS --> ENT
+    BUS --> SOS
+```
+
+### 2.1. Vai Trò Của 4 Cổng Trực Chiến (`LIVE FEC 3.0`)
+| Cổng Giao Diện | Đường Dẫn | Đối Tượng Sử Dụng | Năng Lực Lõi Đã Triển Khai Live |
+| :--- | :--- | :--- | :--- |
+| **Trung Tâm Chỉ Huy AI** | `/dashboard` | Ban Điều hành FEC / Ban Chỉ huy PCTT | Dự báo ngập đa nguồn **LightGBM**, tối ưu định tuyến **OR-Tools VRPTW-F** & phân bổ bơm **SCIP MILP**, **AI Copilot (Human-in-the-Loop)**, Sổ cái Doanh thu & Báo cáo Kinh tế Vĩ mô. |
+| **Cổng Doanh Nghiệp B2B** | `/enterprise` | CFO, Giám đốc Nhà máy, Đội vận tải | Cách ly dữ liệu từng doanh nghiệp, hạch toán vi mô **TEEL/NEB**, nạp Excel/CSV, gửi Ngoại lệ SLA, **tự điều động đội bơm lưu động (PRO/ULTRA)**, bật **Mutual-Aid**, xuất **Chứng chỉ Bảo hiểm `SHA-256`**. |
+| **Cổng Đội Cứu Hộ** | `/rescue` | Trạm xe cẩu, Đội xuồng, Nhà máy Mutual-Aid | Giao diện kiểu *Grab Driver*: **Bản đồ chiến thuật 4 lớp GIS** (Ngập LightGBM, Ca SOS/B2B, Trạm & Mutual-Aid, Kho/Nhà máy), **RBAC CRUD + Upload Excel/CSV quân số trạm đồng bộ thẳng về MILP**, nhận cuốc & dẫn đường né ngập OSM. |
+| **Cổng Người Dân Di Động** | `/sos` | Công nhân KCN, Tài xế, Hộ gia đình | Tìm vị trí OSM/Nominatim như Google Maps, **đặt cứu hộ dùm người thân**, gửi SOS sinh mạng **`0đ` ưu tiên #1**, xem báo giá minh bạch cứu hộ xe/bơm trước khi đặt, nâng cấp gói B2C & chat trực tiếp 1-1. |
+
+### 2.2. Quản Trị & Bảo Mật Dữ Liệu 2 Cấp (Tuân Thủ Nghị Định `13/2023/NĐ-CP`)
+Được cài đặt tại `app/services/business/economic_report_builder.py`:
+- **Cấp 1 — Báo cáo Kinh tế Vi mô Độc lập (`/enterprise`):** Cách ly tuyệt đối theo từng `tenant_id`. Biển số xe và thông tin nhạy cảm được băm ẩn danh **`SHA-256`**. Xuất HTML/PDF in kiểm toán & CSV riêng cho CFO và Hãng Bảo hiểm.
+- **Cấp 2 — Báo cáo Kinh tế Vĩ mô Hợp nhất (`/dashboard`):** Chỉ tổng hợp các chỉ tiêu toàn cụm ($\Sigma\text{TEEL}$, $\Sigma\text{NEB}$, $\Sigma\text{ROI}$, GMV, MRR, Quỹ CSR `2%`) phục vụ điều hành liên vùng và hợp tác B2G.
+
+---
+
+## 3. Ba Trụ Cột Kinh Tế Học Cơ Chế (*Mechanism Design Core*)
+
+Toàn bộ cơ chế thương mại Grab-for-Rescue và các gói `PLUS / PRO / ULTRA` **CHỈ áp dụng cho Cứu hộ Tài sản, Phương tiện & Hàng hóa** (`FLEET_STALL`, `FLOOD_HAZARD`). Với sinh mạng con người, FEC áp dụng **Định giá Ramsey (Ramsey Pricing)** và **Trợ giá Chéo (Cross-Subsidization)** thông qua 3 cơ chế toán học trong mã nguồn (`app/services/business/rescue_pricing_engine.py` & `app/services/rescue/sos_rescue_service.py`):
+
+### Trụ cột 1 — Hoa Hồng Nghịch Chu Kỳ (*Counter-Cyclical Take-Rate*)
+Trái ngược hoàn toàn với *Surge Pricing* (mưa càng to càng tăng giá gấp 2–3 lần), **nước càng ngập sâu, FEC càng chủ động hạ phần hoa hồng của chính sàn** để đẩy dòng tiền trực tiếp về đội cứu hộ tuyến đầu, tối đa hóa thanh khoản nguồn cung trong đỉnh bão:
+
+| Ngưỡng Ngập Thực Tế (`eff_depth_cm`) | Mã Chế Độ Định Giá (`pricing_regime`) | Phí Sàn FEC (Xe cẩu / Bơm) | Đối Tác Cứu Hộ Thực Nhận | Hiệu Ứng Kinh Tế Học |
+| :--- | :--- | :---: | :---: | :--- |
+| **Cứu sinh mạng (`CITIZEN_RESCUE`)** | `HUMANITARIAN_ZERO_FEE` | **`0%`** | **`350.000đ/ca`** *(Quỹ CSR)* | Miễn phí 100% cho nạn nhân; bù nhiên liệu cho đội xuồng. |
+| **Ngập tiêu chuẩn (`< 35 cm`)** | `STANDARD_RESCUE_15PCT` / `12PCT` | **`15%`** / **`12%`** | **`85% – 88%`** | Tích lũy biên lợi nhuận nền tảng trong điều kiện thường. |
+| **Ngập nặng (`35 – < 50 cm`)** | `SEVERE_FLOOD_TOW_12PCT` / `10PCT` | **`12%`** / **`10%`** | **`88% – 90%`** | Nhường biên lợi nhuận để kích thích nguồn cung xe kéo/máy bơm. |
+| **Báo động Đỏ (`≥ 50 cm`)** | `RED_ALERT_RELIEF_8PCT` | **`8%`** *(đồng nhất)* | **`92%`** | **Tối đa hóa huy động nguồn cung đỉnh lũ** mà không ép giá nạn nhân. |
+
+### Trụ cột 2 — Tường Lửa Đạo Đức Toán Học (*Lexicographic Life Shield*)
+Bộ giải `OR-Tools SCIP/CBC MILP` khóa cứng **Hàm mục tiêu Từ điển Phi-Archimedes**:
+
+$$W_{i,s} = 100{,}000 \cdot \mathbb{1}_{\text{LifeSafety}_i} + 120 \cdot \text{TriageScore}_i + \Delta_{\text{Tier}}(\text{Tier}_i) \cdot \mathbb{1}_{\neg \text{LifeSafety}_i} - 5 \cdot \text{ETA}_{i,s}$$
+
+- Trọng số sinh mạng **`+100.000`** áp đảo tuyệt đối mọi hạng VIP thương mại (`+400` PLUS, `+900` PRO, `+1.800` ULTRA). Ngay cả khi 10 khách hàng VIP nhất cùng lúc gọi cứu hộ xe sang, tổng trọng số tài sản tối đa (`~13.800`) vẫn nhỏ hơn **hơn 7 lần** một ca cứu sinh mạng `FREE (0đ)`.
+- Nạn nhân trả **`0 VNĐ`**, sàn thu **`0%`**, nhưng đội xuồng vẫn nhận **`350.000 VNĐ/ca`** trích tự động từ **Quỹ CSR (2% doanh thu thuê bao B2B)**.
+
+### Trụ cột 3 — Thanh Toán Sổ Cái Kép (*Dual-Ledger VIP Clearing*)
+Đảm bảo **Tính Tương Thích Động Cơ (Incentive Compatibility)** trong Lý thuyết Trò chơi:
+- **Sổ cái Khách hàng:** Khách VIP (`PLUS/PRO/ULTRA` & B2B) được miễn `100%` phụ phí ngập sâu (`250k–550k`), giảm thêm `5%–35%` hoặc dùng Voucher `0đ`.
+- **Sổ cái Đối tác (`/rescue`):** Đội cứu hộ **luôn được chi trả trọn `85%–92%` trên Giá Chuẩn Gốc (`Gross Reference Fare`)** — phần chênh lệch được bù trực tiếp từ **Quỹ Thuê bao FEC**, đưa tỷ lệ hủy cuốc VIP về **`0%`**.
+
+---
+
+## 4. Hệ Sinh Thái 3 Mặt, Bánh Đà `CAC ≈ 0đ`, Bảo Hiểm `SHA-256` & `Mutual-Aid B2B`
+
+### 4.1. Bánh Đà Tăng Trưởng B2B2C (`CAC ≈ 0 VNĐ`)
+Mỗi hợp đồng doanh nghiệp B2B tặng kèm **`15 / 50 / 200` suất hội viên B2C** làm phúc lợi cho chính công nhân và tài xế — giúp FEC mở rộng người dùng đại chúng mà không đốt ngân sách quảng cáo B2C:
 
 ```mermaid
 flowchart TD
-    subgraph INGESTION["1. Input Data Ingestion Layer"]
-        A1["IRD Historical Floods (425 events / 123 calibrated)"] --> P1["10-Step Quality Pipeline"]
-        A2["Tidal Telemetry (Phu An Station Peak +1.68m)"] --> P1
-        A3["Digital Elevation Model (DEM 30m Shuttle Radar)"] --> P1
-        A4["Enterprise Fleet & Order Tables (Excel / TMS / WMS)"] --> P1
-    end
-
-    subgraph ENGINE["2. Tri-Tier Fallback & Decision Engine"]
-        P1 --> F1{"Predictive Module"}
-        F1 -->|"Tier 1: In Dev"| M1["LightGBM ML Model (MAE 0.24m)"]
-        F1 -->|"Tier 2: Active"| M2["Calibrated Synthetic Benchmark"]
-        F1 -->|"Tier 3: Rule"| M3["Hydrostatic Tidal-DEM Engine"]
-        
-        N1["Dispatcher Vietnamese Natural Language Directives"] --> LLM["Semantic AI Compiler (Gemini Flash + Pydantic Schema)"]
-        LLM --> V1["Valid JSON Mathematical Constraints (< 2.0s)"]
-        
-        M2 & V1 --> OR["Google OR-Tools Prescriptive Optimization Core"]
-        OR --> OPT1["VRPTW-F: Dynamic Route Selection & Time-Shifting"]
-        OR --> OPT2["MILP EROE: Emergency Equipment & Pallet Elevation"]
-    end
-
-    subgraph GOVERNANCE["3. Human-in-the-Loop Governance & UI"]
-        OPT1 & OPT2 --> CHK{"Feasibility Validation"}
-        CHK -->|"INFEASIBLE (>60cm)"| HP["Hold & Protect Safety Protocol"]
-        CHK -->|"FEASIBLE"| DASH["Interactive GIS Dashboard (Leaflet + Tailwind)"]
-        DASH --> DISP["Dispatcher Final Electronic Sign-off"]
-    end
-
-    style INGESTION fill:#f8fafc,stroke:#3b82f6,stroke-width:1px
-    style ENGINE fill:#f1f5f9,stroke:#6366f1,stroke-width:1px
-    style GOVERNANCE fill:#fcfaf8,stroke:#10b981,stroke-width:1px
+    A["1. Doanh nghiep ky B2B SaaS (dong ~97% MRR)"] --> B["2. Tang 15 - 200 goi B2C cho cong nhan & tai xe (CAC = 0d)"]
+    B --> C["3. Mat do nguoi dung /sos tang - Nguon viec on dinh"]
+    C --> D["4. Thu hut Tram cuu ho (/rescue) & Nha may Mutual-Aid gia nhap"]
+    D --> E["5. Thoi gian tiep can (ETA) giam - Du lieu thuc dia luyen AI chinh xac hon"]
+    E --> F["6. Chung chi SHA-256 giam 5%-20% bao hiem & ROI 88x-173x"]
+    F --> A
 ```
 
-### 3.1 Operating Principles & Three-Tier Governance
-To ensure enterprise safety and eliminate AI hallucination risks in high-stakes logistics:
-- **Tier 1 (Hardcoded Physical Safety Constraints):** The system enforces deterministic thresholds: no light vehicle may enter road links where water depth $h > 30\text{ cm}$; municipal freight curfew windows (16:00–20:00) cannot be breached under any optimization condition.
-- **Tier 2 (Algorithmic Proposal Generation):** Google OR-Tools generates candidate routes, adjusts departure timestamps (Time-shifting), and solves mixed-integer resource allocation models based on scenario inundation data.
-- **Tier 3 (Mandatory Human Sign-off):** The system functions strictly as a decision support mechanism. Dispatch proposals and emergency mitigation budgets must be validated and authorized by human dispatchers prior to physical execution.
+### 4.2. Đòn Bẩy Tự Hoàn Vốn Bảo Hiểm (`6/10 Doanh Nghiệp Đạt Chi Phí Ròng Âm`)
+Chứng chỉ kiểm toán rủi ro bất biến **`FEC-SHA256-ISO31000-RESILIENCE`** (`app/services/business/tier_policy_engine.py`) làm cơ sở để doanh nghiệp đàm phán khấu trừ **`5% / 15% / 20%`** phí bảo hiểm tài sản hàng năm. Số liệu kiểm toán trực tiếp trên **10 doanh nghiệp mẫu trong `fec_local.db`**:
+
+| Doanh Nghiệp (Live Ecosystem) | Gói | Phí BH/Năm | Chiết Khấu | Hoàn BH/Năm | Phí FEC/Năm | **Chênh Lệch Ròng BH** | **NEB 1 Trận Ngập** | ROI Can Thiệp |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **PouYuen Việt Nam (KCN Tân Tạo)** | `ENT_PRO` | `1.850 tr` | `15%` | `277,5 tr` | `142,8 tr` | **`+134,7 tr` (Lãi ròng)** | `+415,0 tr` | `147,6x` |
+| **Tân Cảng Sài Gòn – Cát Lái** | `ENT_ULTRA` | `2.400 tr` | `20%` | `480,0 tr` | `358,8 tr` | **`+121,2 tr` (Lãi ròng)** | `+818,5 tr` | `112,0x` |
+| **Samsung CE Complex (SHTP)** | `ENT_PLUS` | `3.100 tr` | `5%` | `155,0 tr` | `46,8 tr` | **`+108,2 tr` (Lãi ròng)** | `0 tr` *(gói PLUS)* | `N/A` |
+| **Vinamilk Nam Sài Gòn** | `ENT_ULTRA` | `2.100 tr` | `20%` | `420,0 tr` | `358,8 tr` | **`+61,2 tr` (Lãi ròng)** | `+2.215,9 tr` | `173,4x` |
+| **Thủy sản Minh Phú – Trà Nóc** | `ENT_PRO` | `1.280 tr` | `15%` | `192,0 tr` | `142,8 tr` | **`+49,2 tr` (Lãi ròng)** | `0 tr` *(cụm khô)* | `N/A` |
+| **Dệt May Hòa Thọ (Đà Nẵng)** | `ENT_PRO` | `1.150 tr` | `15%` | `172,5 tr` | `142,8 tr` | **`+29,7 tr` (Lãi ròng)** | `+2.582,2 tr` | `152,4x` |
+| **Lotte Cold-Chain Q7** | `ENT_PRO` | `920 tr` | `15%` | `138,0 tr` | `142,8 tr` | `-4,8 tr` *(gần hòa vốn)* | `+863,7 tr` | `87,8x` |
+| **Nhất Tín Logistics Bình Tân** | `ENT_PLUS` | `420 tr` | `5%` | `21,0 tr` | `46,8 tr` | `-25,8 tr` | `+202,2 tr` | `Inf` |
+| **Nidec (KCX Tân Thuận)** | `ENT_ULTRA` | `1.650 tr` | `20%` | `330,0 tr` | `358,8 tr` | `-28,8 tr` | `+729,8 tr` | `165,9x` |
+| **Phú Thuận Express (SME)** | `ENT_PLUS` | `320 tr` | `5%` | `16,0 tr` | `46,8 tr` | `-30,8 tr` | `+61,1 tr` | `23,7x` |
+| **TỔNG HỆ SINH THÁI (10 DN • 29 KHO • 57 XE)** | **Mix** | **`15.190 tr`** | — | **`2.202,0 tr`** | **`1.788,0 tr`** | **`+414,0 tr/năm`** | **`+7.888,3 tr`** | **`139,0x`** |
+
+- **Kinh tế Chia sẻ Công nghiệp (`Mutual-Aid B2B`):** Nhà máy gói `PRO/ULTRA` ở vùng khô ráo bật chia sẻ máy bơm công nghiệp nhàn rỗi vào mạng lưới `/rescue` để ứng cứu nhà máy lân cận và hưởng **`85%–92%`** phí ca ứng cứu (sổ cái live đã ghi nhận **`39,29 triệu VNĐ`** trên 4 nhà máy) — chuyển hóa thiết bị dự phòng từ **Trung tâm Chi phí (Cost Center)** thành **Trung tâm Sinh Lợi (Profit Center)**.
 
 ---
 
-## 4. Functional Modules & Subsystems
+## 5. Định Lượng Kinh Tế Vi Mô (`TEEL / NEB / ROI`) & Chiến Lược 7 Gói Dịch Vụ
 
-| Subsystem ID | Module Name | Primary Technical Component | Implementation File | Verification Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **F01** | Data Quality & Ingestion Pipeline | Pandas, Pydantic, GeoPandas | `app/services/flood_intelligence/` | **MEASURED** (10-step checks) |
-| **F02** | Hydrological Estimation Provider | Tri-tier Fallback Engine | `app/services/prediction_providers/` | **CALIBRATED BENCHMARK** |
-| **F03** | Route Engine with Flood Cuts | NetworkX, OSM Distance Matrix | `app/services/vrptw_solver.py` | **MEASURED** (Hard wading limits) |
-| **F04** | Prescriptive VRPTW-F Solver | Google OR-Tools Routing | `app/services/vrptw_solver.py` | **MEASURED** (Wall-clock 1.32s avg) |
-| **F05** | Mixed-Integer Linear Program (EROE) | Google OR-Tools Linear Solver | `app/services/economic_engine/` | **SIMULATED** (Facility allocation) |
-| **F06** | Semantic AI Natural Language Compiler | Gemini 1.5 Flash + Regex Fallback | `app/services/ai_compiler/` | **MEASURED** (100% Pydantic pass) |
-| **F07** | Microeconomic Valuation Engine | Audited Financial Accounting Formulas | `app/services/economic_engine/formulas.py`| **SIMULATED / AUDITED** |
-| **F08** | Executive GIS Decision Dashboard | FastAPI Jinja2, Leaflet GIS, Chart.js | `app/templates/dashboard.html` | **PROTOTYPE DEPLOYED** |
+### 5.1. Chuẩn Mực Hạch Toán Kinh Tế Sạch (`app/services/economic_engine/formulas.py`)
+Tuân thủ **3 quy tắc kế toán quản trị nghiêm ngặt**: (1) Tách bạch tuyệt đối Tổn thất (`TEEL`) và Chi phí Can thiệp (`C_mitigation`) — **không tính trùng**; (2) Quy đổi dòng tiền VNĐ đối chiếu được bằng hóa đơn; (3) Chi phí cơ hội đơn hàng hủy chỉ tính trên **Biên lợi nhuận đóng góp (`Contribution Margin = 20%–30%`, mặc định `25%`)**:
 
----
+$$\text{TEEL} = C_{\text{logistics}} + C_{\text{inventory}} + C_{\text{opportunity}}$$
 
-## 5. Audited Experimental Results & Sensitivity Analysis
+$$\text{Gross Avoided Loss} = \max\left(0,\; \text{TEEL}_{\text{baseline}} - \text{TEEL}_{\text{optimized}}\right), \qquad \text{NEB} = \text{Gross Avoided Loss} - C_{\text{mitigation}}$$
 
-### 5.1 Calibrated District 7 Benchmark Scenario (October 20, 2023 Flood Event)
-Simulated test scenario based on calibrated historical tidal surge conditions: peak water level $+1.68\text{ m}$ at Phú An station, pluvial precipitation $85\text{ mm}$, fleet of 20 light trucks, 2 transit depots, and 15 delivery points across District 7 and Nhà Bè.
+- **Xác suất thủy kích $P(\text{stall}\mid d)$:** `≤20cm: 0%` • `20–30cm: 15%` • `30–40cm: 85%` • `>40cm` hoặc vượt gầm xe: `100%` (chi phí đại tu chuẩn **`35.000.000đ/xe`**).
+- **Đường cong Hư hại Tồn kho $\Phi(d)$ (pallet `15cm`):** `0–15cm: 0%` • `15–30cm: 15%–30%` • `30–45cm: 70%–80%` • `>45cm: 100%`.
+- **Chi phí can thiệp chuẩn Quận 7:** `2 bơm × 5h × 3 L/h × 22.500đ/L (675.000đ) + 4 nhân công × 4h × 65.000đ/h (1.040.000đ) = 1.715.000 VNĐ`.
 
-| Metric / Financial Category | Baseline 1 (Unmitigated) | Baseline 2 (Manual Experience) | FEC 2.1 (Optimized System) | Relative Variance vs B1 / B2 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Submerged / Hydro-locked Trucks** | 4 trucks | 1 truck | **0 trucks** | **-100.0%** (Avoided 4 vs B1, 1 vs B2) |
-| **Delayed Orders (Breached SLA)** | 14 orders | 8 orders | **2 orders** | **-85.7%** vs B1 / **-75.0%** vs B2 |
-| **Total Cumulative Delay Duration** | 28.5 hours | 14.2 hours | **3.1 hours** | **-89.1%** vs B1 / **-78.2%** vs B2 |
-| 1. Vehicle Overhaul Damage (35M/truck) | 140.0M VND | 35.0M VND | **0.0M VND** | -140.0M VND vs B1 |
-| 2. SLA Contract Breach Penalties | 28.0M VND | 8.8M VND | **4.0M VND** | -24.0M VND vs B1 |
-| 3. Ground-Floor Warehouse Damage | 18.2M VND | 18.2M VND | **0.0M VND** | -18.2M VND vs B1 |
-| 4. Detour Fuel & Standby Idle Overhead | 0.0M VND | 26.8M VND | **30.4M VND** | +3.6M VND vs B2 |
-| **Total Expected Economic Loss (TEEL)** | **186.2M VND** | **88.8M VND** | **34.4M VND** | **-81.5%** vs B1 / **-61.3%** vs B2 |
-| **Gross Avoided Economic Loss** | 0.0 VND (Base) | 97.4M VND (-52.3%) | **151.8M VND (-81.5%)** | +54.4M VND incremental vs B2 |
-| Facility Mitigation Outlay ($C_{\text{mit}}$) | 0.0 VND | 1.200M VND | **1.715M VND** | Sump pumps, barrier, crew overtime |
-| **Net Economic Benefit (NEB vs B1)** | 0.0 VND (Base) | 96.200M VND | **150.085M VND (~80.6%)**| **+53.885M VND net increment vs B2** |
-| Benefit-to-Intervention-Cost Ratio | — | 81.17x | **88.51x** | Direct operational leverage |
-| Comprehensive BCR ($\text{Avoided} / \text{AllCosts}$) | — | 4.44x | **5.67x** | Net ROI = 87.51x |
+### 5.2. Thang Giá Doanh Nghiệp B2B (`ENT_PLUS / ENT_PRO / ENT_ULTRA`)
+Thiết kế theo nguyên lý **Tự Sàng Lọc Phân Khúc (*Second-Degree Price Discrimination / Screening*)**:
 
-> **Scientific Caveat:** The $81.5\%$ TEEL reduction is a **SIMULATED** result calculated under calibrated scenario assumptions. Economic benefits stem predominantly from deterministic routing cuts (avoiding 4 hydro-lock events) and time-shifting, and are not attributed to real-time machine learning predictions.
+| Quyền Lợi | `ENT_PLUS` (SME) | `ENT_PRO ★` (Chuẩn KCN) | `ENT_ULTRA` (Tập Đoàn / KCX) |
+| :--- | :---: | :---: | :---: |
+| **Giá Thuê Bao** | **`3,9 tr/th`** (`46,8tr/năm`) | **`11,9 tr/th`** (`142,8tr/năm`) | **`29,9 tr/th`** (`358,8tr/năm`) |
+| **Hạn Mức Cơ Sở & Đội Xe** | ≤ `2` kho • `15` xe | ≤ `8` kho • `50` xe | MVP không giới hạn *(TM: nền `15` kho / `100` xe)* |
+| **AI Dự Báo & Tối Ưu Bơm** | `60` phút • Định tuyến né ngập | **`180` phút + SCIP MILP máy bơm** | **`180`p + MILP + Tự gọi đội bơm lưu động** |
+| **Xử Lý Ngoại Lệ & SLA** | Theo lượt `1,5 tr/lượt` (`SLA ≤ 30p`) | **Miễn phí `0đ`** (`SLA ≤ 15p`) | **VIP Ghim Đỏ `0đ`** (`SLA ≤ 5p`) |
+| **Chia Sẻ `Mutual-Aid` B2B** | Không | **Bật** (`85%–92%` phí ca) | **Bật** (`88%–92%` phí ca) |
+| **Ưu Đãi Cứu Hộ & Bảo Hiểm** | `-5%` cứu hộ • `~5%` bảo hiểm | `-15%` cứu hộ • `~15%` bảo hiểm | `-25%` cứu hộ + `2` Voucher `0đ` • `~20%` BH |
+| **Suất B2C Tặng Nhân Sự** | `15` suất `B2C PLUS` | `50` suất `B2C PRO` | **`200` suất `B2C ULTRA`** (`CAC ≈ 0đ`) |
 
-### 5.2 Sensitivity Analysis Across Critical Operational Variables
-To verify robust economic resilience against fluctuating market and operational conditions:
+### 5.3. Bốn Hạng Hội Viên Cá Nhân B2C & Biểu Phí Minh Bạch OSM
+| Hạng B2C | Giá / Tháng | Quyền Lợi Cốt Lõi | Trọng Số Tài Sản (`MILP`) |
+| :--- | :---: | :--- | :---: |
+| **`FREE`** | **`0đ`** | **Cứu sinh mạng Ưu tiên #1 (`0đ`)**, bản đồ ngập, gọi kéo xe/bơm giá chuẩn OSM | `0` |
+| **`B2C PLUS`** | **`29.000đ`** | **Miễn 100% phụ phí ngập sâu (`250k–550k`)**, giảm `15%`, cảnh báo đi làm `60p` | `+400` |
+| **`B2C PRO`** | **`99.000đ`** | Fast-Track Matching, giảm `25%`, né thủy kích theo gầm xe, **BH vi mô `2.000.000đ`** | `+900` |
+| **`B2C ULTRA`** | **`249.000đ`** | **Miễn phí `2` lượt cứu hộ/bơm `0đ`/năm**, giảm `35%`, **BH vi mô `5.000.000đ`** | `+1.800` *(sau `+100.000` sinh mạng)* |
 
-| Stress Factor Tested | Test Parameter Value | FEC TEEL (M VND) | NEB vs B1 (M VND) | TEEL Variance | Impact Assessment |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Hydro-lock Overhaul Cost** | 15M VND (Minor oil flush) | 34.4 | 70.085 | -63.0% | NEB remains substantially positive |
-| **Hydro-lock Overhaul Cost** | 35M VND (Standard baseline) | 34.4 | 150.085 | -81.5% | Core audited benchmark |
-| **Hydro-lock Overhaul Cost** | 50M VND (Connecting rod failure)| 34.4 | 210.085 | -86.1% | Wading avoidance yield increases |
-| **Baseline 1 Hydro-lock Count** | 1 truck (Skilled driver) | 34.4 | 45.085 | -57.6% | Retains > 45M net savings |
-| **Baseline 1 Hydro-lock Count** | 2 trucks (Average disruption) | 34.4 | 80.085 | -70.4% | Robust return above 80M VND |
-| **SLA Penalty Multiplier** | 1.0M VND/order (Flexible) | 32.4 | 138.085 | -81.2% | Low sensitivity to delivery contracts |
-| **SLA Penalty Multiplier** | 4.0M VND/order (Just-in-Time) | 38.4 | 174.085 | -81.9% | Time-shifting protection value scales |
-| **Forecast Depth Error** | $\pm 20\text{–}30\text{ cm}$ prediction error | 44.8 | 102.485 | -75.9% | Net benefits erode by 25–32% due to excess detour |
-
-### 5.3 Technology Component Contribution Breakdown
-
-| Architectural Configuration | Enabled Components | TEEL (M VND) | % Drop vs B1 | % Drop vs B2 | Specialized Value Contribution |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Config 1: Manual Experience** | Heuristic driver decisions (Baseline 2) | 88.8 | -52.3% | 0.0% (Base) | Drivers partially avoid visible flood spots but 1 truck stalls and 8 orders fail SLA |
-| **Config 2: OR-Tools + Static Cuts** | Integer routing with static $>30\text{cm}$ link cuts | 46.2 | -75.2% | -48.0% | Hard safety constraints eliminate 100% of hydro-lock instances |
-| **Config 3: Full Solver + Dynamic Shift**| VRPTW-F + Departure Time-Shift + MILP | 34.4 | -81.5% | -61.3% | Time-shifting reduces SLA delays from 8 to 2 orders; proactive pumps protect 100% warehouse stock |
-| **Config 4: Integrated System + LLM** | Semantic Compiler + Live Dashboard | 34.4 | -81.5% | -61.3% | Does not alter mathematical optimality; cuts command entry from 15 min to < 2s with 100% valid JSON syntax |
+- **Công thức Định giá Cứu hộ Minh bạch 3 Thành phần (Xóa sổ nạn chặt chém):**
+  1. **Giá mở cửa niêm yết (`BASE_FARES_VND`):** Xe máy `350k` • Ô tô `900k` • Bán tải/Xe tải `1,2tr` • Xe tải nhẹ `1,8tr` • Bơm nhà/cửa hàng `1,2tr` • Bơm nhà máy B2B `3,8tr`.
+  2. **Phí quãng đường né ngập thực tế trên đồ thị OSM:** `35.000đ/km` (xe cẩu kéo) • `40.000đ/km` (máy bơm lưu động).
+  3. **Phụ phí độ sâu ngập rủi ro:** `≤ 25cm: 0đ` • `25–45cm: +250.000đ` • `> 45cm: +550.000đ` *(Miễn 100% cho mọi hội viên B2C `PLUS/PRO/ULTRA` và doanh nghiệp B2B)*.
 
 ---
 
-## 6. Technology Stack
+## 6. Phân Tích Tài Chính, Sổ Cái Live, Điểm Hòa Vốn & 4 Van Khóa Thương Mại Hóa
 
-- **Backend Runtime:** Python 3.12 (CPython)
-- **Web & API Framework:** FastAPI (Asynchronous ASGI, Starlette, Pydantic v2 validation)
-- **Prescriptive Optimization:** Google OR-Tools v9.11+ (C++ routing wrapper, CP-SAT & Linear Solver)
-- **Natural Language Parsing:** Google Gemini 1.5 Flash API with deterministic Regular Expression fallback
-- **Spatial & Analytical Libraries:** NetworkX, NumPy, Pandas, OpenPyXL
-- **Database ORM:** SQLAlchemy 2.0 (SQLite for local demo execution; PostgreSQL 16 + PostGIS for enterprise deployment)
-- **Frontend & GIS Visualization:** HTML5, Tailwind CSS, Leaflet GIS, Chart.js (FastAPI Jinja2 templates)
-- **Containerization & Deployment:** Docker, Docker Compose, Uvicorn ASGI Server
-- **Quality Assurance & Testing:** Pytest 9.2, Pytest-AsyncIO (110 automated test suites)
+### 6.1. Năm Dòng Doanh Thu (Phân Tách Minh Bạch Thực Tại vs Lộ Trình)
+| # | Dòng Doanh Thu | Chỉ Số Live / Cơ Chế | Trạng Thái |
+| :-: | :--- | :--- | :---: |
+| **1** | **Thuê bao B2B SaaS (`PLUS/PRO/ULTRA`)** | **`149.000.000đ/th`** (`1,788 tỷ/năm` • `10 DN` • `ARPU 14,9tr` • chiếm **`97,04%`**) | **`● LIVE FEC 3.0`** |
+| **2** | **Hoa hồng Sàn Cứu hộ & Phí Ngoại lệ** | GMV `35,16tr` • Hoa hồng ròng `4,06tr` (**Blended Take-Rate `11,56%`**) + Ngoại lệ `1,5tr/lượt` | **`● LIVE FEC 3.0`** |
+| **3** | **Hội viên Cá nhân B2C Rescue Pass** | `4` hội viên trả phí mẫu (`476.000đ/th`) + phễu chuyển đổi B2B2C `15/50/200` suất | **`● LIVE FEC 3.0`** |
+| **4** | **B2B2I — Chia sẻ Giảm Bồi Thường Bảo Hiểm** | Thu `10%–15%` phần giảm tổn thất bồi thường từ các Hãng Bảo hiểm nhờ kiểm toán `SHA-256` | **`◆ LỘ TRÌNH FEC 4.0`** |
+| **5** | **B2G — Bản Quyền Trung Tâm Chỉ Huy Cụm** | Hợp đồng bản quyền `/dashboard` & dữ liệu ngập đám đông cho Ban QL KCN/KCX & Chính quyền | **`◆ LỘ TRÌNH FEC 4.0`** |
+
+### 6.2. Cấu Trúc Chi Phí Asset-Light & Điểm Hòa Vốn
+- **Hạ tầng Lõi Tinh gọn (`≈ 32 triệu VNĐ/tháng`):** Định phí `19tr` (Cloud `8tr`, GIS `6tr`, Pháp lý `3tr`, Bảo mật `2tr`) + Biến phí `13tr` (Sales `8tr`, AI `3tr`, SMS `2tr`) → **Hòa vốn chỉ tại `3` doanh nghiệp `ENT_PRO`** (`34,99tr` ròng sau `2%` CSR `> 32tr`).
+- **Vận hành Thương mại Toàn phần 24/7 (`≈ 65 triệu VNĐ/tháng`):** Cộng đội trực điều phối 24/7 mùa mưa, CSKH B2B & quỹ dự phòng (`33tr`) → **Hòa vốn chỉ tại `5` doanh nghiệp** (`73,0tr` ròng tại `ARPU 14,9tr > 65tr`). Ở quy mô 10 DN hiện tại (`153,54tr/th`), **biên lợi nhuận hoạt động vượt `55%`**.
+
+### 6.3. Bốn Van Khóa Quản Trị Dòng Tiền (`◆ LỘ TRÌNH THƯƠNG MẠI HÓA FEC 4.0`)
+Qua kiểm toán trực tiếp trên sổ cái thật (`vip_subscription_subsidy = 19,52tr`, `csr_disbursed = 3,50tr vs budget 2,98tr`), nhóm chủ động thiết kế 4 van khóa tài chính cho giai đoạn mở rộng đại trà:
+1. **Van 01 — Chống Lựa chọn ngược (*Anti-Adverse Selection*):** Yêu cầu gói Năm (hoặc `≥ 6` tháng) mới mở Voucher `0đ`; chỉ kích hoạt khi ngập thực tế **`≥ 25cm`** xác thực GIS; áp trần bù trừ **`1,2 triệu/lượt`** và chuyển rủi ro bảo hiểm vi mô `2–5tr` sang đối tác InsurTech.
+2. **Van 02 — Chống Tự đặt – Tự hưởng (*Anti-Self-Dealing*):** Khóa cứng `partner_tenant_id != incident.tenant_id` ngăn nhà máy bật `Mutual-Aid` dùng Voucher `0đ` tự gọi máy bơm của chính mình rút tiền sàn.
+3. **Van 03 — Định giá Mở rộng cho `ENT_ULTRA`:** Chuẩn hóa nền `29,9tr/th` cho tối đa **`15` kho & `100` xe**, vượt ngưỡng tính phụ phí mô-đun (`+1,5tr/nhà máy` hoặc `+150k/xe`) để bảo vệ biên lợi nhuận `SLA ≤ 5 phút`.
+4. **Van 04 — Quỹ CSR Tích lũy Năm & Phí Trực chiến Mùa khô (*Standby Retainer*):** Tích lũy `2%` doanh thu B2B theo cả năm (`35,76tr/năm` cho `10` DN = **`102` ca cứu người `0đ`/năm**) kết hợp đồng tài trợ ESG/B2G mùa bão; trích `1%` trả phí duy trì trực chiến giữ chân đội `/rescue` suốt `6` tháng mùa khô.
 
 ---
 
-## 7. Repository Structure
+## 7. Kiến Trúc Kỹ Thuật, Kiểm Thử Tự Động & Chuẩn Minh Bạch Khoa Học
 
-```
+### 7.1. Bảng Module Hệ Thống
+| Mã | Phân Hệ | Công Nghệ Cốt Lõi | Tệp Triển Khai Chính |
+| :-: | :--- | :--- | :--- |
+| **F01** | Data Center & Ingestion 4 Tầng | Pandas, OpenPyXL, Pydantic v2, SHA-256 | `app/api/v1/data_center.py`, `app/services/data_profiler.py` |
+| **F02** | Dự Báo Ngập Đa Nguồn | LightGBM `4.7` + Open-Meteo + Thủy văn DEM | `app/services/flood_intelligence/` |
+| **F03** | Hạch Toán Kinh Tế Vi Mô | `TEEL`, `NEB`, `ROI`, Depth-Damage, Hydro-Lock | `app/services/economic_engine/formulas.py` |
+| **F04** | Tối Ưu Lộ Trình & Bơm | Google OR-Tools `9.15` (`VRPTW-F` & `SCIP MILP`) | `app/services/optimization/` |
+| **F05** | Hệ Sinh Thái Doanh Nghiệp B2B | Tier Quota, Bảo hiểm `SHA-256`, Mutual-Aid, Báo cáo 2 cấp | `app/services/business/` |
+| **F06** | Semantic AI Copilot (HITL) | Google Gemini API + Deterministic Regex Fallback | `app/services/ai_compiler/` |
+| **F07** | Sàn Cứu Hộ & Cơ Chế Định Giá | Ramsey Pricing, Counter-Cyclical Take-Rate, Sổ cái Kép | `app/services/business/rescue_pricing_engine.py` |
+| **F08** | Điều Phối Cứu Nạn & Tường Lửa `+100.000` | OR-Tools MILP Triage, OSM Routing, Chat 2 chiều | `app/services/rescue/sos_rescue_service.py` |
+| **F09** | Đồng Bộ 4 Cổng & Quản Lý Trạm `/rescue` | In-Memory SSE Event Bus (`<50ms`), 4-Layer GIS Feed | `app/services/realtime_event_bus.py`, `app/api/v1/rescue_resources.py` |
+
+### 7.2. Kết Quả Kiểm Thử Tự Động & Chuẩn Phân Loại Nguồn Dữ Liệu
+- **Bộ kiểm thử cốt lõi FEC 3.0 (`tests/test_four_portal_sync.py`, `test_sos_rescue.py`, `test_fec3_business_platform.py`, `test_auth.py`):** **`27 / 27` PASSED (100%)**.
+- **Toàn bộ bộ kiểm thử hồi quy toàn dự án (`pytest -v`):** **`156 / 157` PASSED (`99,36%`)** *(1 test duy nhất chưa pass ở `test_dashboard_html_dual_mode_and_security` là do giữ danh sách chọn nhanh tài khoản demo trên giao diện trình chiếu Vòng 2; sẽ tách sang demo-token endpoint trước khi triển khai production)*.
+- **Toàn vẹn tĩnh:** `0` lỗi cú pháp Python (`compileall`), `0` lỗi cú pháp JS trên cả 6 giao diện (`node --check`), **`76 / 76`** lệnh gọi API từ Frontend khớp `100%` với `107` OpenAPI endpoints.
+- **Minh bạch học thuật (`MEASURED / SIMULATED / ROADMAP`):** Mọi kết quả định lượng trên 10 doanh nghiệp mẫu (`+7,89 tỷ NEB`, `ROI 139,0x`, `6/10 DN chi phí ròng âm`) và benchmark Quận 7 (`-81,5% TEEL`) là **kết quả mô phỏng trên kịch bản thủy văn hiệu chuẩn (`SIMULATED`)** chạy trực tiếp qua bộ giải thực (`MEASURED` latency `< 2s`), trong khi `B2B2I`, `B2G` và 4 Van khóa tài chính được gắn nhãn rõ ràng là **lộ trình thương mại hóa (`ROADMAP — FEC 4.0`)**.
+
+---
+
+## 8. Cấu Trúc Mã Nguồn (Repository Structure)
+
+```text
 FEC/
-├── .dockerignore                     # Docker build exclusions
-├── .env.example                      # Sanitized environment configuration template
-├── .gitignore                        # Git exclusions (environments, caches, DBs, secrets)
-├── Dockerfile                        # Multi-stage production container build (Python 3.12-slim)
-├── docker-compose.yml                # Multi-container orchestration definition
-├── pytest.ini                        # Pytest configuration and test path definitions
-├── README.md                         # Comprehensive international technical documentation
-├── requirements.txt                  # Strict dependency freeze (UTF-8 encoded)
-│
-├── app/                              # Core application source package
-│   ├── api/                          # HTTP routing controllers
-│   │   └── v1/                       # Versioned REST endpoints (auth, dispatch, economic, flood)
-│   ├── core/                         # Core infrastructure (config, security, JWT, exceptions)
-│   ├── db/                           # Database sessions, migrations, and idempotent seed scripts
-│   ├── models/                       # SQLAlchemy declarative ORM models
-│   ├── repositories/                 # Data access layer repositories
-│   ├── schemas/                      # Pydantic v2 request/response schemas
-│   ├── services/                     # Business logic and computational engines
-│   │   ├── ai_compiler/              # Gemini 1.5 Flash Semantic AI compiler and fallback regex
-│   │   ├── economic_engine/          # TEEL, NEB, and microeconomic financial calculators
-│   │   ├── flood_intelligence/       # Hydrological preprocessing and spatial pipelines
-│   │   ├── optimization/             # Google OR-Tools VRPTW-F and MILP EROE dispatch solvers
-│   │   └── prediction_providers/     # Tri-tier fallback flood prediction adapters
-│   ├── static/                       # Client assets (CSS, logos, icons)
-│   └── templates/                    # Jinja2 templates (dashboard.html, reports, executive views)
-│
-├── docs/                             # Academic proposals, audit reports, and architecture specs
-│   ├── Thuyết_minh_dự_án_FEC_v2.docx # Round 1 Academic Proposal (Final Gold Master v2.1)
-│   ├── BAO_CAO_KIEM_TRA_PHAN_C.docx  # Comprehensive Independent Verification & Change Log Report
-│   ├── ARCHITECTURE.md               # Detailed architectural blueprint specification
-│   ├── DATABASE_SCHEMA.md            # Relational database schema reference
-│   └── project-control/              # Auditing notes, traceability matrix, and technical decisions
-│
-├── ml_registry/                      # Machine learning model metadata and training artifacts
-│   └── models/                       # LightGBM model configuration cards and training schemas
-│
-├── sample_data/                      # Calibrated test enterprise fixtures and historical data
-│   └── q7_logistics_enterprise_7sheets.xlsx # Multischeet logistics benchmark dataset
-│
-├── scripts/                          # Operational helper utilities and maintenance scripts
-└── tests/                            # Automated test suite (110 test cases, 100% PASS)
-    ├── test_ai_compiler.py           # NLP compiler latency and syntax extraction benchmarks
-    ├── test_economic_engine.py       # Audited financial calculations and non-double-counting tests
-    ├── test_vrptw_solver.py          # OR-Tools time-window and wading cut constraints
-    └── test_edge_cases.py            # Extreme flood (>60cm) Hold & Protect protocol verification
+├── app/
+│   ├── main.py                              # FastAPI entrypoint, Lifespan auto-seed & 6 UI routes
+│   ├── api/
+│   │   ├── dependencies.py                  # JWT RBAC (ADMIN, DISPATCHER, CFO, EMERGENCY, ENTERPRISE)
+│   │   ├── router.py                        # Tổng hợp 17 v1 API routers (107 OpenAPI paths)
+│   │   └── v1/
+│   │       ├── enterprise.py                # Quản trị B2B, nâng gói, gọi bơm ULTRA, báo cáo vi mô
+│   │       ├── marketplace.py               # Báo giá OSM, đặt cứu hộ, Sổ cái Doanh thu, Chat 2 chiều
+│   │       ├── rescue_resources.py          # Bản đồ 4 lớp /rescue & RBAC CRUD/Excel trạm cứu hộ
+│   │       ├── events.py                    # Kênh SSE Realtime Event Stream (/api/v1/events/stream)
+│   │       ├── sos.py                       # SOS di động, định vị Nominatim/OSM, MILP AI Suggest
+│   │       └── ...                          # auth, data_center, flood, optimization, ai, scenarios, reports
+│   ├── services/
+│   │   ├── realtime_event_bus.py            # Thread-safe SSE Pub/Sub đồng bộ 4 cổng < 50ms
+│   │   ├── business/
+│   │   │   ├── tier_policy_engine.py        # Single Source of Truth gói B2B/B2C, bảo hiểm SHA-256, Mutual-Aid
+│   │   │   ├── rescue_pricing_engine.py     # Hoa hồng Nghịch chu kỳ 15%→8%, Sổ cái Kép & Revenue Ledger
+│   │   │   ├── enterprise_portal_service.py # Điều phối đa doanh nghiệp, Ngoại lệ SLA, bơm lưu động
+│   │   │   ├── economic_report_builder.py   # Xuất báo cáo kiểm toán 2 cấp (NĐ 13/2023) HTML/PDF & CSV
+│   │   │   └── messaging_service.py         # Luồng tin nhắn 2 chiều Doanh nghiệp / SOS ↔ Chỉ huy
+│   │   ├── economic_engine/formulas.py      # Công thức chuẩn TEEL, NEB, ROI, Hydro-Lock & Depth-Damage
+│   │   ├── optimization/                    # Google OR-Tools VRPTW-F & SCIP MILP Resource Allocator
+│   │   ├── flood_intelligence/              # LightGBM Flood AI & Live Weather Service
+│   │   ├── rescue/sos_rescue_service.py     # Tường lửa Đạo đức +100.000 & điều động cứu hộ
+│   │   └── ai_compiler/                     # Gemini Semantic Compiler & Regex Fallback
+│   ├── static/js/fec3_platform.js           # Frontend client đồng bộ đa cổng
+│   └── templates/                           # 6 Giao diện: dashboard, enterprise, rescue_partner, sos_mobile, datacenter, flood_map
+├── sample_data/enterprise_demo_packs/       # 10 Bộ dữ liệu Excel mẫu (Nidec, Vinamilk, PouYuen, Tân Cảng...)
+├── tests/                                   # 157 automated tests (test_four_portal_sync, test_fec3_business_platform, test_sos_rescue...)
+├── docs/                                    # Tài liệu học thuật, kiến trúc & đặc tả CSDL
+├── Dockerfile & docker-compose.yml          # Triển khai container hóa
+├── .env.example & requirements.txt          # Cấu hình mẫu & khóa phiên bản thư viện
+└── README.md
 ```
 
 ---
 
-## 8. Installation & Getting Started
+## 9. Hướng Dẫn Cài Đặt & Demo 4 Cổng Trong 3 Phút
 
-### 8.1 Prerequisites
-- **Python:** Version `3.12.x` (Recommended: 3.12.7)
-- **Git:** Latest version
-- **Docker & Docker Compose:** (Optional, for containerized execution)
-- **Memory & CPU:** Minimum 4GB RAM (8GB recommended for OR-Tools combinatorial search), Dual-core x86_64 or Apple Silicon
-
-### 8.2 Local Python Virtual Environment Setup
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/qvinhnguyen22-dotcom/FEC.git
-   cd FEC
-   ```
-
-2. **Initialize Python Virtual Environment:**
-   ```bash
-   # Windows (PowerShell)
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-
-   # Linux / macOS
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-
-3. **Install Dependencies:**
-   ```bash
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
-
-4. **Configure Environment Variables:**
-   ```bash
-   # Copy template configuration
-   cp .env.example .env
-   ```
-   *(Optional: Set `GEMINI_API_KEY` in `.env` if enabling live Google AI Studio LLM parsing. If left blank, the system automatically runs the local deterministic regular expression compiler).*
-
-5. **Initialize Database & Seed Calibrated Demo Data:**
-   ```bash
-   # Populates database with District 7 historical flood nodes and fleet fixtures
-   python -m app.db.seed
-   ```
-
-6. **Start the ASGI Application Server:**
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-
-7. **Access Application Interfaces:**
-   - **Interactive Decision Dashboard:** [http://localhost:8000/dashboard](http://localhost:8000/dashboard)
-   - **Interactive OpenAPI Documentation:** [http://localhost:8000/docs](http://localhost:8000/docs)
-   - **Alternative ReDoc UI:** [http://localhost:8000/redoc](http://localhost:8000/redoc)
-   - **System Health Check Probe:** [http://localhost:8000/health](http://localhost:8000/health)
-
-### 8.3 Containerized Deployment via Docker Compose
-
+### 9.1. Cài Đặt & Khởi Chạy Cục Bộ (Python 3.12)
 ```bash
-# Build and launch isolated multi-container stack
-docker compose up --build -d
+# 1. Clone dự án
+git clone https://github.com/qvinhnguyen22-dotcom/FEC.git
+cd FEC
 
-# Stream real-time logs
-docker compose logs -f fec-api
+# 2. Tạo môi trường ảo & cài đặt thư viện
+python -m venv .venv
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
 
-# Teardown containers
-docker compose down
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# 3. Tạo file cấu hình (tùy chọn bổ sung GEMINI_API_KEY; nếu để trống hệ thống tự dùng Regex Compiler nội bộ)
+cp .env.example .env
+
+# 4. Khởi tạo dữ liệu chuẩn & chạy máy chủ (tự động nạp 10 doanh nghiệp mẫu & 15 trạm cứu hộ)
+python -m app.db.seed
+uvicorn app.main:app --host 0.0.0.0 --port 8005
 ```
 
-### 8.4 Role-Based Access Control (RBAC) Demo Credentials
+*(Hoặc chạy nhanh bằng Docker: `docker compose up --build -d`)*
 
-| Role | Username | Password | Operational Access Level |
-| :--- | :--- | :--- | :--- |
-| **Chief Operating Officer (COO)** | `admin` | `admin123` | Full administrative control, cost modeling, emergency overrides |
-| **Lead Dispatcher (Trưởng ca)** | `dispatch`| `dispatch123` | Route optimization, natural language directives, electronic approval |
-| **Warehouse Manager** | `warehouse`| `warehouse123`| Facility status, pump allocation, vertical pallet elevation |
+### 9.2. Kịch Bản Kiểm Chứng Nhanh 4 Cổng Trong 3 Phút Dành Cho Ban Giám Khảo
+Mở song song 4 tab trình duyệt để chứng kiến vòng lặp **SSE `< 50ms`** hoạt động trực tiếp:
+1. **Trung Tâm Chỉ Huy (`/dashboard`):** Mở [http://localhost:8005/dashboard](http://localhost:8005/dashboard) → xem bản đồ ngập LightGBM, Sổ cái Doanh thu (`149tr B2B MRR`, `Blended Take-Rate 11,56%`) và Báo cáo Kinh tế Vĩ mô.
+2. **Cổng Doanh Nghiệp (`/enterprise`):** Mở [http://localhost:8005/enterprise](http://localhost:8005/enterprise) → chọn **PouYuen** hoặc **Vinamilk / Nidec**, kiểm chứng **Chứng chỉ Bảo hiểm `SHA-256` chi phí ròng âm**, bật **Mutual-Aid** và bấm **Tự điều động đội bơm ULTRA**.
+3. **Cổng Người Dân (`/sos`):** Mở [http://localhost:8005/sos](http://localhost:8005/sos) → thử **1 ca Cứu sinh mạng (`0đ`, ưu tiên `+100.000`)** và **1 ca Cứu hộ xe ngập sâu `≥ 50cm`** để thấy báo giá minh bạch OSM tự động kích hoạt **Hoa hồng Nghịch chu kỳ `8%` (nhường `92%` cho đội cứu hộ)**.
+4. **Cổng Đội Cứu Hộ (`/rescue`):** Mở [http://localhost:8005/rescue](http://localhost:8005/rescue) → thấy nhiệm vụ vừa gửi xuất hiện tức thì trên **Bản đồ 4 lớp**, bấm **Nhận & Xuất đội**, theo dõi lộ trình né ngập đồng bộ ngược về `/dashboard` và `/enterprise`!
 
----
-
-## 9. Configuration & Environment Variables
-
-All runtime settings are encapsulated in `app/core/config.py` and configurable via `.env`:
-
-| Variable Key | Default Value | Description |
-| :--- | :--- | :--- |
-| `PROJECT_NAME` | `FLOOD ECONOMIC COMMANDER (FEC 2.1)` | Service identity tag |
-| `ENVIRONMENT` | `demo` | Environment context (`demo`, `testing`, `production`) |
-| `HOST` / `PORT` | `0.0.0.0` / `8000` | Network binding interface |
-| `DATABASE_URL` | `sqlite:///./fec_local.db` | Storage connection URI (supports Postgres/PostGIS) |
-| `SECRET_KEY` | `fec_super_secret_jwt_signing_key_2026...` | Cryptographic secret for JWT authentication |
-| `ALGORITHM` | `HS256` | Token signature cryptographic standard |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` (24 hours) | Authentication token validity window |
-| `GEMINI_API_KEY` | *(Optional / Empty)* | Google AI Studio API Key for live LLM translation |
-| `UPLOAD_DIR` | `storage/uploads` | Path for temporary dataset uploads |
-
----
-
-## 10. Automated Verification Suite
-
-The repository contains an exhaustive automated test suite validating economic formulation integrity, combinatorial constraint satisfaction, and API reliability.
-
-### 10.1 Running Test Suites
+### 9.3. Chạy Bộ Kiểm Thử Tự Động
 ```bash
-# Run all 110 automated tests
+# Chạy 27 bài test lõi FEC 3.0 (4 cổng đồng bộ, mô hình kinh doanh, SOS & RBAC)
+pytest tests/test_four_portal_sync.py tests/test_fec3_business_platform.py tests/test_sos_rescue.py tests/test_auth.py -v
+
+# Chạy toàn bộ 157 bài test hồi quy
 pytest tests/ -v
-
-# Run economic engine test suite with detailed assertions
-pytest tests/test_economic_engine.py -v
-
-# Verify extreme flood edge-case behavior (Hold & Protect)
-pytest tests/test_edge_cases.py -v
-```
-
-### 10.2 Audited Test Execution Metrics
-- **Total Test Cases Collected:** `110 passed`
-- **Total Execution Duration:** `92.37 seconds`
-- **Pass Rate:** **100.0%**
-- **Core Edge Cases Verified:**
-  - `test_tc_err_02_extreme_flooding_infeasible`: Confirms OR-Tools returns `INFEASIBLE` when road depths exceed $60\text{ cm}$, preventing fleet dispatch and automatically triggering the `Hold & Protect` defensive protocol.
-  - `test_tc_err_08_economic_paradox_prevention`: Proves that proactive mitigation costs cannot exceed gross avoided asset losses ($C_{\text{mitigation}} < \text{Avoided Loss}$).
-  - `test_ai_compiler_pydantic_validation`: Validates 20/20 diverse Vietnamese dispatch command structures against Pydantic constraint schemas.
-
----
-
-## 11. Data Provenance & System Limitations
-
-### 11.1 Provenance Classification
-To ensure academic honesty and eliminate misleading commercial claims, all system capabilities are tagged with one of four provenance labels:
-
-1. **`MEASURED` (ĐO ĐƯỢC - Replicated via Code & Logs):**
-   - 110/110 passing automated tests.
-   - OR-Tools solver execution latency: $0.85\text{ s} - 2.14\text{ s}$ (mean $1.32\text{ s}$) under 3-second hard limit.
-   - Semantic AI Compiler response time: $1.2\text{ s} - 1.8\text{ s}$ (Gemini API) and $< 50\text{ ms}$ (Regex fallback).
-   - Historical model evaluation: GBDT/LightGBM cross-validation on 123 IRD events achieves $\text{MAE} \approx 0.24\text{ m}$ (median baseline: $0.21\text{ m}$).
-2. **`SIMULATED` (MÔ PHỎNG - Calibrated Scenario Calculations):**
-   - District 7 October 20, 2023 benchmark results: TEEL reductions ($81.5\%$ vs B1, $61.3\%$ vs B2), Gross Avoided Loss ($151.8\text{M VND}$), and Net Economic Benefit ($150.085\text{M VND}$).
-3. **`TARGET` (MỤC TIÊU - Performance Criteria for Future Iterations):**
-   - Real-world fleet deployment across live municipal enterprise networks.
-4. **`ROADMAP` (ĐỊNH HƯỚNG - Architectural In-Development Plans):**
-   - Paired hourly precipitation-tide time series integration for real-time nowcasting.
-
-### 11.2 Current System Limitations
-- **Pluvial Data Gaps:** The IRD historical flooding archive records peak water depth per event but lacks synchronized hourly pluvial rainfall curves, necessitating the current fallback architecture.
-- **Topographic Resolution:** Digital Elevation Model data (DEM $30\text{m}$) cannot resolve micro-scale street curb variations and recent municipal road elevations.
-- **Contractual Generalizability:** SLA penalty tariffs and overhaul expenses vary across logistics providers. Values in this project represent standardized averages from District 7 surveys.
-
----
-
-## 12. Future Roadmap & Project Control
-
-```
-2026 Q4 (Competition Round 1 - Ideation & Prototype)
-  └── [COMPLETED] Architecture Blueprint, Prototype Web App, 110 Automated Tests, Benchmark Auditing
-2026 Q4 (Competition Round 2 & Finals - MVP Maturation)
-  └── [IN PROGRESS] Coupling hourly rain gauge telemetry with LightGBM, Live Coding Demonstrations
-2027 Q1-Q2 (Post-Competition Industrialization)
-  └── [ROADMAP] 3-Month B2B Field Pilot with 2 retail logistics fleets in District 7
-  └── [ROADMAP] Decoupled React 18 / Vite / MapLibre GL Enterprise SaaS Frontend
-  └── [ROADMAP] Bidirectional REST / Webhook TMS and WMS connectors
 ```
 
 ---
 
-## 13. Author Team & Acknowledgments
+## 10. Lộ Trình Phát Triển & Đội Ngũ Tác Giả (HCMUTE)
 
-Project developed by the **FEC Team** from **Ho Chi Minh City University of Technology and Education (HCMUTE)** for the **AI in Economics 2026 Competition (Round 1)**:
+### 10.1. Lộ Trình FEC 4.0 (Climate FinTech & Urban OS)
+- **AI Thị giác đo độ sâu ngập từ ảnh chụp hiện trường (`/sos`):** Dùng vật chuẩn (bánh xe máy/ô tô, vỉa hè) đo mực nước `±3cm` không tốn chi phí cảm biến IoT, xác thực trực tiếp Van `≥ 25cm` và Báo động Đỏ `≥ 50cm`.
+- **Bảo hiểm Tham số chi trả tức thì (*Parametric Flood Micro-Insurance*):** Tự động giải ngân trong 15 phút ngay khi mực nước vượt ngưỡng xác thực `SHA-256`.
+- **Chỉ số Tín nhiệm Chống chịu Khí hậu (`CRCS 300–850`) & Phòng Thí nghiệm Stress-Test CapEx 5 Năm:** Mở khóa **Tín dụng Xanh Ngân hàng** và công cụ hoạch định đầu tư dùng đủ `12` tháng/năm (xóa bỏ tính mùa vụ).
+- **Zalo Mini App & Đấu giá VCG cho `Mutual-Aid`:** Tiếp cận `75` triệu người dùng Việt không cần tải app và tối ưu hóa phân bổ máy bơm công nghiệp theo `ΔTEEL/phút`.
 
-| Student Name | Student ID (MSSV) | Major | Core Project Role & Contribution |
-| :--- | :--- | :--- | :--- |
-| **Hồ Thị Hoàn Mỹ** | `24126140` | E-Commerce | **Team Lead:** Project governance, microeconomic formulation, TEEL/NEB loss modeling, competition compliance (**22%**) |
-| **Nguyễn Thị Trà My** | `24126136` | E-Commerce | **Economic Researcher:** Urban logistics market metrics, SLA contract penalty matrix, warehouse damage assessment (**18%**) |
-| **Nguyễn Thị Thu Thảo** | `24126206` | E-Commerce | **Domain Analyst:** Southern corridor supply chain surveys, hydro-lock overhaul tariff benchmarking, pitching presentation (**18%**) |
-| **Nguyễn Ngọc Thiện** | `24126216` | Data Engineering | **Data & GIS Engineer:** Spatial data pipelines, IRD 425-record data funnel curation, PostGIS infrastructure, ML cross-validation (**20%**) |
-| **Nguyễn Quang Vinh** | `24133074` | Data Engineering | **Lead Architect:** Backend FastAPI architecture, Google OR-Tools VRPTW-F & MILP solvers, Semantic AI Compiler, 110-test suite (**22%**) |
+### 10.2. Đội Ngũ Phát Triển — Trường Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE)
+Dự án tham dự **Cuộc thi AI in Economics 2026**:
 
-*Total Contribution: 100.0%*
+| Thành Viên | MSSV | Chuyên Ngành | Vai Trò & Đóng Góp Chính |
+| :--- | :---: | :--- | :--- |
+| **Hồ Thị Hoàn Mỹ** | `24126140` | Thương mại Điện tử | **Trưởng nhóm:** Quản trị dự án, mô hình kinh tế vi mô `TEEL/NEB`, thiết kế cơ chế kinh doanh & chuẩn học thuật |
+| **Nguyễn Thị Trà My** | `24126136` | Thương mại Điện tử | **Nghiên cứu Kinh tế:** Ma trận phạt SLA, đường cong hư hại kho bãi, cấu trúc gói `B2B/B2C` & bảo hiểm |
+| **Nguyễn Thị Thu Thảo** | `24126206` | Thương mại Điện tử | **Phân tích Thị trường:** Khảo sát chuỗi cung ứng khu Nam TP.HCM, định mức thủy kích & thuyết trình |
+| **Nguyễn Ngọc Thiện** | `24126216` | Kỹ thuật Dữ liệu | **Kỹ sư Dữ liệu & GIS:** Pipeline dữ liệu ngập, bản đồ OSM 4 lớp, chuẩn hóa dữ liệu & đánh giá mô hình ML |
+| **Nguyễn Quang Vinh** | `24133074` | Kỹ thuật Dữ liệu | **Kiến trúc sư Hệ thống:** Kiến trúc FastAPI 4 cổng SSE, bộ giải OR-Tools `VRPTW-F`/`MILP`, AI Copilot & kiểm thử |
 
-### License
-This project is released under the **MIT License**. Refer to [LICENSE](LICENSE) for terms.
+### Giấy Phép
+Dự án phát hành theo giấy phép **MIT License** — xem chi tiết tại [LICENSE](LICENSE).
 
 ---
-*Flood Economic Commander (FEC 2.1) — HCMUTE 2026. Data-Driven Climate Resilience for Enterprise Logistics.*
+<div align="center">
+  <sub><strong>Flood Economic Commander (FEC 3.0)</strong> • HCMUTE • AI in Economics 2026 • <em>Con Người Trước Tài Sản — Hoa Hồng Nghịch Chu Kỳ — Minh Bạch Kiểm Toán SHA-256</em></sub>
+</div>

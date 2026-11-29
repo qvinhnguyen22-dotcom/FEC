@@ -43,6 +43,9 @@ class SosJsonCreateRequest(BaseModel):
     description: Optional[str] = Field(default="", max_length=1500)
     dataset_version_id: Optional[str] = Field(default=None)
     media_url: Optional[str] = Field(default=None)
+    requester_tier: Optional[str] = Field(default=None, description="Gói thuê bao của người đặt (FREE / PLUS / PRO / ULTRA / ENT_PLUS / ENT_PRO / ENT_ULTRA)")
+    vehicle_subtype: Optional[str] = Field(default="CAR_OR_TRUCK", description="MOTORBIKE / CAR / LIGHT_TRUCK / HOME_SHOP / FACTORY_B2B")
+    tenant_id: Optional[str] = Field(default=None, description="ID doanh nghiệp/nhà máy đặt cứu hộ B2B (nếu có)")
 
 
 class SosDispatchConfirmRequest(BaseModel):
@@ -104,6 +107,17 @@ class SosIncidentItem(BaseModel):
     route_street_summary: Optional[str] = None
     dispatched_by: Optional[str] = None
     dispatch_note: Optional[str] = None
+    requester_tier: str = "FREE"
+    tenant_id: Optional[str] = None
+    vehicle_subtype: str = "CAR_OR_TRUCK"
+    gross_reference_fare_vnd: int = 0
+    tier_discount_vnd: int = 0
+    final_user_price_vnd: int = 0
+    platform_take_rate_pct: float = 0.0
+    platform_commission_vnd: int = 0
+    rescuer_payout_vnd: int = 0
+    csr_subsidy_vnd: int = 0
+    pricing_regime: str = "HUMANITARIAN_ZERO_FEE"
     created_at: str
     dispatched_at: Optional[str] = None
     resolved_at: Optional[str] = None

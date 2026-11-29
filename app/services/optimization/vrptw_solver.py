@@ -446,7 +446,7 @@ class VrptwFloodSolver:
             per_min_wage = max(1500, int(round(float(vehicle.hourly_cost_vnd or 150000) / 60.0)))
             time_dimension.SetSpanCostCoefficientForVehicle(per_min_wage, v_idx)
 
-        # 10. Search Parameters
+        # 10. Search Parameters (adaptive fast time limit so GLS doesn't stall 3s on small clusters)
         search_parameters = pywrapcp.DefaultRoutingSearchParameters()
         search_parameters.first_solution_strategy = (
             routing_enums_pb2.FirstSolutionStrategy.PARALLEL_CHEAPEST_INSERTION
@@ -454,7 +454,12 @@ class VrptwFloodSolver:
         search_parameters.local_search_metaheuristic = (
             routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
         )
-        search_parameters.time_limit.seconds = 3
+        if len(road_orders) <= 25:
+            search_parameters.time_limit.FromMilliseconds(350)
+            search_parameters.solution_limit = 60
+        else:
+            search_parameters.time_limit.FromMilliseconds(900)
+            search_parameters.solution_limit = 120
 
         # 11. Solve
         solution = routing.SolveWithParameters(search_parameters)

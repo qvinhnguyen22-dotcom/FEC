@@ -180,6 +180,8 @@ def execute_scenario_endpoint(
     service = ScenarioService(db)
     try:
         result = service.execute_scenario(scenario_id, preferred_provider=preferred_provider)
+        from app.services.realtime_event_bus import event_bus
+        event_bus.publish("SCENARIO_UPDATED", {"scenario_id": scenario_id, "provider": preferred_provider})
         return UnifiedResponse[ScenarioExecutionResult](
             data=result,
             message="Mô phỏng toàn trình kịch bản hoàn tất thành công.",

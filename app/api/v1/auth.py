@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.config import settings
 from app.schemas.common import UnifiedResponse, ProvenanceLabel
-from app.schemas.auth import LoginRequest, TokenResponse, UserResponse, UserRole
+from app.schemas.auth import LoginRequest, RegisterAccountRequest, TokenResponse, UserResponse, UserRole
 from app.models.schema import User
 from app.services.auth_service import AuthService
 from app.api.dependencies import get_current_user, require_role
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=UnifiedResponse[TokenResponse])
 def login(login_req: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate credentials and issue JWT bearer token."""
+    """Authenticate credentials (Email or Username) and issue JWT bearer token."""
     auth_service = AuthService(db)
     user, access_token = auth_service.authenticate_user(
         username=login_req.username,
@@ -38,6 +38,26 @@ def login(login_req: LoginRequest, db: Session = Depends(get_db)):
         status="success",
         data=token_resp,
         provenance=ProvenanceLabel.OBSERVED
+    )
+
+
+@router.post("/register", response_model=UnifiedResponse[TokenResponse], status_code=status.HTTP_201_CREATED)
+def register_account(reg_req: RegisterAccountRequest, db: Session = Depends(get_db)):
+    """Register a new Enterprise/Factory account or Rescue Partner account and issue JWT token."""
+    auth_service = AuthService(db)
+    user, access_token = auth_service.register_account(reg_req)
+    user_resp = UserResponse.model_validate(user)
+    token_resp = TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        user=user_resp,
+    )
+    return UnifiedResponse(
+        status="success",
+        data=token_resp,
+        message=f"Đăng ký thành công tài khoản {user.email}!",
+        provenance=ProvenanceLabel.OBSERVED,
     )
 
 

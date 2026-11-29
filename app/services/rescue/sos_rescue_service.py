@@ -165,12 +165,12 @@ class SosRescueService:
             try:
                 nowcast = self.pred_mgr.execute_nowcast(
                     ForecastRequest(
-                        scenario_id=sc.id if sc else None,
+                        scenario_id=None,
                         dataset_version_id=dataset_version_id,
-                        rainfall_mm=rain_mm,
-                        tide_level_m=tide_m,
-                        horizons=[90],
-                        provider="lightgbm",
+                        rainfall_accum_3h_mm=rain_mm,
+                        peak_tide_level_m=tide_m,
+                        horizons_min=[90],
+                        provider_name="lightgbm",
                     ),
                     self.db,
                 )
@@ -470,6 +470,42 @@ class SosRescueService:
             graph=graph,
         )
 
+        # Compute FEC 3.0 Rescue Marketplace Quote & Counter-Cyclical Commission Split
+        from app.models.schema import ConsumerMembership, EnterpriseTenant
+        from app.schemas.business import RescueQuoteRequest
+        from app.services.business.rescue_pricing_engine import RescuePricingEngine
+
+        pricing_engine = RescuePricingEngine(self.db)
+        quote = pricing_engine.calculate_quote(
+            RescueQuoteRequest(
+                lat=req.lat,
+                lng=req.lng,
+                incident_category=req.incident_category.value,
+                vehicle_subtype=req.vehicle_subtype or "CAR_OR_TRUCK",
+                reported_depth_cm=req.reported_depth_cm,
+                requester_phone=req.reporter_phone,
+                requester_tier=req.requester_tier,
+                tenant_id=req.tenant_id,
+                dataset_version_id=ver_id,
+            )
+        )
+
+        # Consume 1 free voucher if voucher was applied
+        if quote.voucher_applied:
+            if req.tenant_id:
+                t_obj = self.db.get(EnterpriseTenant, req.tenant_id)
+                if t_obj and (t_obj.b2b_vouchers_remaining or 0) > 0:
+                    t_obj.b2b_vouchers_remaining -= 1
+            elif req.reporter_phone:
+                m_obj = self.db.scalar(
+                    select(ConsumerMembership).where(ConsumerMembership.phone_number == req.reporter_phone.strip())
+                )
+                if m_obj and (m_obj.vouchers_remaining or 0) > 0:
+                    m_obj.vouchers_remaining -= 1
+
+        if quote.requester_tier not in ("FREE", "") and req.incident_category.value != SosIncidentCategory.CITIZEN_RESCUE.value:
+            triage_note = f"{triage_note} • [Gói {quote.requester_tier}: Phí {quote.final_user_price_vnd:,}đ | Thu sàn {quote.platform_take_rate_pct:.0f}%]"
+
         inc = SosIncident(
             incident_code=self._next_incident_code(),
             dataset_version_id=ver_id,
@@ -495,12 +531,37 @@ class SosRescueService:
             route_distance_km=dist_km if best_st else None,
             route_geometry_json=json.dumps(poly) if poly else None,
             route_street_summary=streets or None,
+            requester_tier=quote.requester_tier,
+            tenant_id=req.tenant_id,
+            vehicle_subtype=req.vehicle_subtype or "CAR_OR_TRUCK",
+            gross_reference_fare_vnd=quote.gross_reference_fare_vnd,
+            tier_discount_vnd=quote.tier_discount_vnd,
+            final_user_price_vnd=quote.final_user_price_vnd,
+            platform_take_rate_pct=quote.platform_take_rate_pct,
+            platform_commission_vnd=quote.platform_commission_vnd,
+            rescuer_payout_vnd=quote.rescuer_payout_vnd,
+            csr_subsidy_vnd=quote.csr_subsidy_vnd,
+            pricing_regime=quote.pricing_regime,
         )
         self.db.add(inc)
         self.db.commit()
         self.db.refresh(inc)
         st_name_map = {s.id: s.name for s in stations}
-        return self._to_item(inc, st_name_map)
+        item = self._to_item(inc, st_name_map)
+        from app.services.realtime_event_bus import event_bus
+        event_bus.publish(
+            "SOS_CREATED",
+            {
+                "incident_id": item.id,
+                "incident_code": item.incident_code,
+                "tenant_id": item.tenant_id,
+                "incident_category": item.incident_category,
+                "assigned_unit_type": item.assigned_unit_type,
+                "dataset_version_id": item.dataset_version_id,
+                "severity_level": item.severity_level,
+            },
+        )
+        return item
 
     def confirm_dispatch(
         self,
@@ -512,14 +573,23 @@ class SosRescueService:
         if not inc:
             raise ValueError("Không tìm thấy hồ sơ yêu cầu SOS.")
 
+        all_stations = list(self.db.scalars(select(EmergencyStation)).all())
+        all_st_name_map = {s.id: s.name for s in all_stations}
+        all_st_by_id = {s.id: s for s in all_stations}
+
         stations, cap_map = self.get_cluster_stations_with_capacity(inc.dataset_version_id)
+        # Idempotency guard: if already dispatched/resolved and no explicit station reassignment requested, return current state
+        if inc.status in (SosStatus.DISPATCHED.value, SosStatus.RESOLVED.value) and not req.station_id:
+            return self._to_item(inc, all_st_name_map)
         st_by_id = {s.id: s for s in stations}
         unit_type = req.unit_type.value if req.unit_type else inc.assigned_unit_type
 
         chosen_st_id = req.station_id or inc.suggested_station_id
-        chosen_st = st_by_id.get(chosen_st_id) if chosen_st_id else None
+        chosen_st = (st_by_id.get(chosen_st_id) or all_st_by_id.get(chosen_st_id)) if chosen_st_id else None
         if not chosen_st and stations:
             chosen_st = stations[0]
+        if not chosen_st and all_stations:
+            chosen_st = all_stations[0]
         if not chosen_st:
             raise ValueError("Không tìm thấy trạm cứu hộ khả dụng trong khu vực này.")
 
@@ -575,9 +645,40 @@ class SosRescueService:
                 ),
             )
         )
+        from app.models.schema import PlatformMessage
+        self.db.add(
+            PlatformMessage(
+                channel_type="SOS_RESCUE_CHAT",
+                incident_code=inc.incident_code,
+                tenant_id=getattr(inc, "tenant_id", None),
+                sender_role="COMMAND_CENTER",
+                sender_name=f"Trung tâm Cứu hộ ({actor_username})",
+                message_text=(
+                    f"🚑 [ĐÃ XUẤT ĐỘI CỨU HỘ #{inc.incident_code}] Trạm {chosen_st.name} đã xuất phát "
+                    f"({UNIT_LABELS_VI.get(unit_type, unit_type)}) theo tuyến né ngập {streets}. "
+                    f"Khoảng cách {dist_km} km • Dự kiến tới nơi sau {eta_min} phút!"
+                ),
+                is_read_by_command=True,
+            )
+        )
         self.db.commit()
         self.db.refresh(inc)
-        return self._to_item(inc, {s.id: s.name for s in stations})
+        item = self._to_item(inc, all_st_name_map)
+        from app.services.realtime_event_bus import event_bus
+        event_bus.publish(
+            "MISSION_DISPATCHED",
+            {
+                "incident_id": item.id,
+                "incident_code": item.incident_code,
+                "tenant_id": item.tenant_id,
+                "station_id": item.assigned_station_id,
+                "station_name": item.assigned_station_name,
+                "assigned_unit_type": item.assigned_unit_type,
+                "eta_minutes": item.eta_minutes,
+                "dataset_version_id": item.dataset_version_id,
+            },
+        )
+        return item
 
     def resolve_incident(
         self,
@@ -595,6 +696,15 @@ class SosRescueService:
         if resolution_note:
             inc.dispatch_note = resolution_note
 
+        # Credit Mutual-Aid payout to partner EnterpriseTenant if fulfilled by a MUTUAL_AID_B2B station
+        if old_status != SosStatus.RESOLVED.value and inc.assigned_station_id:
+            st_obj = self.db.get(EmergencyStation, inc.assigned_station_id)
+            if st_obj and getattr(st_obj, "partner_tenant_id", None):
+                from app.models.schema import EnterpriseTenant
+                partner_t = self.db.get(EnterpriseTenant, st_obj.partner_tenant_id)
+                if partner_t:
+                    partner_t.mutual_aid_earned_vnd = int(partner_t.mutual_aid_earned_vnd or 0) + int(inc.rescuer_payout_vnd or 0)
+
         self.db.add(
             AuditLog(
                 user_id=actor_username,
@@ -603,10 +713,38 @@ class SosRescueService:
                 new_state_json=json.dumps({"status": "RESOLVED", "note": resolution_note or ""}, ensure_ascii=False),
             )
         )
+        if old_status != SosStatus.RESOLVED.value:
+            from app.models.schema import PlatformMessage
+            self.db.add(
+                PlatformMessage(
+                    channel_type="SOS_RESCUE_CHAT",
+                    incident_code=inc.incident_code,
+                    tenant_id=getattr(inc, "tenant_id", None),
+                    sender_role="COMMAND_CENTER",
+                    sender_name=f"Đội Cứu hộ ({actor_username})",
+                    message_text=(
+                        f"✅ [HOÀN TẤT ỨNG CỨU #{inc.incident_code}] "
+                        f"{resolution_note or 'Đội cứu hộ đã tiếp cận và ứng cứu an toàn.'}"
+                    ),
+                    is_read_by_command=True,
+                )
+            )
         self.db.commit()
         self.db.refresh(inc)
-        stations, _ = self.get_cluster_stations_with_capacity(inc.dataset_version_id)
-        return self._to_item(inc, {s.id: s.name for s in stations})
+        all_st_name_map = {s.id: s.name for s in self.db.scalars(select(EmergencyStation)).all()}
+        item = self._to_item(inc, all_st_name_map)
+        from app.services.realtime_event_bus import event_bus
+        event_bus.publish(
+            "MISSION_RESOLVED",
+            {
+                "incident_id": item.id,
+                "incident_code": item.incident_code,
+                "tenant_id": item.tenant_id,
+                "station_id": item.assigned_station_id,
+                "dataset_version_id": item.dataset_version_id,
+            },
+        )
+        return item
 
     def suggest_optimal_assignments(
         self,
@@ -687,12 +825,25 @@ class SosRescueService:
                 if vars_su:
                     solver.Add(sum(vars_su) <= avail)
 
-        # Maximize urgency weight minus flood-aware ETA
+        # Non-Archimedean Lexicographic Objective (FEC 3.0 Ethical Firewall):
+        # W_{i,s} = 100,000 * 1_{LifeSafety_i} + 120 * TriageScore_i + Delta_Tier(Tier_i) * 1_{~LifeSafety_i} - 5 * ETA_{i,s}
+        tier_bonus_map = {
+            "FREE": 0.0,
+            "PLUS": 400.0,
+            "ENT_PLUS": 500.0,
+            "PRO": 900.0,
+            "ENT_PRO": 1100.0,
+            "ULTRA": 1800.0,
+            "ENT_ULTRA": 1800.0,
+        }
         objective_terms = []
         for (i, s_idx), var in x.items():
             inc = pending[i]
             _, eta_min, _, _ = routes_matrix[(i, s_idx)]
-            weight = float(inc.priority_score) * 120.0 - float(eta_min) * 5.0
+            is_life = inc.incident_category == SosIncidentCategory.CITIZEN_RESCUE.value
+            life_shield = 100000.0 if is_life else 0.0
+            tier_bonus = 0.0 if is_life else tier_bonus_map.get((inc.requester_tier or "FREE").upper(), 0.0)
+            weight = life_shield + float(inc.priority_score) * 120.0 + tier_bonus - float(eta_min) * 5.0
             objective_terms.append(var * max(1.0, weight))
 
         if objective_terms:
@@ -836,16 +987,26 @@ class SosRescueService:
                 stmt = stmt.where(SosIncident.dataset_version_id == ver_id)
             rows = list(self.db.scalars(stmt).all())
 
-        # Sort: PENDING first (newest & highest priority), then DISPATCHED, then RESOLVED
+        # Sort: PENDING first (newest first), then DISPATCHED (latest dispatched first), then RESOLVED (latest resolved first)
         status_rank = {
             SosStatus.PENDING.value: 0,
             SosStatus.DISPATCHED.value: 1,
             SosStatus.RESOLVED.value: 2,
         }
+
+        def _event_ts(r: SosIncident) -> float:
+            if r.status == SosStatus.RESOLVED.value:
+                dt = r.resolved_at or r.dispatched_at or r.created_at
+            elif r.status == SosStatus.DISPATCHED.value:
+                dt = r.dispatched_at or r.created_at
+            else:
+                dt = r.created_at
+            return dt.timestamp() if dt else 0.0
+
         rows.sort(
             key=lambda r: (
                 status_rank.get(r.status, 9),
-                -(r.created_at.timestamp() if r.created_at else 0.0) if r.status == SosStatus.PENDING.value else 0.0,
+                -_event_ts(r),
                 -int(r.priority_score or 0),
             )
         )
@@ -888,8 +1049,8 @@ class SosRescueService:
             )
         if not inc:
             raise ValueError("Không tìm thấy mã yêu cầu cứu hộ SOS.")
-        stations, _ = self.get_cluster_stations_with_capacity(inc.dataset_version_id)
-        return self._to_item(inc, {s.id: s.name for s in stations})
+        all_st_name_map = {s.id: s.name for s in self.db.scalars(select(EmergencyStation)).all()}
+        return self._to_item(inc, all_st_name_map)
 
     def get_cluster_presets(self) -> List[Dict[str, Any]]:
         """Return ready-to-tap hotspot coordinates for all 5 nationwide clusters on the /sos mobile portal."""
@@ -974,6 +1135,17 @@ class SosRescueService:
             route_street_summary=inc.route_street_summary,
             dispatched_by=inc.dispatched_by,
             dispatch_note=inc.dispatch_note,
+            requester_tier=inc.requester_tier or "FREE",
+            tenant_id=inc.tenant_id,
+            vehicle_subtype=inc.vehicle_subtype or "CAR_OR_TRUCK",
+            gross_reference_fare_vnd=int(inc.gross_reference_fare_vnd or 0),
+            tier_discount_vnd=int(inc.tier_discount_vnd or 0),
+            final_user_price_vnd=int(inc.final_user_price_vnd or 0),
+            platform_take_rate_pct=float(inc.platform_take_rate_pct or 0.0),
+            platform_commission_vnd=int(inc.platform_commission_vnd or 0),
+            rescuer_payout_vnd=int(inc.rescuer_payout_vnd or 0),
+            csr_subsidy_vnd=int(inc.csr_subsidy_vnd or 0),
+            pricing_regime=inc.pricing_regime or "HUMANITARIAN_ZERO_FEE",
             created_at=inc.created_at.isoformat() if inc.created_at else "",
             dispatched_at=inc.dispatched_at.isoformat() if inc.dispatched_at else None,
             resolved_at=inc.resolved_at.isoformat() if inc.resolved_at else None,

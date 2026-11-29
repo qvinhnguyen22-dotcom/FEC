@@ -48,9 +48,14 @@
         </div>
       </div>
       <div class="flex flex-col items-end gap-1">
-        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-          ● TRỰC TUYẾN
-        </span>
+        <a
+          href="/rescue"
+          target="_blank"
+          class="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[10.5px] font-extrabold shadow-sm transition flex items-center gap-1"
+          title="Mở Cổng dành riêng cho Đội & Trạm Cứu Hộ đối tác"
+        >
+          <span>🛟 Cổng Đội Cứu Hộ ↗</span>
+        </a>
         <button
           id="btn-toggle-view"
           type="button"
@@ -64,6 +69,25 @@
 
     <!-- Banner Notification -->
     <div id="mobile-banner" class="hidden p-3 rounded-xl text-xs font-semibold border shadow-sm"></div>
+
+    <!-- FEC 3.0 GRAB-STYLE MEMBERSHIP PASS BAR -->
+    <div class="p-3.5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-md flex items-center justify-between gap-2" style="border: 1.5px solid #4f46e5 !important;">
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs">👑</span>
+          <span id="pass-badge-title" class="text-xs font-black tracking-wide text-amber-300">GÓI CƠ BẢN (FREE)</span>
+          <span id="pass-voucher-chip" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-300">2 Voucher 0đ</span>
+        </div>
+        <p id="pass-sub-desc" class="text-[10.5px] text-slate-300 mt-0.5">Nâng cấp Plus/Pro/Ultra để khóa trần giá &amp; giảm tới 100% phí kéo xe</p>
+      </div>
+      <button
+        type="button"
+        onclick="openPassModal()"
+        class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] shrink-0 shadow transition"
+      >
+        Nâng Cấp Gói
+      </button>
+    </div>
 
     <!-- =================================================================== -->
     <!-- VIEW 1: SOS REPORT FORM (CLEAN WHITE CIVIC UI)                      -->
@@ -107,46 +131,129 @@
           </button>
         </div>
         <input type="hidden" id="incident_category" value="CITIZEN_RESCUE" />
+        <input type="hidden" id="requester_tier" value="FREE" />
+
+        <!-- Vehicle / Property Subtype Selector (Shown for Commercial Tow / Pump) -->
+        <div id="subtype-selector-box" class="hidden pt-2 border-t border-slate-200 space-y-1.5">
+          <div class="text-[10.5px] font-bold text-slate-600 uppercase">Chọn loại phương tiện / tài sản cần cứu hộ:</div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button type="button" data-sub="MOTORBIKE" onclick="selectVehicleSubtype('MOTORBIKE')" class="sub-btn p-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800 text-left">🛵 Xe máy chết máy</button>
+            <button type="button" data-sub="CAR" onclick="selectVehicleSubtype('CAR')" class="sub-btn p-2 rounded-lg border-2 border-blue-600 bg-blue-50 font-bold text-blue-900 text-left">🚗 Ô tô con / SUV</button>
+            <button type="button" data-sub="LIGHT_TRUCK" onclick="selectVehicleSubtype('LIGHT_TRUCK')" class="sub-btn p-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800 text-left">🚛 Xe tải / Xe Van hàng</button>
+            <button type="button" data-sub="HOME_SHOP" onclick="selectVehicleSubtype('HOME_SHOP')" class="sub-btn p-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800 text-left">🏠 Hầm nhà / Mặt bằng</button>
+          </div>
+          <input type="hidden" id="vehicle_subtype" value="CAR" />
+        </div>
       </section>
 
-      <!-- 2. Dual-Mode GPS + Pin Map -->
+      <!-- 2. Google-Maps Style Location Search + Dual-Mode GPS + Expandable Pin Map + Proxy Rescue -->
       <section class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <label class="text-xs font-bold text-slate-800 uppercase tracking-wide">
-            2. Vị trí gặp nạn (GPS / Chạm bản đồ)
+            2. Vị trí cần cứu hộ (Tìm địa chỉ / Bản đồ)
           </label>
           <button
             type="button"
             onclick="requestBrowserGps()"
-            class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-sm flex items-center gap-1 shrink-0 transition"
+            class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-bold shadow-sm flex items-center gap-1 shrink-0 transition"
           >
-            📍 Lấy GPS ĐT
+            📍 GPS Máy Này
           </button>
+        </div>
+
+        <!-- Proxy Rescue Mode Toggle (Booking on behalf of someone else!) -->
+        <label class="flex items-start gap-2 p-2.5 rounded-xl bg-sky-50 border border-sky-300 cursor-pointer">
+          <input type="checkbox" id="is_proxy_booking" onchange="toggleProxyRescueFields(this.checked)" class="w-4 h-4 mt-0.5 accent-blue-600 rounded shrink-0" />
+          <div class="text-[11px] leading-snug">
+            <span class="font-extrabold text-sky-950 block">🤝 Tôi đang đặt cứu hộ dùm người khác (người thân / đồng nghiệp)</span>
+            <span class="text-sky-800 text-[10px]">Tìm đúng địa chỉ hoặc kéo ghim bản đồ tới vị trí người gặp nạn thay vì dùng GPS máy bạn.</span>
+          </div>
+        </label>
+
+        <!-- Proxy Victim Contact Inputs (Shown when booking on behalf of another person) -->
+        <div id="proxy-victim-fields" class="hidden grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-blue-50/70 border border-blue-200 text-xs">
+          <div>
+            <label class="text-[10.5px] font-bold text-blue-900">Tên người gặp nạn *</label>
+            <input type="text" id="victim_name" placeholder="VD: Cô Ba / Anh Hùng" class="mt-0.5 w-full bg-white border border-blue-300 rounded-lg px-2.5 py-1.5 text-xs" />
+          </div>
+          <div>
+            <label class="text-[10.5px] font-bold text-blue-900">SĐT người gặp nạn</label>
+            <input type="tel" id="victim_phone" placeholder="Nếu còn liên lạc được" class="mt-0.5 w-full bg-white border border-blue-300 rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+          </div>
+        </div>
+
+        <!-- Google Maps-Style Address Search Box -->
+        <div class="relative">
+          <div class="flex gap-1.5">
+            <div class="relative flex-1">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+              <input
+                type="text"
+                id="sos-map-search"
+                autocomplete="off"
+                oninput="onSosAddressSearchInput(this.value)"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();runSosAddressSearch();}"
+                placeholder="Tìm đường, số nhà, KCN, cầu... (như Google Maps)"
+                class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+              />
+            </div>
+            <button
+              type="button"
+              onclick="runSosAddressSearch()"
+              class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition"
+            >
+              Tìm
+            </button>
+          </div>
+          <div
+            id="sos-search-results"
+            class="hidden absolute left-0 right-0 top-full mt-1 bg-white border-2 border-blue-300 rounded-xl shadow-2xl z-[1200] max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs"
+          ></div>
         </div>
 
         <!-- Cluster Quick Presets (Smooth Horizontal Swipe) -->
         <div>
-          <div class="text-[10.5px] text-slate-500 mb-1.5">Hoặc chạm chọn nhanh khu vực ngập (dành cho giả lập / mất sóng GPS):</div>
+          <div class="text-[10.5px] text-slate-500 mb-1">Hoặc chọn nhanh cụm khu vực ngập:</div>
           <div id="preset-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 whitespace-nowrap"></div>
         </div>
 
+        <!-- Interactive Map Controls (Street / Satellite + Full-Screen Picker) -->
+        <div class="flex items-center justify-between gap-2 text-[10.5px]">
+          <div class="flex items-center gap-1">
+            <button type="button" id="sos-bm-osm" onclick="setSosMapStyle('osm')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">🗺️ Đường phố</button>
+            <button type="button" id="sos-bm-sat" onclick="setSosMapStyle('sat')" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-semibold">🛰️ Vệ tinh</button>
+          </div>
+          <button
+            type="button"
+            onclick="openFullScreenMapPicker()"
+            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm transition"
+          >
+            ⛶ Phóng to chọn điểm
+          </button>
+        </div>
+
         <!-- Interactive OpenStreetMap Mini Map -->
-        <div id="sos-mini-map" class="w-full h-44 border border-slate-300 shadow-inner"></div>
+        <div class="relative">
+          <div id="sos-mini-map" class="w-full h-56 border border-slate-300 shadow-inner"></div>
+          <div class="pointer-events-none absolute bottom-2 left-2 z-[500] px-2 py-0.5 rounded bg-slate-900/80 text-white text-[9.5px] font-semibold">
+            👆 Chạm hoặc kéo ghim xanh tới đúng vị trí nạn nhân
+          </div>
+        </div>
 
         <div class="grid grid-cols-2 gap-2 text-[11px]">
           <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
             <span class="text-slate-500 font-medium">Vĩ độ:</span>
-            <input id="lat" type="number" step="any" required class="w-full bg-transparent font-mono font-bold text-blue-700 focus:outline-none" value="10.752800" />
+            <input id="lat" type="number" step="any" required onchange="syncMapFromCoordInputs()" class="w-full bg-transparent font-mono font-bold text-blue-700 focus:outline-none" value="10.752800" />
           </div>
           <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
             <span class="text-slate-500 font-medium">Kinh độ:</span>
-            <input id="lng" type="number" step="any" required class="w-full bg-transparent font-mono font-bold text-blue-700 focus:outline-none" value="106.726500" />
+            <input id="lng" type="number" step="any" required onchange="syncMapFromCoordInputs()" class="w-full bg-transparent font-mono font-bold text-blue-700 focus:outline-none" value="106.726500" />
           </div>
         </div>
         <input
           type="text"
           id="address_hint"
-          placeholder="Địa chỉ / mốc nhận diện (VD: Cổng B KCX, hẻm 120...)"
+          placeholder="Địa chỉ / mốc nhận diện (tự điền khi tìm hoặc chạm bản đồ)"
           class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition"
         />
         <input type="hidden" id="dataset_version_id" value="" />
@@ -219,7 +326,7 @@
 
         <div>
           <label class="text-[11px] font-medium text-slate-600 block mb-1.5">Mô tả nhanh tình trạng:</label>
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1.5 whitespace-nowrap">
+          <div class="flex flex-wrap gap-1.5 pb-1.5">
             <button type="button" onclick="fillQuickDesc('Nước đang dâng rất nhanh, có trẻ nhỏ mắc kẹt trong nhà, cần xuồng gấp!')" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-[10.5px] font-semibold text-rose-700 border border-rose-200">🆘 Nước dâng nhanh + trẻ nhỏ</button>
             <button type="button" onclick="fillQuickDesc('Xe tải chở hàng linh kiện bị chết máy giữa đoạn ngập sâu, cần xe kéo cứu hộ!')" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-[10.5px] font-semibold text-amber-800 border border-amber-200">🚛 Xe hàng chết máy</button>
             <button type="button" onclick="fillQuickDesc('Đoạn đường ngập sâu trên 50cm, nước chảy xiết các xe không thể qua lại.')" class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-[10.5px] font-semibold text-blue-700 border border-blue-200">🌊 Ngập sâu chặn đường</button>
@@ -251,12 +358,53 @@
         </div>
       </section>
 
+      <!-- 4. GRAB-STYLE LIVE TRANSPARENT QUOTE & ETA PREVIEW CARD -->
+      <section id="grab-quote-card" class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">
+            ⚡ Báo Giá &amp; Lộ Trình Minh Bạch
+          </span>
+          <span id="q-eta-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10.5px] font-extrabold whitespace-nowrap shrink-0">
+            ETA ~ -- phút
+          </span>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500 shrink-0">Đội điều động:</span>
+            <strong id="q-unit-label" class="text-slate-900 text-right">Đội phản ứng nhanh &amp; Xuồng</strong>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500 shrink-0">Trạm gần nhất:</span>
+            <strong id="q-station-name" class="text-blue-700 text-right">Đang định vị...</strong>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500 shrink-0">Lộ trình né ngập:</span>
+            <strong id="q-distance" class="font-mono text-slate-800 text-right">-- km</strong>
+          </div>
+        </div>
+
+        <div id="q-price-box" class="p-3 rounded-xl bg-emerald-50/90 border border-emerald-300 space-y-1">
+          <div class="flex items-center justify-between">
+            <span id="q-regime-badge" class="text-[10.5px] font-bold text-emerald-800 uppercase">🛡️ Ưu tiên Sinh mạng #1 (0% Hoa hồng)</span>
+            <span id="q-old-price" class="hidden text-xs line-through text-slate-400 font-mono">0đ</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs font-bold text-slate-800">Chi phí bạn thanh toán:</span>
+            <span id="q-final-price" class="text-lg font-black text-emerald-700 font-mono">0 VNĐ (Miễn phí)</span>
+          </div>
+          <div id="q-econ-note" class="text-[10.5px] text-slate-600 leading-snug">
+            Cứu hộ con người miễn phí 100%. Đội xuồng nhận 350.000đ trợ giá nhiên liệu từ Quỹ CSR FEC.
+          </div>
+        </div>
+      </section>
+
       <button
         type="submit"
         id="btn-submit-sos"
         class="w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm tracking-wide shadow-md sos-pulse-btn transition"
       >
-        🆘 GỬI YÊU CẦU CỨU HỘ KHẨN CẤP
+        🆘 ĐẶT CỨU HỘ KHẨN CẤP NGAY
       </button>
     </form>
 
@@ -296,15 +444,89 @@
           </div>
         </div>
 
+        <!-- Grab-Style Financial Receipt & Commission Split -->
+        <div id="trk-receipt-box" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Gói thành viên áp dụng:</span>
+            <strong id="trk-tier" class="text-indigo-700">FREE</strong>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Số tiền bạn thanh toán:</span>
+            <strong id="trk-user-price" class="text-emerald-700 font-mono text-sm">0đ</strong>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200">
+            <span id="trk-payout-split">Trung tâm cứu hộ thực nhận: --</span>
+          </div>
+        </div>
+
+        <!-- Two-Way Live Rescue Chat -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="text-xs font-extrabold text-slate-800 flex items-center justify-between">
+            <span>💬 Nhắn tin với Đội cứu hộ &amp; Chỉ huy</span>
+            <span class="text-[10px] text-emerald-600 font-bold">● Live</span>
+          </div>
+          <div id="sos-chat-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+          <form onsubmit="submitSosChat(event)" class="flex gap-1.5">
+            <input id="sos-chat-inp" type="text" required placeholder="Nhắn vị trí chi tiết cho đội cứu hộ..." class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900" />
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Gửi</button>
+          </form>
+        </div>
+
         <button
           type="button"
           onclick="switchToNewSosForm()"
           class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-300 transition"
         >
-          + Gửi thêm báo cáo SOS khác
+          + Đặt thêm chuyến cứu hộ khác
         </button>
       </div>
     </section>
+  </div>
+
+  <!-- MODAL: GRAB-STYLE PLUS / PRO / ULTRA PASS UPGRADE -->
+  <div id="pass-modal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[9999] flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white rounded-3xl max-w-md w-full p-4 space-y-3 shadow-2xl border border-slate-300 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">👑 Gói Hội Viên FEC Rescue Pass</h3>
+          <p class="text-[11px] text-slate-500">Khóa trần giá mùa ngập • Ưu tiên điều xe • Bảo chứng thủy kích</p>
+        </div>
+        <button type="button" onclick="closePassModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">✕</button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <!-- PLUS -->
+        <div class="p-3 rounded-2xl border border-slate-300 bg-slate-50 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-black text-slate-900 text-sm">FEC PLUS <span class="text-blue-600 font-mono">29.000đ/tháng</span></div>
+            <div class="text-[11px] text-slate-600 mt-0.5">✓ Khóa trần giá (Miễn 100% phụ phí ngập sâu)<br/>✓ Giảm 15% phí cứu hộ xe máy &amp; ô tô</div>
+          </div>
+          <button type="button" onclick="activatePassTier('PLUS')" class="px-3 py-2 rounded-xl bg-blue-600 text-white font-bold shrink-0">Chọn PLUS</button>
+        </div>
+
+        <!-- PRO -->
+        <div class="p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50/60 flex items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9.5px] font-bold">ĐƯỢC CHỌN NHIỀU NHẤT</span>
+            <div class="font-black text-slate-900 text-sm mt-1">FEC PRO <span class="text-indigo-700 font-mono">99.000đ/tháng</span></div>
+            <div class="text-[11px] text-slate-700 mt-0.5">✓ Fast-Track (Ghép trạm đón đầu nhanh nhất)<br/>✓ Khóa trần giá + Giảm 25% phí cẩu kéo &amp; bơm</div>
+          </div>
+          <button type="button" onclick="activatePassTier('PRO')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-bold shrink-0">Chọn PRO</button>
+        </div>
+
+        <!-- ULTRA -->
+        <div class="p-3 rounded-2xl border-2 border-amber-500 bg-amber-50/70 flex items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[9.5px] font-black">VIP TOÀN DIỆN</span>
+            <div class="font-black text-slate-900 text-sm mt-1">FEC ULTRA <span class="text-amber-700 font-mono">249.000đ/tháng</span></div>
+            <div class="text-[11px] text-slate-700 mt-0.5">✓ <strong>Miễn phí 2 lượt cứu hộ/bơm (&lt;10km)/năm</strong><br/>✓ Đồng chi trả bảo hiểm vi mô 5.000.000đ</div>
+          </div>
+          <button type="button" onclick="activatePassTier('ULTRA')" class="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-black shrink-0">Chọn ULTRA</button>
+        </div>
+
+        <button type="button" onclick="activatePassTier('FREE')" class="w-full py-1.5 text-[11px] text-slate-500 underline">Chuyển về gói Cơ bản (Free 0đ)</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -330,6 +552,14 @@
 
     function selectCategory(cat) {
       document.getElementById('incident_category').value = cat;
+      const subBox = document.getElementById('subtype-selector-box');
+      if (cat === 'CITIZEN_RESCUE') {
+        subBox.classList.add('hidden');
+      } else {
+        subBox.classList.remove('hidden');
+        if (cat === 'FLOOD_HAZARD') selectVehicleSubtype('HOME_SHOP', false);
+        else if (document.getElementById('vehicle_subtype').value === 'HOME_SHOP') selectVehicleSubtype('CAR', false);
+      }
       document.querySelectorAll('.cat-btn').forEach((btn) => {
         const active = btn.getAttribute('data-cat') === cat;
         const titleEl = btn.querySelectorAll('div')[1];
@@ -344,6 +574,124 @@
           if (subEl) subEl.className = 'text-[9.5px] text-slate-500 mt-0.5';
         }
       });
+      refreshGrabQuote();
+    }
+
+    function selectVehicleSubtype(sub, refresh = true) {
+      document.getElementById('vehicle_subtype').value = sub;
+      document.querySelectorAll('.sub-btn').forEach((b) => {
+        const isAct = b.getAttribute('data-sub') === sub;
+        b.className = isAct
+          ? 'sub-btn p-2 rounded-lg border-2 border-blue-600 bg-blue-50 font-bold text-blue-900 text-left'
+          : 'sub-btn p-2 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-800 text-left';
+      });
+      if (refresh) refreshGrabQuote();
+    }
+
+    function openPassModal() { document.getElementById('pass-modal').classList.remove('hidden'); }
+    function closePassModal() { document.getElementById('pass-modal').classList.add('hidden'); }
+
+    async function activatePassTier(tierCode) {
+      const phone = (document.getElementById('reporter_phone').value || '0901234567').trim();
+      const name = (document.getElementById('reporter_name').value || 'Khách hàng FEC').trim();
+      if (!document.getElementById('reporter_phone').value) {
+        document.getElementById('reporter_phone').value = phone;
+      }
+      const res = await fetch('/api/v1/marketplace/membership/upgrade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone_number: phone,
+          member_name: name,
+          vehicle_subtype: document.getElementById('vehicle_subtype').value || 'CAR',
+          target_tier: tierCode,
+        }),
+      });
+      const data = await res.json();
+      closePassModal();
+      if (data.membership) {
+        applyMembershipUi(data.membership);
+        showMobileBanner(data.message, 'success');
+        refreshGrabQuote();
+      }
+    }
+
+    function applyMembershipUi(mem) {
+      const tier = mem.tier || 'FREE';
+      document.getElementById('requester_tier').value = tier;
+      localStorage.setItem('fec_user_tier', tier);
+      const spec = mem.spec || {};
+      document.getElementById('pass-badge-title').textContent = `${spec.name || tier} ${mem.monthly_fee_vnd ? '(' + Number(mem.monthly_fee_vnd).toLocaleString('vi-VN') + 'đ/th)' : ''}`;
+      const vChip = document.getElementById('pass-voucher-chip');
+      if ((mem.vouchers_remaining || 0) > 0) {
+        vChip.textContent = `${mem.vouchers_remaining} Voucher 0đ`;
+        vChip.classList.remove('hidden');
+      } else {
+        vChip.classList.add('hidden');
+      }
+      document.getElementById('pass-sub-desc').textContent = tier === 'FREE'
+        ? 'Nâng cấp Plus/Pro/Ultra để khóa trần giá & giảm tới 100% phí kéo xe'
+        : (spec.highlights && spec.highlights[0]) || 'Đã kích hoạt quyền lợi ưu tiên & khóa giá mùa ngập';
+    }
+
+    async function refreshGrabQuote() {
+      try {
+        const lat = Number(document.getElementById('lat').value || 10.7528);
+        const lng = Number(document.getElementById('lng').value || 106.7265);
+        const cat = document.getElementById('incident_category').value;
+        const sub = document.getElementById('vehicle_subtype').value || 'CAR';
+        const depth = Number(document.getElementById('reported_depth_cm').value || 45);
+        const tier = document.getElementById('requester_tier').value || localStorage.getItem('fec_user_tier') || 'FREE';
+        const phone = (document.getElementById('reporter_phone').value || '').trim() || null;
+
+        const res = await fetch('/api/v1/marketplace/rescue/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            lat,
+            lng,
+            incident_category: cat,
+            vehicle_subtype: sub,
+            reported_depth_cm: depth,
+            requester_tier: tier,
+            requester_phone: phone,
+            dataset_version_id: document.getElementById('dataset_version_id').value || null,
+          }),
+        });
+        if (!res.ok) return;
+        const q = await res.json();
+
+        document.getElementById('q-eta-pill').textContent = `ETA ~ ${q.eta_minutes} phút`;
+        document.getElementById('q-unit-label').textContent = q.unit_label_vi;
+        document.getElementById('q-station-name').textContent = q.recommended_station_name || 'Trạm Cứu Hộ Khu Vực';
+        document.getElementById('q-distance').textContent = `${q.distance_km} km (${q.route_street_summary})`;
+
+        const oldEl = document.getElementById('q-old-price');
+        const finalEl = document.getElementById('q-final-price');
+        const badgeEl = document.getElementById('q-regime-badge');
+        const noteEl = document.getElementById('q-econ-note');
+
+        if (q.lexicographic_life_shield) {
+          oldEl.classList.add('hidden');
+          badgeEl.textContent = '🛡️ Ưu tiên Sinh mạng #1 (0% Hoa hồng)';
+          finalEl.textContent = '0 VNĐ (Miễn phí 100%)';
+          noteEl.textContent = q.economic_explanation_vi;
+        } else {
+          if (q.tier_discount_vnd > 0) {
+            oldEl.textContent = Number(q.gross_reference_fare_vnd).toLocaleString('vi-VN') + 'đ';
+            oldEl.classList.remove('hidden');
+          } else {
+            oldEl.classList.add('hidden');
+          }
+          badgeEl.textContent = q.voucher_applied
+            ? '👑 Đã áp dụng Voucher ULTRA Miễn phí'
+            : (q.surge_waived_by_tier ? `⚡ ${q.tier_badge_label} • Đã khóa phụ phí ngập` : `📋 ${q.tier_badge_label}`);
+          finalEl.textContent = q.final_user_price_vnd === 0
+            ? '0 VNĐ (Voucher ULTRA)'
+            : Number(q.final_user_price_vnd).toLocaleString('vi-VN') + ' VNĐ';
+          noteEl.textContent = q.economic_explanation_vi;
+        }
+      } catch (_) {}
     }
 
     function stepPeople(delta) {
@@ -359,6 +707,7 @@
       else if (v >= 45) desc = 'Ngập qua đầu gối / Chết máy xe';
       else if (v >= 25) desc = 'Ngập nửa bánh xe';
       document.getElementById('depth-label').textContent = `${v} cm (${desc})`;
+      refreshGrabQuote();
     }
 
     function fillQuickDesc(txt) {
@@ -386,7 +735,163 @@
       }
     }
 
-    function setCoords(lat, lng, pan = true, clusterId = null, hint = null) {
+    let sosBaseLayer = null;
+    let sosLabelLayer = null;
+    let fullPickerMap = null;
+    let fullPickerMarker = null;
+    let searchDebounceTimer = null;
+    let reverseGeoTimer = null;
+
+    function toggleProxyRescueFields(checked) {
+      const box = document.getElementById('proxy-victim-fields');
+      if (box) box.classList.toggle('hidden', !checked);
+      if (checked) {
+        showMobileBanner('🤝 Chế độ Đặt cứu hộ dùm: Hãy gõ địa chỉ hoặc kéo ghim bản đồ đến đúng vị trí người gặp nạn!', 'warn');
+        const sInp = document.getElementById('sos-map-search');
+        if (sInp) sInp.focus();
+      }
+    }
+
+    function setSosMapStyle(style) {
+      if (!miniMap) return;
+      if (sosBaseLayer) { miniMap.removeLayer(sosBaseLayer); sosBaseLayer = null; }
+      if (sosLabelLayer) { miniMap.removeLayer(sosLabelLayer); sosLabelLayer = null; }
+      if (style === 'sat') {
+        sosBaseLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(miniMap);
+        sosLabelLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, opacity: 0.9 }).addTo(miniMap);
+      } else {
+        sosBaseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(miniMap);
+      }
+      const bOsm = document.getElementById('sos-bm-osm');
+      const bSat = document.getElementById('sos-bm-sat');
+      if (bOsm) bOsm.className = style === 'osm' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold' : 'px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-semibold';
+      if (bSat) bSat.className = style === 'sat' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold' : 'px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-semibold';
+    }
+
+    function onSosAddressSearchInput(val) {
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      const q = (val || '').trim();
+      const box = document.getElementById('sos-search-results');
+      if (q.length < 2) {
+        if (box) box.classList.add('hidden');
+        return;
+      }
+      searchDebounceTimer = setTimeout(() => runSosAddressSearch(q, 'sos-search-results'), 320);
+    }
+
+    async function runSosAddressSearch(explicitQuery = null, resultsBoxId = 'sos-search-results') {
+      const inp = resultsBoxId === 'sos-fullmap-results'
+        ? document.getElementById('sos-fullmap-search')
+        : document.getElementById('sos-map-search');
+      const q = (explicitQuery !== null ? explicitQuery : (inp ? inp.value : '')).trim();
+      const box = document.getElementById(resultsBoxId);
+      if (!box || q.length < 2) return;
+      box.innerHTML = '<div class="p-3 text-center text-slate-500">⏳ Đang tìm địa chỉ trên bản đồ Việt Nam...</div>';
+      box.classList.remove('hidden');
+      try {
+        const res = await fetch(`/api/v1/sos/geocode?q=${encodeURIComponent(q)}&limit=6`);
+        const data = await res.json();
+        const items = data.results || [];
+        if (!items.length) {
+          box.innerHTML = '<div class="p-3 text-center text-slate-500">Không tìm thấy địa chỉ phù hợp. Bạn có thể chạm trực tiếp lên bản đồ để chọn vị trí!</div>';
+          return;
+        }
+        box.innerHTML = items.map((it) => {
+          const safeLbl = String(it.label || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          const safeSub = String(it.sublabel || '').replace(/"/g, '&quot;');
+          const badge = it.source === 'OSM_NOMINATIM'
+            ? '<span class="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 text-[9px] font-bold">OSM</span>'
+            : '<span class="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold">FEC</span>';
+          return `<button type="button" onclick="pickGeocodedLocation(${it.lat}, ${it.lng}, '${safeLbl}', '${resultsBoxId}')" class="w-full text-left px-3 py-2 hover:bg-blue-50 transition flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 truncate">📍 ${it.label}</div>
+              <div class="text-[10px] text-slate-500 truncate">${safeSub}</div>
+            </div>
+            ${badge}
+          </button>`;
+        }).join('');
+      } catch (_) {
+        box.innerHTML = '<div class="p-3 text-center text-rose-600">Lỗi tìm kiếm địa chỉ. Vui lòng chạm trực tiếp trên bản đồ.</div>';
+      }
+    }
+
+    function pickGeocodedLocation(lat, lng, label, resultsBoxId = 'sos-search-results') {
+      const box = document.getElementById(resultsBoxId);
+      if (box) box.classList.add('hidden');
+      const s1 = document.getElementById('sos-map-search');
+      if (s1) s1.value = label;
+      const s2 = document.getElementById('sos-fullmap-search');
+      if (s2) s2.value = label;
+      setCoords(lat, lng, true, '', label, false);
+      if (fullPickerMap && fullPickerMarker) {
+        fullPickerMarker.setLatLng([lat, lng]);
+        fullPickerMap.setView([lat, lng], 16);
+        const lbl = document.getElementById('fullmap-picked-addr');
+        if (lbl) lbl.textContent = label;
+      }
+      showMobileBanner(`📍 Đã chọn vị trí: ${label}. Hệ thống đã cập nhật trạm cứu hộ gần nhất!`, 'success');
+    }
+
+    function reverseGeocodeCoords(lat, lng) {
+      if (reverseGeoTimer) clearTimeout(reverseGeoTimer);
+      reverseGeoTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/v1/sos/reverse-geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.address) {
+            document.getElementById('address_hint').value = data.address;
+            const lbl = document.getElementById('fullmap-picked-addr');
+            if (lbl) lbl.textContent = data.address;
+          }
+        } catch (_) {}
+      }, 350);
+    }
+
+    function syncMapFromCoordInputs() {
+      const lat = parseFloat(document.getElementById('lat').value);
+      const lng = parseFloat(document.getElementById('lng').value);
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        setCoords(lat, lng, true, '', null, true);
+      }
+    }
+
+    function openFullScreenMapPicker() {
+      const modal = document.getElementById('sos-fullmap-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      const curLat = Number(document.getElementById('lat').value || 10.7528);
+      const curLng = Number(document.getElementById('lng').value || 106.7265);
+      const curAddr = document.getElementById('address_hint').value || `${curLat.toFixed(5)}, ${curLng.toFixed(5)}`;
+      document.getElementById('fullmap-picked-addr').textContent = curAddr;
+      setTimeout(() => {
+        if (!fullPickerMap) {
+          fullPickerMap = L.map('sos-fullmap-canvas', { zoomControl: true }).setView([curLat, curLng], 15);
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(fullPickerMap);
+          fullPickerMarker = L.marker([curLat, curLng], { draggable: true }).addTo(fullPickerMap);
+          fullPickerMarker.on('dragend', () => {
+            const p = fullPickerMarker.getLatLng();
+            setCoords(p.lat, p.lng, true, '', null, true);
+          });
+          fullPickerMap.on('click', (e) => {
+            fullPickerMarker.setLatLng(e.latlng);
+            setCoords(e.latlng.lat, e.latlng.lng, true, '', null, true);
+          });
+        } else {
+          fullPickerMarker.setLatLng([curLat, curLng]);
+          fullPickerMap.setView([curLat, curLng], 15);
+        }
+        fullPickerMap.invalidateSize();
+      }, 80);
+    }
+
+    function closeFullScreenMapPicker() {
+      const modal = document.getElementById('sos-fullmap-modal');
+      if (modal) modal.classList.add('hidden');
+      setTimeout(() => miniMap && miniMap.invalidateSize(), 80);
+    }
+
+    function setCoords(lat, lng, pan = true, clusterId = null, hint = null, doReverseGeo = false) {
       const rLat = Number(lat).toFixed(6);
       const rLng = Number(lng).toFixed(6);
       document.getElementById('lat').value = rLat;
@@ -396,48 +901,49 @@
       }
       if (hint) {
         document.getElementById('address_hint').value = hint;
+      } else if (doReverseGeo) {
+        reverseGeocodeCoords(Number(rLat), Number(rLng));
       }
       if (pinMarker) {
         pinMarker.setLatLng([Number(rLat), Number(rLng)]);
       }
       if (pan && miniMap) {
-        miniMap.setView([Number(rLat), Number(rLng)], 14);
+        miniMap.setView([Number(rLat), Number(rLng)], 15);
       }
+      refreshGrabQuote();
     }
 
     function requestBrowserGps() {
       if (!navigator.geolocation) {
-        showMobileBanner('Trình duyệt không hỗ trợ GPS. Hãy chạm trực tiếp vào bản đồ bên dưới để ghim vị trí!', 'warn');
+        showMobileBanner('Trình duyệt không hỗ trợ GPS. Hãy tìm địa chỉ hoặc chạm trực tiếp vào bản đồ bên dưới!', 'warn');
         return;
       }
       if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        showMobileBanner('Lưu ý: Điện thoại qua Wi-Fi nội bộ (HTTP) có thể chặn GPS tự động. Bạn có thể chạm trực tiếp lên bản đồ hoặc chọn nút Cụm bên dưới!', 'warn');
+        showMobileBanner('Lưu ý: Điện thoại qua Wi-Fi nội bộ (HTTP) có thể chặn GPS tự động. Bạn có thể gõ tên đường tìm kiếm hoặc chạm ghim trực tiếp lên bản đồ!', 'warn');
       }
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          setCoords(pos.coords.latitude, pos.coords.longitude, true, '', 'Vị trí GPS trực tiếp từ thiết bị');
+          setCoords(pos.coords.latitude, pos.coords.longitude, true, '', null, true);
           showMobileBanner(`Đã lấy tọa độ GPS chính xác (±${Math.round(pos.coords.accuracy)}m). Hệ thống sẽ tự động định tuyến về trạm cứu hộ gần nhất!`, 'success');
         },
         () => {
-          showMobileBanner('Không lấy được GPS tự động (do quyền vị trí hoặc kết nối HTTP). Vui lòng chạm ghim vị trí trên bản đồ bên dưới!', 'warn');
+          showMobileBanner('Không lấy được GPS tự động. Vui lòng gõ địa chỉ vào ô tìm kiếm hoặc chạm ghim vị trí trên bản đồ!', 'warn');
         },
         { enableHighAccuracy: true, timeout: 6000 }
       );
     }
 
     async function initMobilePortal() {
-      miniMap = L.map('sos-mini-map', { zoomControl: false }).setView([10.7528, 106.7265], 13);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-      }).addTo(miniMap);
+      miniMap = L.map('sos-mini-map', { zoomControl: true }).setView([10.7528, 106.7265], 13);
+      setSosMapStyle('osm');
 
       pinMarker = L.marker([10.7528, 106.7265], { draggable: true }).addTo(miniMap);
       pinMarker.on('dragend', () => {
         const p = pinMarker.getLatLng();
-        setCoords(p.lat, p.lng, false);
+        setCoords(p.lat, p.lng, false, '', null, true);
       });
       miniMap.on('click', (e) => {
-        setCoords(e.latlng.lat, e.latlng.lng, false);
+        setCoords(e.latlng.lat, e.latlng.lng, false, '', null, true);
       });
 
       const params = new URLSearchParams(window.location.search);
@@ -469,27 +975,51 @@
       if (activeTrackingId) {
         document.getElementById('btn-toggle-view').classList.remove('hidden');
       }
+
+      // Restore saved membership tier if any
+      const savedTier = localStorage.getItem('fec_user_tier');
+      if (savedTier && savedTier !== 'FREE') {
+        document.getElementById('requester_tier').value = savedTier;
+        document.getElementById('pass-badge-title').textContent = `GÓI ${savedTier} ĐANG BẬT`;
+      }
+      refreshGrabQuote();
     }
 
     async function submitSosForm(ev) {
       ev.preventDefault();
       const btn = document.getElementById('btn-submit-sos');
       btn.disabled = true;
-      btn.textContent = '⏳ ĐANG TRUYỀN TÍN HIỆU KHẨN CẤP...';
+      btn.textContent = '⏳ ĐANG ĐẶT CHUYẾN CỨU HỘ...';
 
       try {
+        const isProxy = Boolean(document.getElementById('is_proxy_booking') && document.getElementById('is_proxy_booking').checked);
+        const repName = document.getElementById('reporter_name').value.trim();
+        const repPhone = document.getElementById('reporter_phone').value.trim();
+        const vicName = (document.getElementById('victim_name') && document.getElementById('victim_name').value || '').trim();
+        const vicPhone = (document.getElementById('victim_phone') && document.getElementById('victim_phone').value || '').trim();
+        let finalName = repName;
+        let finalPhone = repPhone;
+        let finalDesc = document.getElementById('description').value.trim();
+        if (isProxy && vicName) {
+          finalName = `${vicName} (Báo hộ: ${repName})`;
+          finalPhone = vicPhone || repPhone;
+          finalDesc = `[ĐẶT CỨU HỘ DÙM • Người báo: ${repName} - ${repPhone}${vicPhone ? ' • SĐT nạn nhân: ' + vicPhone : ''}] ${finalDesc}`.trim();
+        }
+
         const fd = new FormData();
         fd.append('incident_category', document.getElementById('incident_category').value);
-        fd.append('reporter_name', document.getElementById('reporter_name').value.trim());
-        fd.append('reporter_phone', document.getElementById('reporter_phone').value.trim());
+        fd.append('reporter_name', finalName);
+        fd.append('reporter_phone', finalPhone);
         fd.append('lat', document.getElementById('lat').value);
         fd.append('lng', document.getElementById('lng').value);
         fd.append('address_hint', document.getElementById('address_hint').value.trim());
         fd.append('people_count', document.getElementById('people_count').value);
         fd.append('has_vulnerable', document.getElementById('has_vulnerable').checked ? 'true' : 'false');
         fd.append('reported_depth_cm', document.getElementById('reported_depth_cm').value);
-        fd.append('description', document.getElementById('description').value.trim());
+        fd.append('description', finalDesc);
         fd.append('dataset_version_id', document.getElementById('dataset_version_id').value);
+        fd.append('requester_tier', document.getElementById('requester_tier').value || 'FREE');
+        fd.append('vehicle_subtype', document.getElementById('vehicle_subtype').value || 'CAR');
 
         const mediaInput = document.getElementById('media_file');
         if (mediaInput.files && mediaInput.files[0]) {
@@ -580,6 +1110,20 @@
       }
 
       document.getElementById('trk-ai-note').textContent = d.ai_triage_note || '';
+      window.__activeIncidentCode = d.incident_code;
+
+      // Populate Grab-style Receipt & Commission Split
+      document.getElementById('trk-tier').textContent = d.incident_category === 'CITIZEN_RESCUE'
+        ? 'ƯU TIÊN NHÂN MẠNG #1 (0% PHÍ)'
+        : `GÓI ${d.requester_tier || 'FREE'}`;
+      document.getElementById('trk-user-price').textContent = d.incident_category === 'CITIZEN_RESCUE'
+        ? '0 VNĐ (Miễn phí 100%)'
+        : Number(d.final_user_price_vnd || 0).toLocaleString('vi-VN') + ' VNĐ';
+      document.getElementById('trk-payout-split').textContent = d.incident_category === 'CITIZEN_RESCUE'
+        ? `Đội xuồng nhận ${Number(d.csr_subsidy_vnd || 350000).toLocaleString('vi-VN')}đ trợ giá từ Quỹ CSR FEC`
+        : `Đội cứu hộ nhận ${Number(d.rescuer_payout_vnd || 0).toLocaleString('vi-VN')}đ • Phí sàn FEC ${d.platform_take_rate_pct || 0}% (${Number(d.platform_commission_vnd || 0).toLocaleString('vi-VN')}đ)`;
+
+      loadSosChat(d.incident_code);
       const statusBox = document.getElementById('trk-status-box');
       const statusTitle = document.getElementById('trk-status-title');
       const statusDesc = document.getElementById('trk-status-desc');
@@ -635,7 +1179,114 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', initMobilePortal);
+    async function loadSosChat(incCode) {
+      if (!incCode) return;
+      try {
+        const res = await fetch(`/api/v1/marketplace/messages?channel_type=SOS_RESCUE_CHAT&incident_code=${encodeURIComponent(incCode)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const box = document.getElementById('sos-chat-list');
+        const msgs = data.messages || [];
+        if (!msgs.length) {
+          box.innerHTML = '<div class="text-[11px] text-slate-400 italic">Gửi tin nhắn nếu bạn cần cập nhật hẻm/số nhà cho đội cứu hộ...</div>';
+          return;
+        }
+        box.innerHTML = msgs.map((m) => {
+          const mine = m.sender_role === 'CITIZEN';
+          return `<div class="p-2 rounded-lg ${mine ? 'bg-blue-600 text-white ml-6' : 'bg-white border border-slate-200 text-slate-800 mr-4'}">
+            <div class="text-[9.5px] font-bold opacity-75">${m.sender_name}</div>
+            <div>${m.message_text}</div>
+          </div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      } catch (_) {}
+    }
+
+    async function submitSosChat(ev) {
+      ev.preventDefault();
+      const inp = document.getElementById('sos-chat-inp');
+      const txt = inp.value.trim();
+      const code = window.__activeIncidentCode;
+      if (!txt || !code) return;
+      inp.value = '';
+      await fetch('/api/v1/marketplace/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel_type: 'SOS_RESCUE_CHAT',
+          incident_code: code,
+          sender_role: 'CITIZEN',
+          sender_name: document.getElementById('reporter_name').value || 'Người dân',
+          message_text: txt,
+          trigger_ai_copilot: true,
+        }),
+      });
+      await loadSosChat(code);
+      try {
+        new BroadcastChannel('fec_crm_sync').postMessage({ type: 'SOS_CHAT_MESSAGE', incident_code: code });
+      } catch (_) {}
+    }
+
+    // Real-time 0ms sync with /rescue (Rescue Partner) and /dashboard (Command Center)
+    try {
+      const sosSyncBc = new BroadcastChannel('fec_crm_sync');
+      sosSyncBc.onmessage = (ev) => {
+        if (!ev.data) return;
+        if (ev.data.type === 'SOS_DISPATCHED' || ev.data.type === 'SOS_RESOLVED' || ev.data.type === 'SOS_CHAT_MESSAGE' || ev.data.type === 'COMMAND_MESSAGE') {
+          if (activeTrackingId) pollTrackingStatus();
+          if (window.__activeIncidentCode) loadSosChat(window.__activeIncidentCode);
+        }
+      };
+    } catch (_) {}
+
+    // Cross-device LAN SSE Event Stream (syncs mobile phone /sos <-> laptop /rescue & /dashboard)
+    try {
+      const sosSse = new EventSource('/api/v1/events/stream');
+      sosSse.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (!msg || !msg.type || msg.type === 'CONNECTED') return;
+          if (msg.type === 'MISSION_DISPATCHED' || msg.type === 'MISSION_RESOLVED' || msg.type === 'CHAT_MESSAGE') {
+            if (activeTrackingId) pollTrackingStatus();
+            if (window.__activeIncidentCode) loadSosChat(window.__activeIncidentCode);
+          }
+        } catch (_) {}
+      };
+    } catch (_) {}
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initMobilePortal();
+    });
   </script>
+
+  <!-- FULL-SCREEN GOOGLE MAPS-STYLE LOCATION PICKER MODAL -->
+  <div id="sos-fullmap-modal" class="hidden fixed inset-0 z-[9999] bg-slate-950/90 flex flex-col">
+    <div class="bg-white border-b border-slate-200 p-3 flex items-center gap-2 shadow">
+      <button type="button" onclick="closeFullScreenMapPicker()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold shrink-0">← Quay lại</button>
+      <div class="relative flex-1">
+        <input
+          type="text"
+          id="sos-fullmap-search"
+          autocomplete="off"
+          oninput="if(searchDebounceTimer)clearTimeout(searchDebounceTimer);const v=this.value.trim();if(v.length>=2)searchDebounceTimer=setTimeout(()=>runSosAddressSearch(v,'sos-fullmap-results'),320);"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();runSosAddressSearch(null,'sos-fullmap-results');}"
+          placeholder="🔍 Tìm đường, số nhà, cầu, bệnh viện tại Việt Nam..."
+          class="w-full px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs focus:outline-none focus:border-blue-600"
+        />
+        <div id="sos-fullmap-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border-2 border-blue-300 rounded-xl shadow-2xl z-[1200] max-h-60 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+      </div>
+      <button type="button" onclick="runSosAddressSearch(null,'sos-fullmap-results')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold shrink-0">Tìm</button>
+    </div>
+    <div id="sos-fullmap-canvas" class="flex-1 w-full"></div>
+    <div class="bg-white border-t border-slate-200 p-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[10px] font-bold text-slate-500 uppercase">Vị trí đã ghim trên bản đồ:</div>
+        <div id="fullmap-picked-addr" class="text-xs font-extrabold text-slate-900 truncate">--</div>
+      </div>
+      <button type="button" onclick="closeFullScreenMapPicker()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow shrink-0">
+        ✓ Xác Nhận Vị Trí Này
+      </button>
+    </div>
+  </div>
 </body>
 </html>

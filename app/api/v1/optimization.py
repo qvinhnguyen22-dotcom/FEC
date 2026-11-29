@@ -83,6 +83,8 @@ def run_full_coordinated_optimization(
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
+    from app.services.realtime_event_bus import event_bus
+    event_bus.publish("SCENARIO_UPDATED", {"scenario_id": payload.scenario_id, "source": "FULL_OPTIMIZATION"})
     return UnifiedResponse[FullOptimizationRunResponse](
         data=response,
         message=f"Điều phối tối ưu hóa toàn diện hoàn tất: NEB đạt {response.financial_ledger.net_economic_benefit_vnd:,} VNĐ, ROI {response.financial_ledger.roi_multiplier}.",

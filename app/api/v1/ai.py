@@ -82,4 +82,8 @@ def copilot_chat_endpoint(
     if not req.actor_role and hasattr(current_user, "role"):
         req.actor_role = current_user.role
     service = CopilotChatService(db)
-    return service.handle_chat(req)
+    resp = service.handle_chat(req)
+    if getattr(resp, "mode", "") == "COMMAND_EXECUTED":
+        from app.services.realtime_event_bus import event_bus
+        event_bus.publish("SCENARIO_UPDATED", {"scenario_id": req.scenario_id, "source": "AI_COPILOT"})
+    return resp
