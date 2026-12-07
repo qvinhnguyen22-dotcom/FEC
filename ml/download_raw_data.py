@@ -16,7 +16,7 @@ import httpx
 import pandas as pd
 import numpy as np
 
-PROJECT_ROOT = r"C:\FEC_PROJECT"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW_DIR = os.path.join(PROJECT_ROOT, "data", "raw")
 os.makedirs(RAW_DIR, exist_ok=True)
 

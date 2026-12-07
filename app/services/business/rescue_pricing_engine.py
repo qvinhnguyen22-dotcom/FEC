@@ -204,7 +204,7 @@ class RescuePricingEngine:
             vouchers_avail = 2
 
         voucher_applied = False
-        if vouchers_avail > 0 and (dist_km <= 12.0 or is_b2b):
+        if vouchers_avail > 0 and (dist_km <= 10.0 or is_b2b):
             voucher_applied = True
             final_user_price = 0
             tier_discount = gross_ref_fare

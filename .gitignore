@@ -40,6 +40,9 @@ storage/uploads/*
 # Logs & Temporary Files
 *.log
 *.txt
+!requirements.txt
+!ml_registry/models/*.txt
+!data/raw/ReadMe_10_23708_8Y16HU.txt
 scratch/
 scratch_*
 

@@ -1209,13 +1209,13 @@
 
       <form id="cmd-login-form" onsubmit="submitLogin(event)" class="space-y-3 text-xs">
         <div class="p-2.5 rounded-lg bg-blue-950/40 border border-blue-800/60 space-y-1.5">
-          <label class="text-[10.5px] font-bold text-cyan-300 block">⚡ Chọn nhanh Tài khoản Cứu hộ / Chỉ huy Demo:</label>
-          <select onchange="if(this.value){const p=this.value.split('|');document.getElementById('login-username').value=p[0];document.getElementById('login-password').value=p[1];}" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 font-semibold">
+          <label class="text-[10.5px] font-bold text-cyan-300 block">⚡ Chọn nhanh Tài khoản Cứu hộ / Chỉ huy (điền sẵn Email):</label>
+          <select onchange="if(this.value){document.getElementById('login-username').value=this.value;const pw=document.getElementById('login-password');pw.value='';pw.focus();}" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 font-semibold">
             <option value="">-- Chọn tài khoản Trung tâm Chỉ huy / Cứu hộ --</option>
-            <option value="chihuy@fec-command.vn|Command@2026">🛡️ chihuy@fec-command.vn (Trung Tâm Chỉ Huy Điều Độ FEC)</option>
-            <option value="cuuho.namsg@fec-rescue.vn|Rescue1@2026">🛟 cuuho.namsg@fec-rescue.vn (Trạm Cứu Hộ Nam Sài Gòn - Q7)</option>
-            <option value="cuuho.khudong@fec-rescue.vn|Rescue2@2026">🛟 cuuho.khudong@fec-rescue.vn (Trạm Cứu Hộ Khu Đông - Thủ Đức)</option>
-            <option value="dispatcher@fec.local|Dispatcher@2026">🚚 dispatcher@fec.local (Điều vận viên Trung tâm)</option>
+            <option value="chihuy@fec-command.vn">🛡️ chihuy@fec-command.vn (Trung Tâm Chỉ Huy Điều Độ FEC)</option>
+            <option value="cuuho.namsg@fec-rescue.vn">🛟 cuuho.namsg@fec-rescue.vn (Trạm Cứu Hộ Nam Sài Gòn - Q7)</option>
+            <option value="cuuho.khudong@fec-rescue.vn">🛟 cuuho.khudong@fec-rescue.vn (Trạm Cứu Hộ Khu Đông - Thủ Đức)</option>
+            <option value="dispatcher@fec.local">🚚 dispatcher@fec.local (Điều vận viên Trung tâm)</option>
           </select>
         </div>
         <div>

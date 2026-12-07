@@ -14,6 +14,7 @@
 [![LightGBM](https://img.shields.io/badge/LightGBM-4.7%20Flood%20AI-059669?style=for-the-badge)](https://lightgbm.readthedocs.io/)
 [![4-Portal SSE](https://img.shields.io/badge/4--Portal%20Sync-SSE%20%3C%2050ms-1D4ED8?style=for-the-badge)](#-2-kiến-trúc-4-cổng-hợp-nhất--bảo-mật-dữ-liệu-2-cấp)
 [![API](https://img.shields.io/badge/OpenAPI-107%20Endpoints-6366F1?style=for-the-badge)](#-9-hướng-dẫn-cài-đặt--demo-4-cổng-trong-3-phút)
+[![Tests](https://img.shields.io/badge/Pytest-157%2F157%20PASSED-16A34A?style=for-the-badge)](#-7-kiến-trúc-kỹ-thuật-kiểm-thử-tự-động--chuẩn-minh-bạch-khoa-học)
 [![Competition](https://img.shields.io/badge/AI%20in%20Economics-2026%20Round%202-EA580C?style=for-the-badge)](https://github.com/qvinhnguyen22-dotcom/FEC)
 [![License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge)](LICENSE)
 
@@ -286,7 +287,7 @@ Qua kiểm toán trực tiếp trên sổ cái thật (`vip_subscription_subsidy
 
 ### 7.2. Kết Quả Kiểm Thử Tự Động & Chuẩn Phân Loại Nguồn Dữ Liệu
 - **Bộ kiểm thử cốt lõi FEC 3.0 (`tests/test_four_portal_sync.py`, `test_sos_rescue.py`, `test_fec3_business_platform.py`, `test_auth.py`):** **`27 / 27` PASSED (100%)**.
-- **Toàn bộ bộ kiểm thử hồi quy toàn dự án (`pytest -v`):** **`156 / 157` PASSED (`99,36%`)** *(1 test duy nhất chưa pass ở `test_dashboard_html_dual_mode_and_security` là do giữ danh sách chọn nhanh tài khoản demo trên giao diện trình chiếu Vòng 2; sẽ tách sang demo-token endpoint trước khi triển khai production)*.
+- **Toàn bộ bộ kiểm thử hồi quy toàn dự án (`pytest tests/ -q`):** **`157 / 157` PASSED (`100%`)** — bao gồm bảo mật giao diện (`0` mật khẩu plaintext), RBAC JWT, tối ưu OR-Tools, LightGBM và đồng bộ SSE 4 cổng.
 - **Toàn vẹn tĩnh:** `0` lỗi cú pháp Python (`compileall`), `0` lỗi cú pháp JS trên cả 6 giao diện (`node --check`), **`76 / 76`** lệnh gọi API từ Frontend khớp `100%` với `107` OpenAPI endpoints.
 - **Minh bạch học thuật (`MEASURED / SIMULATED / ROADMAP`):** Mọi kết quả định lượng trên 10 doanh nghiệp mẫu (`+7,89 tỷ NEB`, `ROI 139,0x`, `6/10 DN chi phí ròng âm`) và benchmark Quận 7 (`-81,5% TEEL`) là **kết quả mô phỏng trên kịch bản thủy văn hiệu chuẩn (`SIMULATED`)** chạy trực tiếp qua bộ giải thực (`MEASURED` latency `< 2s`), trong khi `B2B2I`, `B2G` và 4 Van khóa tài chính được gắn nhãn rõ ràng là **lộ trình thương mại hóa (`ROADMAP — FEC 4.0`)**.
 

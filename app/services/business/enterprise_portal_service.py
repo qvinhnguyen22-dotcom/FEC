@@ -1288,8 +1288,11 @@ class EnterprisePortalService:
         tenant.subscription_tier = req.target_tier.value
         tenant.monthly_fee_vnd = int(spec["monthly_fee_vnd"])
         tenant.b2b2c_seats_included = int(spec["b2b2c_seats"])
-        if req.target_tier.value == "ENT_ULTRA" and (tenant.b2b_vouchers_remaining or 0) == 0:
-            tenant.b2b_vouchers_remaining = 2
+        if req.target_tier.value == "ENT_ULTRA":
+            if (tenant.b2b_vouchers_remaining or 0) == 0:
+                tenant.b2b_vouchers_remaining = 2
+        else:
+            tenant.b2b_vouchers_remaining = 0
 
         if req.mutual_aid_enabled is not None:
             tenant.mutual_aid_enabled = bool(req.mutual_aid_enabled and spec["mutual_aid_allowed"])

@@ -17,7 +17,7 @@ import sqlite3
 from datetime import datetime, timezone
 import pandas as pd
 
-PROJECT_ROOT = r"C:\FEC_PROJECT"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
 from sqlalchemy import select

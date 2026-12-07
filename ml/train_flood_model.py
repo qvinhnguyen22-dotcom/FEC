@@ -40,7 +40,7 @@ from sklearn.metrics import (
     accuracy_score,
 )
 
-PROJECT_ROOT = r"C:\FEC_PROJECT"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW_DIR = os.path.join(PROJECT_ROOT, "data", "raw")
 PROC_DIR = os.path.join(PROJECT_ROOT, "data", "processed")
 MODEL_DIR = os.path.join(PROJECT_ROOT, "ml_registry", "models")

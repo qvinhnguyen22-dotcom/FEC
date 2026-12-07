@@ -694,11 +694,11 @@
             <option value="nidec@fec-enterprise.vn|Nidec@2026">1. nidec@fec-enterprise.vn (ULTRA • KCX Tân Thuận)</option>
             <option value="lotte@fec-enterprise.vn|Lotte@2026">2. lotte@fec-enterprise.vn (PRO • Lotte Cold-Chain Q7)</option>
             <option value="vinamilk@fec-enterprise.vn|Vinamilk@2026">3. vinamilk@fec-enterprise.vn (ULTRA • Sữa Nam Sài Gòn)</option>
-            <option value="phuthuan@fec-enterprise.vn|PhuThuan@2026">4. phuthuan@fec-enterprise.vn (PLUS • Phú Thuận SME - Khóa Ngoại lệ)</option>
+            <option value="phuthuan@fec-enterprise.vn|PhuThuan@2026">4. phuthuan@fec-enterprise.vn (PLUS • Phú Thuận SME - Ngoại lệ theo lượt 1,5tr)</option>
             <option value="tancang@fec-enterprise.vn|TanCang@2026">5. tancang@fec-enterprise.vn (ULTRA • Tân Cảng Cát Lái)</option>
             <option value="samsung@fec-enterprise.vn|Samsung@2026">6. samsung@fec-enterprise.vn (ULTRA • Samsung SHTP Thủ Đức)</option>
             <option value="pouyuen@fec-enterprise.vn|PouYuen@2026">7. pouyuen@fec-enterprise.vn (PRO • PouYuen Tân Tạo)</option>
-            <option value="nhattin@fec-enterprise.vn|NhatTin@2026">8. nhattin@fec-enterprise.vn (PLUS • Nhất Tín Bình Tân - Khóa Ngoại lệ)</option>
+            <option value="nhattin@fec-enterprise.vn|NhatTin@2026">8. nhattin@fec-enterprise.vn (PLUS • Nhất Tín Bình Tân - Ngoại lệ theo lượt 1,5tr)</option>
             <option value="minhphu@fec-enterprise.vn|MinhPhu@2026">9. minhphu@fec-enterprise.vn (PRO • Thủy Sản Minh Phú Cần Thơ)</option>
             <option value="hoatho@fec-enterprise.vn|HoaTho@2026">10. hoatho@fec-enterprise.vn (PRO • Dệt May Hòa Thọ Đà Nẵng)</option>
           </select>
@@ -1674,26 +1674,6 @@
         try { new BroadcastChannel('fec_crm_sync').postMessage({ type: 'STATION_INVENTORY_UPDATED', tenant_id: currentTenantId }); } catch (_) {}
         try { new BroadcastChannel('fec_sos_channel').postMessage({ type: 'STATION_INVENTORY_UPDATED', tenant_id: currentTenantId }); } catch (_) {}
       }
-    }
-
-    async function submitNewTenant(e) {
-      e.preventDefault();
-      const res = await fetch('/api/v1/enterprise/tenants', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          company_name: document.getElementById('nt-name').value,
-          business_type: document.getElementById('nt-type').value,
-          subscription_tier: document.getElementById('nt-tier').value,
-          contact_person: document.getElementById('nt-contact').value,
-          annual_insurance_premium_vnd: Number(document.getElementById('nt-ins').value),
-        }),
-      });
-      const ws = await res.json();
-      document.getElementById('new-tenant-modal').classList.add('hidden');
-      document.getElementById('nt-name').value = '';
-      await loadTenantList(ws.tenant.id);
-      showToast(`Đã đăng ký '${ws.tenant.company_name}' và nhận lệnh điều phối tự động từ Trung tâm!`);
     }
 
     function selectB2bRescueCat(cat) {
