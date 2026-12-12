@@ -582,6 +582,7 @@
               <span class="text-slate-400 font-semibold">Tuyến:</span>
               <span class="flex items-center gap-1"><span class="inline-block w-3.5 h-1 rounded bg-slate-900 ring-1 ring-sky-400"></span>Né ngập</span>
               <span class="flex items-center gap-1"><span class="inline-block w-3.5 h-1 rounded bg-slate-900 ring-1 ring-amber-400"></span>Sớm</span>
+              <span class="flex items-center gap-1" title="Hoãn xuất bến đợi nước rút (HOLD_AND_WAIT)"><span class="inline-block w-3.5 h-1 rounded bg-slate-900 ring-1 ring-purple-400"></span>Chờ rút</span>
               <span class="flex items-center gap-1"><span class="inline-block w-3.5 h-1 rounded bg-slate-900 ring-1 ring-emerald-400"></span>Khô</span>
             </div>
             <div class="flex items-center gap-2 text-slate-400 font-mono text-[10px]" id="map-counts-footer">
@@ -3131,7 +3132,7 @@
         const peakD = Number(meta.peak_predicted_depth_cm || 0);
         overlay.innerHTML = peakD < 10.0
           ? `<span class="text-emerald-400 font-bold">🟢 TOÀN MẠNG LƯỚI KHÔ RÁO</span> • Max: <b class="font-mono">${peakD.toFixed(1)} cm</b> • <b>${dispatchCounts.activeVehCount}</b> tuyến xe`
-          : `<span class="text-rose-400 font-bold">🔴 ${floodedRoadCount}/${roadCount} ĐOẠN NGẬP</span> • Max: <b class="font-mono">${peakD.toFixed(1)} cm</b> • <b>${dispatchCounts.activeVehCount}</b> tuyến né ngập`;
+          : `<span class="text-rose-400 font-bold">🔴 ${floodedRoadCount}/${roadCount} ĐOẠN NGẬP</span> • Max: <b class="font-mono">${peakD.toFixed(1)} cm</b> • <b>${dispatchCounts.activeVehCount}</b> tuyến tối ưu`;
 
         document.getElementById('map-counts-footer').innerHTML = `
           <span>🛣️ ${roadCount} đoạn ${meta.osm_network_active ? 'OSM' : 'đường'}</span>
