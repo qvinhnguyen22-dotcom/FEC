@@ -81,6 +81,13 @@ class LightGBMModelProvider(BasePredictionProvider):
             "readiness_status": "READY_FOR_INTEGRATION",
         }
 
+    @staticmethod
+    def _load_booster_safe(model_path: str) -> lgb.Booster:
+        """Load LightGBM booster safely across Windows/Linux even if CRLF line endings occur."""
+        with open(model_path, "r", encoding="utf-8") as f:
+            model_text = f.read().replace("\r\n", "\n")
+        return lgb.Booster(model_str=model_text)
+
     def _try_load_boosters(self):
         q50_path = os.path.join(self.registry_dir, "lightgbm_model.txt")
         q10_path = os.path.join(self.registry_dir, "lightgbm_q10.txt")
@@ -90,15 +97,15 @@ class LightGBMModelProvider(BasePredictionProvider):
 
         if os.path.exists(q50_path) and os.path.getsize(q50_path) > 0:
             try:
-                self.booster_q50 = lgb.Booster(model_file=q50_path)
+                self.booster_q50 = self._load_booster_safe(q50_path)
                 if os.path.exists(q10_path):
-                    self.booster_q10 = lgb.Booster(model_file=q10_path)
+                    self.booster_q10 = self._load_booster_safe(q10_path)
                 if os.path.exists(q90_path):
-                    self.booster_q90 = lgb.Booster(model_file=q90_path)
+                    self.booster_q90 = self._load_booster_safe(q90_path)
                 if os.path.exists(r20_path):
-                    self.booster_risk20 = lgb.Booster(model_file=r20_path)
+                    self.booster_risk20 = self._load_booster_safe(r20_path)
                 if os.path.exists(r30_path):
-                    self.booster_risk30 = lgb.Booster(model_file=r30_path)
+                    self.booster_risk30 = self._load_booster_safe(r30_path)
                 self.model_loaded = True
             except Exception as e:
                 logger.warning(f"Failed to load LightGBM boosters: {e}")

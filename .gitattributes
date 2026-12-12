@@ -1,0 +1,2 @@
+# Enforce LF line endings for LightGBM C++ model files across all operating systems
+ml_registry/models/*.txt text eol=lf
