@@ -12,9 +12,12 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import (
     enforce_command_center_access,
     enforce_tenant_access,
+    get_current_user,
+    get_current_user_from_header_or_query,
     get_optional_current_user,
 )
 from app.core.database import get_db
+from app.core.exceptions import UnauthorizedException
 from app.models.schema import User
 from app.schemas.auth import UserRole
 from app.schemas.business import (
@@ -162,7 +165,9 @@ def book_rescue_order(
 def get_platform_revenue_ledger(
     dataset_version_id: Optional[str] = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    enforce_command_center_access(current_user)
     EnterprisePortalService(db).ensure_ecosystem_seeded()
     engine = RescuePricingEngine(db)
     return engine.get_platform_revenue_ledger(dataset_version_id=dataset_version_id)
@@ -181,10 +186,14 @@ def list_platform_messages(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     EnterprisePortalService(db).ensure_ecosystem_seeded()
-    if current_user and current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id:
+    if current_user is None:
+        # Unauthenticated citizen may ONLY read messages scoped to an explicit SOS incident_code
+        if not (incident_code and incident_code.strip() and not tenant_id):
+            raise UnauthorizedException("Yêu cầu xác thực Bearer Token để đọc luồng tin nhắn B2B/Hệ thống.")
+    elif current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id:
         if tenant_id:
             enforce_tenant_access(tenant_id, current_user)
-        else:
+        elif not incident_code:
             tenant_id = current_user.tenant_id
     svc = HybridMessagingService(db)
     return {
@@ -209,8 +218,15 @@ def post_platform_message(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     EnterprisePortalService(db).ensure_ecosystem_seeded()
+    is_citizen_sos_chat = (
+        not req.tenant_id
+        and bool(req.incident_code and req.incident_code.strip())
+        and (req.channel_type or "").upper() != "ENTERPRISE_COMMAND"
+    )
     if req.tenant_id:
         enforce_tenant_access(req.tenant_id, current_user)
+    elif not is_citizen_sos_chat:
+        enforce_command_center_access(current_user)
     svc = HybridMessagingService(db)
     return svc.send_message(req)
 
@@ -222,7 +238,7 @@ def post_platform_message(
 def mark_enterprise_thread_read(
     tenant_id: str,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_command_center_access(current_user)
     svc = EnterprisePortalService(db)
@@ -237,7 +253,7 @@ def update_enterprise_thread_status(
     tenant_id: str,
     req: ConversationStatusUpdateRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_command_center_access(current_user)
     svc = EnterprisePortalService(db)
@@ -252,9 +268,9 @@ def list_all_enterprise_exceptions(
     status_filter: Optional[str] = Query(default=None),
     tenant_id: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    if current_user and current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id:
+    if current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id:
         if tenant_id:
             enforce_tenant_access(tenant_id, current_user)
         else:
@@ -277,7 +293,7 @@ def ai_propose_enterprise_exception(
     exception_id: str,
     req: Optional[EnterpriseExceptionAiProposeRequest] = None,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_command_center_access(current_user)
     svc = EnterprisePortalService(db)
@@ -293,7 +309,7 @@ def resolve_enterprise_exception(
     exception_id: str,
     req: EnterpriseExceptionResolveRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_command_center_access(current_user)
     svc = EnterprisePortalService(db)
@@ -307,7 +323,7 @@ def resolve_enterprise_exception(
 def export_consolidated_command_report(
     format: str = Query(default="html", description="html hoặc csv"),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user_from_header_or_query),
 ):
     enforce_command_center_access(current_user)
     builder = EconomicReportBuilder(db)
@@ -318,4 +334,10 @@ def export_consolidated_command_report(
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": "attachment; filename=fec_macro_consolidated_all_enterprises.csv"},
         )
-    return HTMLResponse(content=builder.export_consolidated_command_html())
+    return HTMLResponse(
+        content=builder.export_consolidated_command_html(),
+        headers={
+            "Content-Security-Policy": "default-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

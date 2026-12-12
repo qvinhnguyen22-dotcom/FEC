@@ -448,6 +448,27 @@
 
   <!-- SCRIPT LOGIC -->
   <script>
+    // Authenticated fetch wrapper for Fail-Closed /api/v1/data endpoints
+    (function attachDataCenterAuthInterceptor() {
+      const _origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init = {}) {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        if (url.startsWith("/api/v1/data")) {
+          const tok =
+            sessionStorage.getItem("fec_access_token") ||
+            localStorage.getItem("fec_ent_token") ||
+            sessionStorage.getItem("fec_ent_token") ||
+            localStorage.getItem("fec_rescue_token");
+          if (tok) {
+            const headers = new Headers(init.headers || {});
+            if (!headers.has("Authorization")) headers.set("Authorization", "Bearer " + tok);
+            init = Object.assign({}, init, { headers });
+          }
+        }
+        return _origFetch(input, init);
+      };
+    })();
+
     // Application State
     let currentStep = 1;
     let selectedFile = null;

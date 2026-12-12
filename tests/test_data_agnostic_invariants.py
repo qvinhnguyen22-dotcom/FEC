@@ -160,8 +160,9 @@ def _build_cantho_excel_bytes() -> bytes:
     return buf.getvalue()
 
 
-def test_new_city_excel_upload_end_to_end_data_agnostic(client: TestClient, db_session):
+def test_new_city_excel_upload_end_to_end_data_agnostic(auth_client: TestClient, db_session):
     """Uploading a brand-new unseen city (Cần Thơ) via Data Center API keeps 100% Cần Thơ coords, edges, stations, and routing."""
+    client = auth_client
     excel_bytes = _build_cantho_excel_bytes()
 
     up_resp = client.post(

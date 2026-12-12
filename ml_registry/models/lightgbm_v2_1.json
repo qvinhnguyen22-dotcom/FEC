@@ -1,8 +1,8 @@
 {
-  "model_id": "FEC_LIGHTGBM_REAL_IRD_ERA5_V3.0",
-  "model_type": "Two-Stage LightGBM (Risk Classifier P(>20cm)/P(>=30cm) + Quantile Regressor [q10, q50, q90])",
+  "model_id": "FEC_LIGHTGBM_REAL_IRD_ERA5_V3.1",
+  "model_type": "Two-Stage LightGBM (Balanced Risk Classifier P(>20cm)/P(>=30cm) + Hydro-Physics Quantile Regressor [q10, q50, q90])",
   "framework": "LightGBM 4.7.0",
-  "trained_date": "2026-11-22T17:43:20Z",
+  "trained_date": "2026-12-12T08:58:04Z",
   "data_sources": {
     "flood_ground_truth": "IRD/DataSuds HCMC Historical Urban Flooding (2002-2026), doi:10.23708/8Y16HU (425 total, 362 dated, 123 dated+depth)",
     "meteorology": "Open-Meteo ERA5 Historical Archive API (2002-2026 hourly rain & soil_moisture_0_to_7cm)",
@@ -10,7 +10,7 @@
     "hydrography": "IRD HCMC_water.gpkg (2,430 rivers & canals)",
     "tidal_feature": "Astronomical Synodic Lunar + Seasonal Saigon River Harmonic Proxy (not direct Phú An gauge)"
   },
-  "validation_protocol": "5-Fold GroupKFold by Event Date (Zero same-day data leakage across folds)",
+  "validation_protocol": "5-Fold GroupKFold by Event Date + Leave-One-Date-Out Bayesian Smoothed Target Encoding + Inner-OOF Threshold Tuning (Zero Data Leakage)",
   "fold_splits_123": [
     {
       "fold": 1,
@@ -55,30 +55,40 @@
     "month_cos",
     "lat",
     "lng",
-    "loc_prior_depth_cm"
+    "loc_prior_depth_cm",
+    "tide_minus_elev_m",
+    "rain3h_x_tide",
+    "log_dist_water",
+    "wetness_rain_idx"
   ],
   "feature_importances_risk30": {
-    "elevation_dem_m": 17,
-    "dist_to_water_m": 161,
-    "rain_1h_max_mm": 55,
-    "rain_3h_max_mm": 96,
-    "rain_6h_max_mm": 40,
-    "rain_24h_sum_mm": 18,
-    "rain_prev_1d_mm": 19,
-    "rain_prev_3d_mm": 40,
-    "soil_moisture_mean": 125,
-    "astronomical_tide_proxy_m": 101,
-    "spring_tide_alignment": 87,
-    "is_monsoon_season": 0,
-    "month_sin": 16,
-    "month_cos": 30,
-    "lat": 248,
-    "lng": 131,
-    "loc_prior_depth_cm": 216
+    "elevation_dem_m": 5,
+    "dist_to_water_m": 97,
+    "rain_1h_max_mm": 36,
+    "rain_3h_max_mm": 39,
+    "rain_6h_max_mm": 20,
+    "rain_24h_sum_mm": 3,
+    "rain_prev_1d_mm": 29,
+    "rain_prev_3d_mm": 34,
+    "soil_moisture_mean": 70,
+    "astronomical_tide_proxy_m": 115,
+    "spring_tide_alignment": 95,
+    "is_monsoon_season": 1,
+    "month_sin": 11,
+    "month_cos": 8,
+    "lat": 194,
+    "lng": 83,
+    "loc_prior_depth_cm": 126,
+    "tide_minus_elev_m": 26,
+    "rain3h_x_tide": 6,
+    "log_dist_water": 13,
+    "wetness_rain_idx": 67
   },
   "priors": {
     "global_median_depth_cm": 40.0,
     "soil_moisture_median": 0.3488,
+    "optimal_f1_threshold_gt20": 0.416,
+    "optimal_f1_threshold_ge30": 0.428,
     "district_mean_depth_cm": {
       "Bình Chánh": 34.17,
       "Bình Thạnh": 51.32,
@@ -125,28 +135,55 @@
       "acc_ge_30cm_percent": 78.0
     },
     "ridge_regression": {
-      "mae_cm": 25.73,
-      "mae_m": 0.257,
-      "rmse_cm": 51.71,
-      "rmse_m": 0.517,
+      "mae_cm": 28.21,
+      "mae_m": 0.282,
+      "rmse_cm": 52.81,
+      "rmse_m": 0.528,
       "mae_95ci_cm": [
-        18.51,
-        33.55
+        20.87,
+        35.91
       ],
-      "acc_gt_20cm_percent": 79.7,
-      "acc_ge_30cm_percent": 77.2
+      "acc_gt_20cm_percent": 74.8,
+      "acc_ge_30cm_percent": 68.3
     },
     "lightgbm_enriched": {
-      "mae_cm": 19.56,
-      "mae_m": 0.196,
-      "rmse_cm": 48.74,
-      "rmse_m": 0.487,
+      "mae_cm": 19.32,
+      "mae_m": 0.193,
+      "rmse_cm": 48.61,
+      "rmse_m": 0.486,
       "mae_95ci_cm": [
-        12.17,
-        26.98
+        12.18,
+        26.91
       ],
       "acc_gt_20cm_percent": 83.7,
-      "acc_ge_30cm_percent": 83.7
+      "acc_ge_30cm_percent": 80.5,
+      "paired_bootstrap_vs_median": {
+        "mean_mae_reduction_cm": 4.24,
+        "ci95_cm": [
+          2.33,
+          6.18
+        ],
+        "p_value_one_sided": 0.0,
+        "statistically_significant_p005": true
+      },
+      "paired_bootstrap_vs_ridge": {
+        "mean_mae_reduction_cm": 8.88,
+        "ci95_cm": [
+          6.58,
+          11.24
+        ],
+        "p_value_one_sided": 0.0,
+        "statistically_significant_p005": true
+      },
+      "paired_bootstrap_vs_hydrostatic": {
+        "mean_mae_reduction_cm": 36.13,
+        "ci95_cm": [
+          30.48,
+          41.53
+        ],
+        "p_value_one_sided": 0.0,
+        "statistically_significant_p005": true
+      }
     }
   },
   "full_dataset_classification_metrics": {
@@ -154,22 +191,49 @@
     "positive_ird_samples": 362,
     "negative_era5_control_samples": 600,
     "risk_gt_20cm": {
-      "roc_auc": 0.833,
-      "logistic_baseline_roc_auc": 0.7505,
-      "pr_auc": 0.4216,
-      "f1_score": 0.2955,
-      "brier_score": 0.0958
+      "roc_auc": 0.8561,
+      "logistic_baseline_roc_auc": 0.7804,
+      "pr_auc": 0.434,
+      "logistic_baseline_pr_auc": 0.349,
+      "f1_score": 0.508,
+      "logistic_baseline_f1_score": 0.4105,
+      "brier_score": 0.1028
     },
     "risk_ge_30cm": {
-      "roc_auc": 0.8578,
-      "pr_auc": 0.4304,
-      "f1_score": 0.2436,
-      "brier_score": 0.0934
+      "roc_auc": 0.8831,
+      "logistic_baseline_roc_auc": 0.7858,
+      "pr_auc": 0.4494,
+      "logistic_baseline_pr_auc": 0.3512,
+      "f1_score": 0.5369,
+      "logistic_baseline_f1_score": 0.3971,
+      "brier_score": 0.0933
     },
     "quantile_regression_all_699": {
-      "mae_q50_cm": 6.85,
-      "rmse_q50_cm": 22.86,
-      "interval_80_coverage_percent": 79.1
+      "mae_q50_cm": 6.41,
+      "rmse_q50_cm": 22.53,
+      "median_baseline_mae_cm": 8.56,
+      "median_baseline_rmse_cm": 29.07,
+      "ridge_baseline_mae_cm": 11.87,
+      "ridge_baseline_rmse_cm": 26.97,
+      "paired_bootstrap_vs_median": {
+        "mean_mae_reduction_cm": 2.15,
+        "ci95_cm": [
+          1.07,
+          3.28
+        ],
+        "p_value_one_sided": 0.0,
+        "statistically_significant_p005": true
+      },
+      "paired_bootstrap_vs_ridge": {
+        "mean_mae_reduction_cm": 5.46,
+        "ci95_cm": [
+          4.72,
+          6.23
+        ],
+        "p_value_one_sided": 0.0,
+        "statistically_significant_p005": true
+      },
+      "interval_80_coverage_percent": 75.2
     }
   },
   "safety_guardrails": {

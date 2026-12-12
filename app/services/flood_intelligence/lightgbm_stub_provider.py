@@ -153,6 +153,11 @@ class LightGBMModelProvider(BasePredictionProvider):
             scale = 0.65 * (eff_local_tide / 1.68) + 0.35 * ((rain_3h + 15.0) / 100.0)
             loc_prior = max(0.0, base_prior * scale)
 
+            tide_minus_elev = eff_local_tide - elev_m
+            rain3h_x_tide = rain_3h * max(0.0, eff_local_tide - 1.10)
+            log_dist_water = math.log1p(max(0.0, dist_w))
+            wetness_rain_idx = soil_moisture * (rain_3h + 0.5 * rain_prev_1d)
+
             rows.append([
                 elev_m,
                 dist_w,
@@ -171,6 +176,10 @@ class LightGBMModelProvider(BasePredictionProvider):
                 lat,
                 lng,
                 loc_prior,
+                tide_minus_elev,
+                rain3h_x_tide,
+                log_dist_water,
+                wetness_rain_idx,
             ])
         return seg_ids, np.asarray(rows, dtype=np.float64), tide_attenuations
 

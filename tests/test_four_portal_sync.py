@@ -39,7 +39,8 @@ def test_four_portal_html_pages_include_sse_and_new_controls(client: TestClient)
     assert "/api/v1/events/stream" in r_sos.text
 
 
-def test_rescue_station_crud_and_csv_upload_syncs_to_dashboard_milp_and_sse(client: TestClient, auth_headers):
+def test_rescue_station_crud_and_csv_upload_syncs_to_dashboard_milp_and_sse(auth_client: TestClient, auth_headers):
+    client = auth_client
     """Adding/updating/uploading Rescue Stations on /rescue immediately updates Central Command MILP pools & SSE log."""
     # Seed ecosystem
     assert client.get("/api/v1/marketplace/messages", params={"limit": 1}).status_code == 200
@@ -142,7 +143,8 @@ def test_rescue_station_crud_and_csv_upload_syncs_to_dashboard_milp_and_sse(clie
     assert st_final["pool_summary"]["mobile_pumps_total"] == pumps_before
 
 
-def test_ultra_enterprise_pump_dispatch_and_command_exception_flow_to_rescue_and_back(client: TestClient, auth_headers):
+def test_ultra_enterprise_pump_dispatch_and_command_exception_flow_to_rescue_and_back(auth_client: TestClient, auth_headers):
+    client = auth_client
     """
     End-to-end Gói 1 closed loop:
       - Enterprise ULTRA self-dispatches Mobile Pumps -> appears on /rescue with flood-avoiding OSM route
@@ -252,7 +254,8 @@ def test_ultra_enterprise_pump_dispatch_and_command_exception_flow_to_rescue_and
     assert {"SOS_CREATED", "MISSION_DISPATCHED", "EXCEPTION_CREATED", "EXCEPTION_RESOLVED"}.issubset(recent_types)
 
 
-def test_dashboard_scenario_change_syncs_flood_segments_to_rescue_tactical_feed(client: TestClient, auth_headers):
+def test_dashboard_scenario_change_syncs_flood_segments_to_rescue_tactical_feed(auth_client: TestClient, auth_headers):
+    client = auth_client
     """Changing weather scenario on /dashboard immediately updates active_scenario & LightGBM flood_segments on /rescue."""
     admin_hdrs = auth_headers("admin", "Admin@2026")
     tactical0 = client.get("/api/v1/rescue/tactical-feed").json()

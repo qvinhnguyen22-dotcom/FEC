@@ -1804,33 +1804,40 @@
       };
     } catch (_) {}
 
-    // Cross-device 4-Portal Realtime Event Stream (SSE)
-    try {
-      const entSse = new EventSource('/api/v1/events/stream');
-      entSse.onmessage = (ev) => {
-        if (!currentTenantId) return;
-        try {
-          const msg = JSON.parse(ev.data);
-          if (!msg || !msg.type || msg.type === 'CONNECTED') return;
-          const p = msg.payload || {};
-          if (msg.type === 'SCENARIO_UPDATED' || msg.type === 'STATION_INVENTORY_UPDATED') {
-            switchTenant(currentTenantId);
-          } else if (
-            msg.type === 'MISSION_DISPATCHED' ||
-            msg.type === 'MISSION_RESOLVED' ||
-            msg.type === 'EXCEPTION_RESOLVED' ||
-            msg.type === 'CHAT_MESSAGE'
-          ) {
-            if (!p.tenant_id || p.tenant_id === currentTenantId) {
-              if (msg.type === 'MISSION_DISPATCHED' && p.tenant_id === currentTenantId) {
-                showToast(`🚑 Đội cứu hộ từ ${p.station_name || 'Trạm cụm'} đã xuất phát tới xưởng (ETA ~${p.eta_minutes ?? '--'} phút)!`);
-              }
+    // Cross-device 4-Portal Realtime Event Stream (SSE with Fail-Closed JWT)
+    let entSse = null;
+    function connectEnterpriseSse() {
+      try {
+        if (entSse) { entSse.close(); entSse = null; }
+        const tok = getEntToken();
+        if (!tok) return;
+        entSse = new EventSource('/api/v1/events/stream?token=' + encodeURIComponent(tok));
+        entSse.onmessage = (ev) => {
+          if (!currentTenantId) return;
+          try {
+            const msg = JSON.parse(ev.data);
+            if (!msg || !msg.type || msg.type === 'CONNECTED') return;
+            const p = msg.payload || {};
+            if (msg.type === 'SCENARIO_UPDATED' || msg.type === 'STATION_INVENTORY_UPDATED') {
               switchTenant(currentTenantId);
+            } else if (
+              msg.type === 'MISSION_DISPATCHED' ||
+              msg.type === 'MISSION_RESOLVED' ||
+              msg.type === 'EXCEPTION_RESOLVED' ||
+              msg.type === 'CHAT_MESSAGE'
+            ) {
+              if (!p.tenant_id || p.tenant_id === currentTenantId) {
+                if (msg.type === 'MISSION_DISPATCHED' && p.tenant_id === currentTenantId) {
+                  showToast(`🚑 Đội cứu hộ từ ${p.station_name || 'Trạm cụm'} đã xuất phát tới xưởng (ETA ~${p.eta_minutes ?? '--'} phút)!`);
+                }
+                switchTenant(currentTenantId);
+              }
             }
-          }
-        } catch (_) {}
-      };
-    } catch (_) {}
+          } catch (_) {}
+        };
+      } catch (_) {}
+    }
+    connectEnterpriseSse();
 
     // Live auto-sync every 20s (non-overlapping, race-safe): receives Command Center scenario changes, resolved exceptions & replies!
     let isSyncingWorkspace = false;

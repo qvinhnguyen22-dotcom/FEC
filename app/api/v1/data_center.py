@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, UploadFile, File, Form, status, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.exceptions import ValidationException, EntityNotFoundException
@@ -22,19 +23,24 @@ from app.schemas.data_center import (
     DatasetDetailResponse,
     TargetSheetSchema
 )
-from app.models.schema import ImportBatch, SheetImport, FileAsset
+from app.models.schema import ImportBatch, SheetImport, FileAsset, User
 from app.services.data_profiler import DataProfilerService
 from app.services.column_mapper import TARGET_SHEET_SCHEMAS, validate_column_mapping
 from app.services.data_validator import DataValidatorService
 from app.services.dataset_service import DatasetService
 
-router = APIRouter(prefix="/data", tags=["Data Center (F01)"])
+router = APIRouter(
+    prefix="/data",
+    tags=["Data Center (F01)"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.post("/imports", response_model=UnifiedResponse[Dict[str, Any]], status_code=status.HTTP_201_CREATED)
 async def upload_and_profile_file(
     file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Step 1 & 2 of Data Center Wizard:
@@ -49,7 +55,7 @@ async def upload_and_profile_file(
     batch = profiler.ingest_and_profile_file(
         filename=file.filename,
         content=content,
-        uploaded_by="admin"
+        uploaded_by=current_user.username
     )
 
     # Prepare detailed response

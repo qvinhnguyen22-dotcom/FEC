@@ -1369,21 +1369,21 @@
 
       <div class="space-y-3 text-xs">
         <!-- MACRO CONSOLIDATED ALL-ENTERPRISES REPORT (FEC 3.0) -->
-        <a href="/api/v1/marketplace/consolidated-report?format=html" target="_blank" class="w-full text-left p-3.5 bg-gradient-to-r from-amber-900/60 to-emerald-900/60 hover:from-amber-800/70 hover:to-emerald-800/70 border-2 border-amber-400/60 rounded-xl transition flex items-center justify-between">
+        <button type="button" onclick="downloadProtectedReport('/api/v1/marketplace/consolidated-report?format=html', 'FEC_BaoCao_ViMo_ToanHeThong.html', true)" class="w-full text-left p-3.5 bg-gradient-to-r from-amber-900/60 to-emerald-900/60 hover:from-amber-800/70 hover:to-emerald-800/70 border-2 border-amber-400/60 rounded-xl transition flex items-center justify-between">
           <div>
             <div class="font-black text-amber-300 text-xs">🌐 Báo Cáo Kinh Tế Vĩ Mô Toàn Hệ Thống — Tất Cả Doanh Nghiệp (PDF / Print)</div>
             <div class="text-[11px] text-slate-200 mt-0.5">Tổng hợp TEEL/NEB của toàn bộ các Doanh nghiệp &amp; Nhà máy thành viên + Doanh thu % Hoa hồng Sàn Cứu hộ.</div>
           </div>
           <i data-lucide="external-link" class="w-4 h-4 text-amber-300 shrink-0 ml-2"></i>
-        </a>
+        </button>
 
-        <a href="/api/v1/marketplace/consolidated-report?format=csv" class="w-full text-left p-3 bg-[#070d1e] hover:bg-slate-800/90 border border-amber-500/40 rounded-xl transition flex items-center justify-between">
+        <button type="button" onclick="downloadProtectedReport('/api/v1/marketplace/consolidated-report?format=csv', 'fec_macro_consolidated_all_enterprises.csv', false)" class="w-full text-left p-3 bg-[#070d1e] hover:bg-slate-800/90 border border-amber-500/40 rounded-xl transition flex items-center justify-between">
           <div>
             <div class="font-bold text-amber-300 text-xs">📊 Sổ Cái Kinh Tế Tổng Hợp Đa Doanh Nghiệp (CSV Excel)</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Bảng dữ liệu kiểm toán từng doanh nghiệp thành viên mở trực tiếp trên Excel.</div>
           </div>
           <i data-lucide="download" class="w-4 h-4 text-amber-400 shrink-0"></i>
-        </a>
+        </button>
 
         <button onclick="downloadProtectedReport('/api/v1/reports/export/executive-html', 'FEC_BaoCao_KiemToan.html', true)" class="w-full text-left p-3.5 bg-gradient-to-r from-blue-900/60 to-indigo-900/60 hover:from-blue-800/70 hover:to-indigo-800/70 border border-blue-400/40 rounded-xl transition flex items-center justify-between">
           <div>
@@ -1633,6 +1633,8 @@
             setTimeout(() => focusRescueCenter(), 200);
           }
           loadAuditLogs();
+          if (typeof loadDatasetsList === 'function') loadDatasetsList();
+          if (typeof connectCommandSse === 'function') connectCommandSse();
           const cb = pendingAuthCallback;
           pendingAuthCallback = null;
           if (cb) await cb();
@@ -1926,7 +1928,11 @@
     async function loadDatasetsList() {
       const sel = document.getElementById('dataset-version-select');
       try {
-        const res = await fetch('/api/v1/data/datasets');
+        const res = await fetch('/api/v1/data/datasets', { headers: getAuthHeaders() });
+        if (res.status === 401) {
+          sel.innerHTML = '<option value="">🔒 Đăng nhập Chỉ huy để tải bộ dữ liệu</option>';
+          return;
+        }
         const json = await res.json();
         const list = json.data || [];
         if (!list.length) {
@@ -3143,6 +3149,7 @@
       try {
         const res = await fetch(`/api/v1/data/datasets/${encodeURIComponent(verId)}/sync-osm-network?replace_existing=true`, {
           method: 'POST',
+          headers: getAuthHeaders(),
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.detail || json.message || `HTTP ${res.status}`);
@@ -4046,31 +4053,39 @@
         };
       } catch {}
       // Unified 4-Portal Cross-Device SSE Stream (/sos, /rescue, /enterprise <-> /dashboard)
-      try {
-        const cmdSse = new EventSource('/api/v1/events/stream');
-        cmdSse.onmessage = (ev) => {
-          try {
-            const msg = JSON.parse(ev.data);
-            if (!msg || !msg.type || msg.type === 'CONNECTED') return;
-            if (msg.type === 'SOS_CREATED') {
-              shouldRecenterSplitMap = true;
-              loadSosDashboardFeed(false, true);
-              loadAuditLogs();
-            } else if (msg.type === 'MISSION_DISPATCHED' || msg.type === 'MISSION_RESOLVED') {
-              loadSosDashboardFeed(false, true);
-              loadAuditLogs();
-            } else if (msg.type === 'STATION_INVENTORY_UPDATED') {
-              loadSosDashboardFeed(false, true);
-              loadDashboardData(null, currentDatasetVersionId, false);
-              showStatusBanner('🔄 Nguồn lực trạm cứu hộ & máy bơm vừa cập nhật từ /rescue — Đã đồng bộ lại MILP & Bản đồ Chỉ huy!', 'info');
-            } else if (msg.type === 'EXCEPTION_CREATED' || msg.type === 'EXCEPTION_RESOLVED' || msg.type === 'CHAT_MESSAGE') {
-              if (typeof refreshCommandCrmInbox === 'function') {
-                refreshCommandCrmInbox(true);
+      window.__cmdSse = null;
+      window.connectCommandSse = function() {
+        try {
+          if (window.__cmdSse) { window.__cmdSse.close(); window.__cmdSse = null; }
+          const tok = getAuthToken();
+          if (!tok) return;
+          const cmdSse = new EventSource('/api/v1/events/stream?token=' + encodeURIComponent(tok));
+          window.__cmdSse = cmdSse;
+          cmdSse.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (!msg || !msg.type || msg.type === 'CONNECTED') return;
+              if (msg.type === 'SOS_CREATED') {
+                shouldRecenterSplitMap = true;
+                loadSosDashboardFeed(false, true);
+                loadAuditLogs();
+              } else if (msg.type === 'MISSION_DISPATCHED' || msg.type === 'MISSION_RESOLVED') {
+                loadSosDashboardFeed(false, true);
+                loadAuditLogs();
+              } else if (msg.type === 'STATION_INVENTORY_UPDATED') {
+                loadSosDashboardFeed(false, true);
+                loadDashboardData(null, currentDatasetVersionId, false);
+                showStatusBanner('🔄 Nguồn lực trạm cứu hộ & máy bơm vừa cập nhật từ /rescue — Đã đồng bộ lại MILP & Bản đồ Chỉ huy!', 'info');
+              } else if (msg.type === 'EXCEPTION_CREATED' || msg.type === 'EXCEPTION_RESOLVED' || msg.type === 'CHAT_MESSAGE') {
+                if (typeof refreshCommandCrmInbox === 'function') {
+                  refreshCommandCrmInbox(true);
+                }
               }
-            }
-          } catch {}
-        };
-      } catch {}
+            } catch {}
+          };
+        } catch {}
+      };
+      connectCommandSse();
       setInterval(() => {
         if (!document.hidden && !isLoadingSosFeed) {
           loadSosDashboardFeed(false, false);
@@ -4648,9 +4663,9 @@
           <p class="text-[11px] text-slate-400">Phân luồng độc lập từng Doanh nghiệp như cửa hàng đa khách • Ưu tiên Ghim Đỏ ca Ngoại lệ &amp; Gói ULTRA/PRO</p>
         </div>
         <div class="flex items-center gap-2">
-          <a href="/api/v1/marketplace/consolidated-report?format=html" target="_blank" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold text-xs hover:bg-amber-500/30">
+          <button type="button" onclick="downloadProtectedReport('/api/v1/marketplace/consolidated-report?format=html', 'FEC_BaoCao_ViMo_ToanHeThong.html', true)" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-300 font-bold text-xs hover:bg-amber-500/30">
             📊 Báo Cáo Tổng Hợp 10 DN
-          </a>
+          </button>
           <button onclick="closeCommandExceptionDrawer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">✕ Đóng</button>
         </div>
       </div>

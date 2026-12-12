@@ -90,3 +90,11 @@ def dispatcher_token(auth_headers):
 @pytest.fixture
 def cfo_token(auth_headers):
     return auth_headers("cfo_lead", "Cfo@2026")["Authorization"].replace("Bearer ", "")
+
+
+@pytest.fixture
+def auth_client(client: TestClient, auth_headers) -> TestClient:
+    """TestClient pre-authenticated with a valid Admin Bearer JWT for authorized workflow tests."""
+    hdrs = auth_headers("admin", "Admin@2026")
+    client.headers.update(hdrs)
+    return client

@@ -1239,20 +1239,32 @@
       };
     } catch (_) {}
 
-    // Cross-device LAN SSE Event Stream (syncs mobile phone /sos <-> laptop /rescue & /dashboard)
-    try {
-      const sosSse = new EventSource('/api/v1/events/stream');
-      sosSse.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data);
-          if (!msg || !msg.type || msg.type === 'CONNECTED') return;
-          if (msg.type === 'MISSION_DISPATCHED' || msg.type === 'MISSION_RESOLVED' || msg.type === 'CHAT_MESSAGE') {
-            if (activeTrackingId) pollTrackingStatus();
-            if (window.__activeIncidentCode) loadSosChat(window.__activeIncidentCode);
-          }
-        } catch (_) {}
-      };
-    } catch (_) {}
+    // Cross-device LAN SSE Event Stream (scoped strictly to active citizen SOS incident_code)
+    let sosSse = null;
+    let sosSseCode = null;
+    function connectSosIncidentSse(code) {
+      if (!code || code === sosSseCode) return;
+      try {
+        if (sosSse) { sosSse.close(); sosSse = null; }
+        sosSseCode = code;
+        sosSse = new EventSource('/api/v1/events/stream?incident_code=' + encodeURIComponent(code));
+        sosSse.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (!msg || !msg.type || msg.type === 'CONNECTED') return;
+            if (msg.type === 'MISSION_DISPATCHED' || msg.type === 'MISSION_RESOLVED' || msg.type === 'CHAT_MESSAGE') {
+              if (activeTrackingId) pollTrackingStatus();
+              if (window.__activeIncidentCode) loadSosChat(window.__activeIncidentCode);
+            }
+          } catch (_) {}
+        };
+      } catch (_) {}
+    }
+    setInterval(() => {
+      if (window.__activeIncidentCode && window.__activeIncidentCode !== sosSseCode) {
+        connectSosIncidentSse(window.__activeIncidentCode);
+      }
+    }, 2500);
 
     document.addEventListener('DOMContentLoaded', () => {
       initMobilePortal();

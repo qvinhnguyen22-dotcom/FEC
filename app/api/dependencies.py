@@ -4,7 +4,7 @@ FastAPI Dependencies for Database Sessions, Authentication, and RBAC Authorizati
 """
 
 from typing import List, Callable, Optional
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -30,14 +30,50 @@ def get_optional_current_user(
     return AuthService(db).get_user_by_id(payload["sub"])
 
 
+def get_current_user_from_header_or_query(
+    auth: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+    token: Optional[str] = Query(default=None, include_in_schema=False),
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Fail-Closed JWT authentication supporting Authorization: Bearer <token>
+    or ?token=<jwt> (for HTML5 EventSource SSE and browser report downloads).
+    """
+    raw_token = (auth.credentials if (auth and auth.credentials) else None) or (token.strip() if token else None)
+    if not raw_token:
+        raise UnauthorizedException("Yêu cầu đăng nhập (Bearer Token) để truy cập tài nguyên này.")
+    payload = decode_access_token(raw_token)
+    if not payload or not payload.get("sub"):
+        raise UnauthorizedException("Mã xác thực Token không hợp lệ hoặc đã hết hạn.")
+    return AuthService(db).get_user_by_id(payload["sub"])
+
+
+def get_optional_user_from_header_or_query(
+    auth: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+    token: Optional[str] = Query(default=None, include_in_schema=False),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Optional JWT parser supporting Authorization header or ?token=<jwt>."""
+    raw_token = (auth.credentials if (auth and auth.credentials) else None) or (token.strip() if token else None)
+    if not raw_token:
+        return None
+    payload = decode_access_token(raw_token)
+    if not payload or not payload.get("sub"):
+        raise UnauthorizedException("Mã xác thực Token không hợp lệ hoặc đã hết hạn.")
+    return AuthService(db).get_user_by_id(payload["sub"])
+
+
 def enforce_tenant_access(tenant_id: str, current_user: Optional[User]) -> None:
     """
-    Server-side multi-tenant data isolation:
-    - ROLE_ENTERPRISE accounts may ONLY access their own `tenant_id`.
+    Fail-Closed server-side multi-tenant data isolation (Decree 13/2023):
+    - Unauthenticated requests (current_user is None) are STRICTLY rejected (401).
+    - ROLE_ENTERPRISE accounts may ONLY access their own `tenant_id` (403 otherwise).
     - Command Center / Rescue / Admin roles may inspect all tenants for coordination.
     """
     if current_user is None:
-        return
+        raise UnauthorizedException(
+            "Yêu cầu xác thực Bearer Token hợp lệ để truy cập dữ liệu Doanh nghiệp."
+        )
     if current_user.role == UserRole.ENTERPRISE.value:
         if not current_user.tenant_id or current_user.tenant_id != tenant_id:
             raise ForbiddenException(
@@ -47,12 +83,14 @@ def enforce_tenant_access(tenant_id: str, current_user: Optional[User]) -> None:
 
 def enforce_command_center_access(current_user: Optional[User]) -> None:
     """
-    Prevent ROLE_ENTERPRISE accounts from invoking Command Center-only operations
-    (approving/resolving exceptions, triggering AI exception dispatch, reading macro all-enterprise reports,
-    or modifying CRM thread status).
+    Fail-Closed guard restricting Command Center-only operations:
+    - Unauthenticated requests (current_user is None) are STRICTLY rejected (401).
+    - ROLE_ENTERPRISE accounts are blocked (403).
     """
     if current_user is None:
-        return
+        raise UnauthorizedException(
+            "Yêu cầu đăng nhập tài khoản Trung tâm Chỉ huy / Điều độ viên FEC để thực hiện thao tác này."
+        )
     if current_user.role == UserRole.ENTERPRISE.value:
         raise ForbiddenException(
             "Quyền truy cập bị từ chối: Chức năng này chỉ dành cho Trung tâm Chỉ huy / Điều độ viên FEC!"

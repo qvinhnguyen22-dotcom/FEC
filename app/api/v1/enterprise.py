@@ -10,7 +10,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import enforce_tenant_access, get_current_user, get_optional_current_user
+from app.api.dependencies import (
+    enforce_command_center_access,
+    enforce_tenant_access,
+    get_current_user,
+    get_current_user_from_header_or_query,
+)
 from app.core.database import get_db
 from app.core.exceptions import EntityNotFoundException, ValidationException
 from app.models.schema import EnterpriseTenant, Facility, FleetVehicle, LogisticsOrder, User
@@ -38,12 +43,12 @@ router = APIRouter(prefix="/enterprise", tags=["FEC 3.0 - Enterprise & Factory S
 )
 def list_enterprise_tenants(
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     service = EnterprisePortalService(db)
     only_tid = (
         current_user.tenant_id
-        if (current_user and current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id)
+        if (current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id)
         else None
     )
     return service.list_tenants_and_datacenter_summary(only_tenant_id=only_tid)
@@ -68,7 +73,12 @@ def get_my_enterprise_workspace(
     status_code=status.HTTP_201_CREATED,
     summary="Đăng ký mới Doanh nghiệp Logistics / Nhà máy sản xuất vào hệ sinh thái FEC 3.0",
 )
-def create_enterprise_tenant(req: EnterpriseCreateRequest, db: Session = Depends(get_db)):
+def create_enterprise_tenant(
+    req: EnterpriseCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enforce_command_center_access(current_user)
     service = EnterprisePortalService(db)
     return service.create_tenant(req)
 
@@ -80,7 +90,7 @@ def create_enterprise_tenant(req: EnterpriseCreateRequest, db: Session = Depends
 def get_enterprise_workspace(
     tenant_id: str,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     service = EnterprisePortalService(db)
@@ -94,9 +104,9 @@ def get_enterprise_workspace(
 def get_default_enterprise_workspace(
     tenant_id: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    if current_user and current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id:
+    if current_user.role == UserRole.ENTERPRISE.value and current_user.tenant_id:
         tenant_id = current_user.tenant_id
     elif tenant_id:
         enforce_tenant_access(tenant_id, current_user)
@@ -112,7 +122,7 @@ def upgrade_enterprise_tier(
     tenant_id: str,
     req: EnterpriseTierUpgradeRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     service = EnterprisePortalService(db)
@@ -128,7 +138,7 @@ def ingest_enterprise_assets(
     tenant_id: str,
     req: EnterpriseAssetIngestRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     service = EnterprisePortalService(db)
@@ -144,7 +154,7 @@ async def upload_enterprise_excel_or_csv(
     tenant_id: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     tenant = db.get(EnterpriseTenant, tenant_id)
@@ -385,7 +395,7 @@ def optimize_enterprise_operations(
     tenant_id: str,
     req: EnterpriseOptimizeRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     service = EnterprisePortalService(db)
@@ -404,7 +414,7 @@ def submit_enterprise_exception(
     tenant_id: str,
     req: EnterpriseExceptionCreateRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     service = EnterprisePortalService(db)
@@ -420,7 +430,7 @@ def dispatch_enterprise_pump_mission_endpoint(
     tenant_id: str,
     req: EnterprisePumpDispatchRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     enforce_tenant_access(tenant_id, current_user)
     service = EnterprisePortalService(db)
@@ -441,7 +451,7 @@ def export_single_enterprise_economic_report(
     tenant_id: str,
     format: str = Query(default="html", description="html hoặc csv"),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user_from_header_or_query),
 ):
     enforce_tenant_access(tenant_id, current_user)
     builder = EconomicReportBuilder(db)
@@ -452,4 +462,10 @@ def export_single_enterprise_economic_report(
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f"attachment; filename=fec_enterprise_report_{tenant_id[:8]}.csv"},
         )
-    return HTMLResponse(content=builder.export_enterprise_html(tenant_id))
+    return HTMLResponse(
+        content=builder.export_enterprise_html(tenant_id),
+        headers={
+            "Content-Security-Policy": "default-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

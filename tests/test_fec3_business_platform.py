@@ -12,7 +12,8 @@ Verifies:
 from fastapi.testclient import TestClient
 
 
-def test_enterprise_portal_html_and_federated_datacenter_hub(client: TestClient):
+def test_enterprise_portal_html_and_federated_datacenter_hub(auth_client: TestClient):
+    client = auth_client
     ui_res = client.get("/enterprise")
     assert ui_res.status_code == 200
     assert "CỔNG ĐIỀU HÀNH DOANH NGHIỆP" in ui_res.text
@@ -155,7 +156,8 @@ def test_consumer_pass_upgrade_and_dual_ledger_vip_protection(client: TestClient
     assert inc["rescuer_payout_vnd"] > 0
 
 
-def test_enterprise_quota_enforcement_tier_upgrade_and_messaging(client: TestClient):
+def test_enterprise_quota_enforcement_tier_upgrade_and_messaging(auth_client: TestClient):
+    client = auth_client
     hub = client.get("/api/v1/enterprise/tenants").json()
     sme = next(t for t in hub["enterprises"] if t["subscription_tier"] == "ENT_PLUS")
 
@@ -240,7 +242,8 @@ def test_enterprise_quota_enforcement_tier_upgrade_and_messaging(client: TestCli
     assert ledger.json()["kpis"]["b2b_mrr_vnd"] > 0
 
 
-def test_exception_escalation_redispatch_and_two_level_economic_reports(client: TestClient):
+def test_exception_escalation_redispatch_and_two_level_economic_reports(auth_client: TestClient):
+    client = auth_client
     tenants = client.get("/api/v1/enterprise/tenants").json()["enterprises"]
     t_a = tenants[0]
     t_b = tenants[1]
@@ -305,7 +308,8 @@ def test_exception_escalation_redispatch_and_two_level_economic_reports(client: 
     assert t_b["tenant_code"] in macro_csv.text
 
 
-def test_command_center_auto_syncs_multi_enterprise_aggregation(client: TestClient):
+def test_command_center_auto_syncs_multi_enterprise_aggregation(auth_client: TestClient):
+    client = auth_client
     """Verify Command Center (/dashboard) runs on aggregated Multi-Enterprise data and auto-updates on enterprise asset ingestion."""
     tenants = client.get("/api/v1/enterprise/tenants").json()["enterprises"]
     nidec = next(t for t in tenants if t["tenant_code"] == "ENT-NIDEC-KCX")
@@ -366,7 +370,8 @@ def test_command_center_auto_syncs_multi_enterprise_aggregation(client: TestClie
     )
 
 
-def test_13_demo_accounts_server_side_rbac_pay_per_use_and_crm_inbox(client: TestClient):
+def test_13_demo_accounts_server_side_rbac_pay_per_use_and_crm_inbox(auth_client: TestClient):
+    client = auth_client
     """Verify 13 accounts (3 roles), strict server-side tenant isolation (403), PLUS pay-per-use exception, 10 Excel packs, and CRM status/read APIs."""
     # 1. Login with Enterprise email (Nidec), Rescue email, and Command Center email
     login_nidec = client.post(
@@ -495,7 +500,8 @@ def test_13_demo_accounts_server_side_rbac_pay_per_use_and_crm_inbox(client: Tes
     assert "spreadsheetml" in dl.headers["content-type"]
 
 
-def test_ai_exception_orchestration_closed_loop(client: TestClient):
+def test_ai_exception_orchestration_closed_loop(auth_client: TestClient):
+    client = auth_client
     """Verify full closed loop: Enterprise Exception -> AI FEC updates field telemetry & proposes dispatch -> Commander approves via AI/UI -> Enterprise portal updated."""
     cmd_login = client.post(
         "/api/v1/auth/login",

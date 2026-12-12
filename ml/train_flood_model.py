@@ -65,7 +65,40 @@ FEATURE_COLS = [
     "lat",
     "lng",
     "loc_prior_depth_cm",
+    "tide_minus_elev_m",
+    "rain3h_x_tide",
+    "log_dist_water",
+    "wetness_rain_idx",
 ]
+
+
+def add_hydro_physics_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Add deterministic hydro-physical interaction features (available identically at train & inference)."""
+    out = df.copy()
+    out["tide_minus_elev_m"] = out["astronomical_tide_proxy_m"] - out["elevation_dem_m"]
+    out["rain3h_x_tide"] = out["rain_3h_max_mm"] * np.maximum(0.0, out["astronomical_tide_proxy_m"] - 1.10)
+    out["log_dist_water"] = np.log1p(np.maximum(0.0, out["dist_to_water_m"]))
+    sm_fill = out["soil_moisture_mean"].fillna(0.35)
+    out["wetness_rain_idx"] = sm_fill * (out["rain_3h_max_mm"] + 0.5 * out["rain_prev_1d_mm"])
+    return out
+
+
+def paired_bootstrap_mae_test(y_true, pred_baseline, pred_model, n_boot=5000, seed=42):
+    """Paired bootstrap hypothesis test for MAE reduction (positive delta = model beats baseline)."""
+    rng = np.random.default_rng(seed)
+    y_true = np.asarray(y_true, dtype=float)
+    diff = np.abs(y_true - np.asarray(pred_baseline, dtype=float)) - np.abs(y_true - np.asarray(pred_model, dtype=float))
+    n = len(y_true)
+    boots = np.empty(n_boot, dtype=float)
+    for b in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        boots[b] = float(np.mean(diff[idx]))
+    return {
+        "mean_mae_reduction_cm": round(float(np.mean(diff)), 2),
+        "ci95_cm": [round(float(np.percentile(boots, 2.5)), 2), round(float(np.percentile(boots, 97.5)), 2)],
+        "p_value_one_sided": round(float(np.mean(boots <= 0.0)), 4),
+        "statistically_significant_p005": bool(np.mean(boots <= 0.0) < 0.05),
+    }
 
 
 def compute_astronomical_tide_features(date_str: str):
@@ -264,13 +297,13 @@ def build_training_dataset():
     return df_all, df_pos
 
 
-def add_leakFree_fold_features(df_train: pd.DataFrame, df_val: pd.DataFrame):
+def add_leakFree_fold_features(df_train: pd.DataFrame, df_val: pd.DataFrame, m_loc: float = 2.0, m_dist: float = 4.0):
     """
-    Compute fold-specific location/district historical mean depth strictly on df_train
-    and map onto df_val (Zero Data Leakage per ml-best-practices).
+    Compute fold-specific hydro-physics interactions + Leave-One-Date-Out Bayesian Smoothed
+    Target Encoding strictly on df_train and map onto df_val (Zero Data Leakage).
     """
-    tr = df_train.copy()
-    va = df_val.copy()
+    tr = add_hydro_physics_features(df_train)
+    va = add_hydro_physics_features(df_val)
 
     # Impute soil moisture strictly from train median
     sm_med = tr["soil_moisture_mean"].median()
@@ -278,22 +311,37 @@ def add_leakFree_fold_features(df_train: pd.DataFrame, df_val: pd.DataFrame):
         sm_med = 0.35
     tr["soil_moisture_mean"] = tr["soil_moisture_mean"].fillna(sm_med)
     va["soil_moisture_mean"] = va["soil_moisture_mean"].fillna(sm_med)
+    tr["wetness_rain_idx"] = tr["soil_moisture_mean"] * (tr["rain_3h_max_mm"] + 0.5 * tr["rain_prev_1d_mm"])
+    va["wetness_rain_idx"] = va["soil_moisture_mean"] * (va["rain_3h_max_mm"] + 0.5 * va["rain_prev_1d_mm"])
 
-    # Compute location and district historical depth priors strictly on train positive observations
+    # Compute hierarchical Bayesian smoothed location/district depth priors strictly on train positive observations
     tr_pos = tr[tr["water_depth_cm"] > 0]
-    global_med = float(tr_pos["water_depth_cm"].median()) if len(tr_pos) > 0 else 30.0
+    global_med = float(tr_pos["water_depth_cm"].median()) if len(tr_pos) > 0 else 40.0
+    dist_stats = tr_pos.groupby("District_mentioned")["water_depth_cm"].agg(["sum", "count"]).to_dict("index")
+    loc_stats = tr_pos.groupby("Location_name")["water_depth_cm"].agg(["sum", "count"]).to_dict("index")
     loc_means = tr_pos.groupby("Location_name")["water_depth_cm"].mean().to_dict()
     dist_means = tr_pos.groupby("District_mentioned")["water_depth_cm"].mean().to_dict()
 
-    # For training rows, use leave-one-out or smoothed district mean to prevent overfitting
     def get_val_prior(row):
-        loc = row["Location_name"]
-        dist = row["District_mentioned"]
-        if loc in loc_means:
-            return 0.6 * loc_means[loc] + 0.4 * dist_means.get(dist, global_med)
-        return dist_means.get(dist, global_med)
+        ds = dist_stats.get(row["District_mentioned"])
+        d_prior = (ds["sum"] + m_dist * global_med) / (ds["count"] + m_dist) if ds else global_med
+        ls = loc_stats.get(row["Location_name"])
+        if ls:
+            return (ls["sum"] + m_loc * d_prior) / (ls["count"] + m_loc)
+        return d_prior
 
-    tr["loc_prior_depth_cm"] = [get_val_prior(r) for _, r in tr.iterrows()]
+    # For training rows, strictly exclude same-date observations (Leave-One-Date-Out) to prevent target-encoding overfitting
+    tr_priors = []
+    for _, row in tr.iterrows():
+        sub = tr_pos[tr_pos["date_iso"] != row["date_iso"]]
+        g_s = float(sub["water_depth_cm"].median()) if len(sub) > 0 else global_med
+        sub_d = sub[sub["District_mentioned"] == row["District_mentioned"]]["water_depth_cm"]
+        d_p = (float(sub_d.sum()) + m_dist * g_s) / (len(sub_d) + m_dist)
+        sub_l = sub[sub["Location_name"] == row["Location_name"]]["water_depth_cm"]
+        l_p = (float(sub_l.sum()) + m_loc * d_p) / (len(sub_l) + m_loc)
+        tr_priors.append(l_p)
+
+    tr["loc_prior_depth_cm"] = tr_priors
     va["loc_prior_depth_cm"] = [get_val_prior(r) for _, r in va.iterrows()]
     return tr, va, loc_means, dist_means, global_med, float(sm_med)
 
@@ -342,22 +390,24 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
         ridge.fit(X_tr_s, y_tr)
         oof_ridge[va_idx] = np.clip(ridge.predict(X_va_s), 5.0, 120.0)
 
-        # 4. Regularized LightGBM Regressor (L1 objective)
+        # 4. Regularized Log-Space LightGBM Regressor (L1 objective + OOF smoothed prior + hydro-physics)
         model_123 = lgb.LGBMRegressor(
             objective="regression_l1",
-            n_estimators=60,
-            learning_rate=0.05,
-            num_leaves=7,
-            min_child_samples=8,
+            n_estimators=100,
+            learning_rate=0.04,
+            num_leaves=8,
+            max_depth=4,
+            min_child_samples=5,
             subsample=0.8,
+            subsample_freq=1,
             colsample_bytree=0.8,
-            reg_alpha=2.0,
-            reg_lambda=5.0,
+            reg_alpha=1.0,
+            reg_lambda=2.0,
             random_state=42 + fold_idx,
             verbose=-1,
         )
-        model_123.fit(X_tr, y_tr)
-        oof_lgb_123[va_idx] = np.clip(model_123.predict(X_va), 5.0, 120.0)
+        model_123.fit(X_tr, np.log1p(y_tr))
+        oof_lgb_123[va_idx] = np.clip(np.expm1(model_123.predict(X_va)), 5.0, 150.0)
 
     y_123 = df_123["water_depth_cm"].values
     bench_123 = {}
@@ -372,7 +422,7 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
         ci_low, ci_high = bootstrap_ci(y_123, preds, mean_absolute_error)
         acc_20 = accuracy_score((y_123 > 20.0).astype(int), (preds > 20.0).astype(int))
         acc_30 = accuracy_score((y_123 >= 30.0).astype(int), (preds >= 30.0).astype(int))
-        bench_123[name] = {
+        entry = {
             "mae_cm": round(float(mae_cm), 2),
             "mae_m": round(float(mae_cm) / 100.0, 3),
             "rmse_cm": round(float(rmse_cm), 2),
@@ -381,83 +431,111 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
             "acc_gt_20cm_percent": round(float(acc_20) * 100.0, 1),
             "acc_ge_30cm_percent": round(float(acc_30) * 100.0, 1),
         }
+        if name == "lightgbm_enriched":
+            entry["paired_bootstrap_vs_median"] = paired_bootstrap_mae_test(y_123, oof_median, preds)
+            entry["paired_bootstrap_vs_ridge"] = paired_bootstrap_mae_test(y_123, oof_ridge, preds)
+            entry["paired_bootstrap_vs_hydrostatic"] = paired_bootstrap_mae_test(y_123, oof_hydro, preds)
+        bench_123[name] = entry
         print(
             f"  [{name:22s}] MAE = {mae_cm:.2f} cm ({mae_cm/100:.3f} m) "
             f"[95% CI: {ci_low:.2f}..{ci_high:.2f} cm] | RMSE = {rmse_cm:.2f} cm | "
             f"Acc(>20cm) = {acc_20*100:.1f}% | Acc(>=30cm) = {acc_30*100:.1f}%"
         )
+    pb_med = bench_123["lightgbm_enriched"]["paired_bootstrap_vs_median"]
+    print(f"  [Paired Bootstrap LGB vs Median (n=123)] dMAE = +{pb_med['mean_mae_reduction_cm']} cm {pb_med['ci95_cm']} | p = {pb_med['p_value_one_sided']}")
 
     # --------------------------------------------------------------------------
-    # B. Evaluate Two-Stage Risk Classifier & Quantile Regressor on Full Enriched Dataset (Positive + Real ERA5 Negative Days)
+    # B. Evaluate Two-Stage Risk Classifier (Balanced + Inner-OOF F1 Threshold) & Quantile Regressor on Full Enriched Dataset
     # --------------------------------------------------------------------------
     print(f"\n--- B. Full Dataset Benchmark ({len(df_all)} records: Flood Risk Classification & Quantile Regression) ---")
     oof_p_gt20_lgb = np.zeros(len(df_all))
     oof_p_ge30_lgb = np.zeros(len(df_all))
     oof_p_gt20_lr = np.zeros(len(df_all))
+    oof_p_ge30_lr = np.zeros(len(df_all))
+    oof_b_gt20_lgb = np.zeros(len(df_all), dtype=int)
+    oof_b_ge30_lgb = np.zeros(len(df_all), dtype=int)
+    oof_b_gt20_lr = np.zeros(len(df_all), dtype=int)
+    oof_b_ge30_lr = np.zeros(len(df_all), dtype=int)
+    fold_th_20, fold_th_30 = [], []
 
     for fold_idx, (tr_idx, va_idx) in enumerate(gkf.split(df_all, df_all["risk_gt_20cm"], groups=df_all["date_iso"])):
         tr_df, va_df, _, _, _, _ = add_leakFree_fold_features(df_all.iloc[tr_idx], df_all.iloc[va_idx])
         X_tr = tr_df[FEATURE_COLS].values
         X_va = va_df[FEATURE_COLS].values
+        g_tr = tr_df["date_iso"].values
 
-        # Logistic Regression Baseline for P(depth > 20cm)
+        inner_gkf = GroupKFold(n_splits=3)
         scaler = StandardScaler()
         X_tr_s = scaler.fit_transform(X_tr)
         X_va_s = scaler.transform(X_va)
-        lr = LogisticRegression(max_iter=500, C=1.0)
-        lr.fit(X_tr_s, tr_df["risk_gt_20cm"].values)
-        oof_p_gt20_lr[va_idx] = lr.predict_proba(X_va_s)[:, 1]
 
-        # LightGBM Risk Classifier for P(depth > 20cm)
-        clf_20 = lgb.LGBMClassifier(
-            n_estimators=100,
-            learning_rate=0.05,
-            num_leaves=15,
-            min_child_samples=15,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            random_state=42 + fold_idx,
-            verbose=-1,
-        )
-        clf_20.fit(X_tr, tr_df["risk_gt_20cm"].values)
-        oof_p_gt20_lgb[va_idx] = clf_20.predict_proba(X_va)[:, 1]
+        for col, arr_p_lr, arr_b_lr, arr_p_lgb, arr_b_lgb, th_list, seed_off in [
+            ("risk_gt_20cm", oof_p_gt20_lr, oof_b_gt20_lr, oof_p_gt20_lgb, oof_b_gt20_lgb, fold_th_20, 42),
+            ("risk_ge_30cm", oof_p_ge30_lr, oof_b_ge30_lr, oof_p_ge30_lgb, oof_b_ge30_lgb, fold_th_30, 142),
+        ]:
+            y_tr_c = tr_df[col].values
+            inner_p_lr = np.zeros(len(tr_df))
+            inner_p_lgb = np.zeros(len(tr_df))
+            for iti, ivi in inner_gkf.split(X_tr, y_tr_c, groups=g_tr):
+                sc_i = StandardScaler()
+                lri = LogisticRegression(max_iter=500, C=1.0, class_weight="balanced").fit(sc_i.fit_transform(X_tr[iti]), y_tr_c[iti])
+                inner_p_lr[ivi] = lri.predict_proba(sc_i.transform(X_tr[ivi]))[:, 1]
+                clfi = lgb.LGBMClassifier(
+                    n_estimators=120, learning_rate=0.04, num_leaves=11, max_depth=4,
+                    min_child_samples=12, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                    reg_alpha=1.0, reg_lambda=3.0, class_weight="balanced",
+                    random_state=seed_off + fold_idx, verbose=-1,
+                ).fit(X_tr[iti], y_tr_c[iti])
+                inner_p_lgb[ivi] = clfi.predict_proba(X_tr[ivi])[:, 1]
 
-        # LightGBM Risk Classifier for P(depth >= 30cm)
-        clf_30 = lgb.LGBMClassifier(
-            n_estimators=100,
-            learning_rate=0.05,
-            num_leaves=15,
-            min_child_samples=15,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            random_state=142 + fold_idx,
-            verbose=-1,
-        )
-        clf_30.fit(X_tr, tr_df["risk_ge_30cm"].values)
-        oof_p_ge30_lgb[va_idx] = clf_30.predict_proba(X_va)[:, 1]
+            best_th_lr = float(max(np.linspace(0.20, 0.80, 31), key=lambda t: f1_score(y_tr_c, (inner_p_lr >= t).astype(int), zero_division=0)))
+            best_th_lgb = float(max(np.linspace(0.20, 0.80, 31), key=lambda t: f1_score(y_tr_c, (inner_p_lgb >= t).astype(int), zero_division=0)))
+            th_list.append(best_th_lgb)
+
+            lr = LogisticRegression(max_iter=500, C=1.0, class_weight="balanced").fit(X_tr_s, y_tr_c)
+            p_va_lr = lr.predict_proba(X_va_s)[:, 1]
+            arr_p_lr[va_idx] = p_va_lr
+            arr_b_lr[va_idx] = (p_va_lr >= best_th_lr).astype(int)
+
+            clf = lgb.LGBMClassifier(
+                n_estimators=120, learning_rate=0.04, num_leaves=11, max_depth=4,
+                min_child_samples=12, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                reg_alpha=1.0, reg_lambda=3.0, class_weight="balanced",
+                random_state=seed_off + fold_idx, verbose=-1,
+            ).fit(X_tr, y_tr_c)
+            p_va_lgb = clf.predict_proba(X_va)[:, 1]
+            arr_p_lgb[va_idx] = p_va_lgb
+            arr_b_lgb[va_idx] = (p_va_lgb >= best_th_lgb).astype(int)
 
     y_gt20 = df_all["risk_gt_20cm"].values
     y_ge30 = df_all["risk_ge_30cm"].values
 
     auc_20 = roc_auc_score(y_gt20, oof_p_gt20_lgb)
     pr_20 = average_precision_score(y_gt20, oof_p_gt20_lgb)
-    f1_20 = f1_score(y_gt20, (oof_p_gt20_lgb >= 0.5).astype(int))
+    f1_20 = f1_score(y_gt20, oof_b_gt20_lgb)
     brier_20 = brier_score_loss(y_gt20, oof_p_gt20_lgb)
     auc_20_lr = roc_auc_score(y_gt20, oof_p_gt20_lr)
+    pr_20_lr = average_precision_score(y_gt20, oof_p_gt20_lr)
+    f1_20_lr = f1_score(y_gt20, oof_b_gt20_lr)
 
     auc_30 = roc_auc_score(y_ge30, oof_p_ge30_lgb)
     pr_30 = average_precision_score(y_ge30, oof_p_ge30_lgb)
-    f1_30 = f1_score(y_ge30, (oof_p_ge30_lgb >= 0.5).astype(int))
+    f1_30 = f1_score(y_ge30, oof_b_ge30_lgb)
     brier_30 = brier_score_loss(y_ge30, oof_p_ge30_lgb)
+    auc_30_lr = roc_auc_score(y_ge30, oof_p_ge30_lr)
+    pr_30_lr = average_precision_score(y_ge30, oof_p_ge30_lr)
+    f1_30_lr = f1_score(y_ge30, oof_b_ge30_lr)
 
-    print(f"  [Risk >20cm LGBM] ROC-AUC = {auc_20:.4f} (vs Logistic Baseline {auc_20_lr:.4f}) | PR-AUC = {pr_20:.4f} | F1 = {f1_20:.4f} | Brier = {brier_20:.4f}")
-    print(f"  [Risk >=30cm LGBM] ROC-AUC = {auc_30:.4f} | PR-AUC = {pr_30:.4f} | F1 = {f1_30:.4f} | Brier = {brier_30:.4f}")
+    print(f"  [Risk >20cm  LGBM vs LR] AUC={auc_20:.4f} (vs {auc_20_lr:.4f}) | PR-AUC={pr_20:.4f} (vs {pr_20_lr:.4f}) | F1={f1_20:.4f} (vs {f1_20_lr:.4f}) | Brier={brier_20:.4f}")
+    print(f"  [Risk >=30cm LGBM vs LR] AUC={auc_30:.4f} (vs {auc_30_lr:.4f}) | PR-AUC={pr_30:.4f} (vs {pr_30_lr:.4f}) | F1={f1_30:.4f} (vs {f1_30_lr:.4f}) | Brier={brier_30:.4f}")
 
-    # Evaluate Hurdle / Quantile Depth Regression on all rows with measured depth (123 IRD + 576 control = 699 rows)
+    # Evaluate Quantile Depth Regression on all rows with measured depth (123 IRD + 576 control = 699 rows) vs Baselines
     df_depth_all = df_all[df_all["has_measured_depth"] == 1].copy().reset_index(drop=True)
     oof_q10 = np.zeros(len(df_depth_all))
     oof_q50 = np.zeros(len(df_depth_all))
     oof_q90 = np.zeros(len(df_depth_all))
+    oof_699_med = np.zeros(len(df_depth_all))
+    oof_699_ridge = np.zeros(len(df_depth_all))
 
     for fold_idx, (tr_idx, va_idx) in enumerate(gkf.split(df_depth_all, df_depth_all["water_depth_cm"], groups=df_depth_all["date_iso"])):
         tr_df, va_df, _, _, _, _ = add_leakFree_fold_features(df_depth_all.iloc[tr_idx], df_depth_all.iloc[va_idx])
@@ -465,15 +543,21 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
         y_tr = tr_df["water_depth_cm"].values
         X_va = va_df[FEATURE_COLS].values
 
+        oof_699_med[va_idx] = float(np.median(y_tr))
+        sc6 = StandardScaler()
+        rg6 = Ridge(alpha=50.0).fit(sc6.fit_transform(X_tr), y_tr)
+        oof_699_ridge[va_idx] = np.clip(rg6.predict(sc6.transform(X_va)), 0.0, 150.0)
+
         for alpha, arr in [(0.10, oof_q10), (0.50, oof_q50), (0.90, oof_q90)]:
             q_model = lgb.LGBMRegressor(
                 objective="quantile",
                 alpha=alpha,
-                n_estimators=90,
+                n_estimators=100,
                 learning_rate=0.05,
                 num_leaves=11,
                 min_child_samples=10,
                 subsample=0.8,
+                subsample_freq=1,
                 colsample_bytree=0.8,
                 reg_alpha=1.0,
                 reg_lambda=3.0,
@@ -490,8 +574,14 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
     y_da = df_depth_all["water_depth_cm"].values
     mae_full = mean_absolute_error(y_da, oof_q50)
     rmse_full = math.sqrt(mean_squared_error(y_da, oof_q50))
+    mae_699_med = mean_absolute_error(y_da, oof_699_med)
+    rmse_699_med = math.sqrt(mean_squared_error(y_da, oof_699_med))
+    mae_699_ridge = mean_absolute_error(y_da, oof_699_ridge)
+    rmse_699_ridge = math.sqrt(mean_squared_error(y_da, oof_699_ridge))
+    pb_699_med = paired_bootstrap_mae_test(y_da, oof_699_med, oof_q50)
+    pb_699_ridge = paired_bootstrap_mae_test(y_da, oof_699_ridge, oof_q50)
     coverage_80 = float(np.mean((y_da >= oof_q10) & (y_da <= oof_q90))) * 100.0
-    print(f"  [Quantile LGBM (n={len(df_depth_all)})] MAE(q50) = {mae_full:.2f} cm | RMSE = {rmse_full:.2f} cm | [q10, q90] Coverage = {coverage_80:.1f}%")
+    print(f"  [Quantile LGBM (n={len(df_depth_all)})] MAE(q50)={mae_full:.2f}cm (vs Median {mae_699_med:.2f}cm p={pb_699_med['p_value_one_sided']}, Ridge {mae_699_ridge:.2f}cm p={pb_699_ridge['p_value_one_sided']}) | RMSE={rmse_full:.2f}cm | [q10,q90] Coverage={coverage_80:.1f}%")
 
     # --------------------------------------------------------------------------
     # C. Train Final Production Models on Full Dataset & Save Real Boosters
@@ -500,18 +590,20 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
     df_full_tr, _, loc_means, dist_means, global_med, sm_med = add_leakFree_fold_features(df_all, df_all)
     X_all = df_full_tr[FEATURE_COLS].values
 
-    # 1. Risk Classifiers
+    # 1. Risk Classifiers (class_weight='balanced')
     prod_clf_20 = lgb.LGBMClassifier(
-        n_estimators=100, learning_rate=0.05, num_leaves=15, min_child_samples=15,
-        subsample=0.8, colsample_bytree=0.8, random_state=42, verbose=-1
+        n_estimators=120, learning_rate=0.04, num_leaves=11, max_depth=4, min_child_samples=12,
+        subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_alpha=1.0, reg_lambda=3.0,
+        class_weight="balanced", random_state=42, verbose=-1
     )
     prod_clf_20.fit(X_all, df_full_tr["risk_gt_20cm"].values)
     p20_path = os.path.join(MODEL_DIR, "lightgbm_risk_20cm.txt")
     prod_clf_20.booster_.save_model(p20_path)
 
     prod_clf_30 = lgb.LGBMClassifier(
-        n_estimators=100, learning_rate=0.05, num_leaves=15, min_child_samples=15,
-        subsample=0.8, colsample_bytree=0.8, random_state=42, verbose=-1
+        n_estimators=120, learning_rate=0.04, num_leaves=11, max_depth=4, min_child_samples=12,
+        subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_alpha=1.0, reg_lambda=3.0,
+        class_weight="balanced", random_state=42, verbose=-1
     )
     prod_clf_30.fit(X_all, df_full_tr["risk_ge_30cm"].values)
     p30_path = os.path.join(MODEL_DIR, "lightgbm_risk_30cm.txt")
@@ -524,9 +616,9 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
 
     for alpha, fname in [(0.10, "lightgbm_q10.txt"), (0.50, "lightgbm_model.txt"), (0.90, "lightgbm_q90.txt")]:
         qm = lgb.LGBMRegressor(
-            objective="quantile", alpha=alpha, n_estimators=75, learning_rate=0.05,
-            num_leaves=7, min_child_samples=8, subsample=0.8, colsample_bytree=0.8,
-            reg_alpha=2.0, reg_lambda=5.0, random_state=42, verbose=-1
+            objective="quantile", alpha=alpha, n_estimators=90, learning_rate=0.04,
+            num_leaves=8, max_depth=4, min_child_samples=5, subsample=0.8, subsample_freq=1,
+            colsample_bytree=0.8, reg_alpha=1.0, reg_lambda=2.0, random_state=42, verbose=-1
         )
         qm.fit(X_123, y_123_all)
         out_p = os.path.join(MODEL_DIR, fname)
@@ -537,8 +629,8 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
     imp_clf = dict(zip(FEATURE_COLS, [int(x) for x in prod_clf_30.feature_importances_]))
 
     model_card = {
-        "model_id": "FEC_LIGHTGBM_REAL_IRD_ERA5_V3.0",
-        "model_type": "Two-Stage LightGBM (Risk Classifier P(>20cm)/P(>=30cm) + Quantile Regressor [q10, q50, q90])",
+        "model_id": "FEC_LIGHTGBM_REAL_IRD_ERA5_V3.1",
+        "model_type": "Two-Stage LightGBM (Balanced Risk Classifier P(>20cm)/P(>=30cm) + Hydro-Physics Quantile Regressor [q10, q50, q90])",
         "framework": f"LightGBM {lgb.__version__}",
         "trained_date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "data_sources": {
@@ -548,13 +640,15 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
             "hydrography": "IRD HCMC_water.gpkg (2,430 rivers & canals)",
             "tidal_feature": "Astronomical Synodic Lunar + Seasonal Saigon River Harmonic Proxy (not direct Phú An gauge)",
         },
-        "validation_protocol": "5-Fold GroupKFold by Event Date (Zero same-day data leakage across folds)",
+        "validation_protocol": "5-Fold GroupKFold by Event Date + Leave-One-Date-Out Bayesian Smoothed Target Encoding + Inner-OOF Threshold Tuning (Zero Data Leakage)",
         "fold_splits_123": fold_sizes_123,
         "feature_names": FEATURE_COLS,
         "feature_importances_risk30": imp_clf,
         "priors": {
             "global_median_depth_cm": round(global_med, 2),
             "soil_moisture_median": round(sm_med, 4),
+            "optimal_f1_threshold_gt20": round(float(np.mean(fold_th_20)), 3),
+            "optimal_f1_threshold_ge30": round(float(np.mean(fold_th_30)), 3),
             "district_mean_depth_cm": {str(k): round(float(v), 2) for k, v in dist_means.items() if pd.notna(k)},
         },
         "benchmark_123_measured_events": bench_123,
@@ -566,18 +660,29 @@ def evaluate_models(df_all: pd.DataFrame, df_pos: pd.DataFrame):
                 "roc_auc": round(float(auc_20), 4),
                 "logistic_baseline_roc_auc": round(float(auc_20_lr), 4),
                 "pr_auc": round(float(pr_20), 4),
+                "logistic_baseline_pr_auc": round(float(pr_20_lr), 4),
                 "f1_score": round(float(f1_20), 4),
+                "logistic_baseline_f1_score": round(float(f1_20_lr), 4),
                 "brier_score": round(float(brier_20), 4),
             },
             "risk_ge_30cm": {
                 "roc_auc": round(float(auc_30), 4),
+                "logistic_baseline_roc_auc": round(float(auc_30_lr), 4),
                 "pr_auc": round(float(pr_30), 4),
+                "logistic_baseline_pr_auc": round(float(pr_30_lr), 4),
                 "f1_score": round(float(f1_30), 4),
+                "logistic_baseline_f1_score": round(float(f1_30_lr), 4),
                 "brier_score": round(float(brier_30), 4),
             },
             "quantile_regression_all_699": {
                 "mae_q50_cm": round(float(mae_full), 2),
                 "rmse_q50_cm": round(float(rmse_full), 2),
+                "median_baseline_mae_cm": round(float(mae_699_med), 2),
+                "median_baseline_rmse_cm": round(float(rmse_699_med), 2),
+                "ridge_baseline_mae_cm": round(float(mae_699_ridge), 2),
+                "ridge_baseline_rmse_cm": round(float(rmse_699_ridge), 2),
+                "paired_bootstrap_vs_median": pb_699_med,
+                "paired_bootstrap_vs_ridge": pb_699_ridge,
                 "interval_80_coverage_percent": round(coverage_80, 1),
             },
         },

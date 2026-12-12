@@ -41,6 +41,7 @@ from app.schemas.ai import (
 from app.services.ai_compiler.llm_compiler import (
     FALLBACK_GEMINI_MODEL,
     GeminiLLMCompiler,
+    redact_secret_text,
 )
 from app.services.ai_compiler.semantic_compiler_service import SemanticCompilerService
 from app.services.governance_service import GovernanceService
@@ -479,8 +480,13 @@ class CopilotChatService:
             for model_name in candidate_models:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
                 try:
-                    with httpx.Client(timeout=15.0, headers={"Connection": "close"}) as client:
-                        resp = client.post(url, params={"key": api_key}, json=payload)
+                    req_headers = {
+                        "Connection": "close",
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                    }
+                    with httpx.Client(timeout=15.0, headers=req_headers) as client:
+                        resp = client.post(url, json=payload)
                         resp.raise_for_status()
                         data = resp.json()
                         candidates = data.get("candidates", [])
@@ -489,7 +495,8 @@ class CopilotChatService:
                             if txt:
                                 return txt, "[LLM_GROUNDED_QA]"
                 except Exception as exc:
-                    logger.warning(f"Gemini Copilot QA ({model_name}) failed: {exc}")
+                    safe_exc = redact_secret_text(exc, api_key)
+                    logger.warning(f"Gemini Copilot QA ({model_name}) failed: {safe_exc}")
 
         return self._answer_qa_local_deterministic(message, snapshot), "[LOCAL_DB_QA]"
 

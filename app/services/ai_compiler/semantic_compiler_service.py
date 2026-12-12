@@ -417,15 +417,27 @@ class SemanticCompilerService:
         if data.mitigation_budget_cap_vnd is not None and data.mitigation_budget_cap_vnd > 500_000_000:
             data.guardrail_warnings.append("Ngân sách phòng hộ vượt ngưỡng 500 triệu VNĐ, cần phê duyệt ban giám đốc.")
 
-        # 2. Wading depth safety bounds
+        # 2. Wading depth & physical hydrology safety bounds
         if data.max_allowable_wading_depth_cm is not None:
             if data.max_allowable_wading_depth_cm <= 0:
                 data.guardrails_passed = False
                 data.guardrail_warnings.append("Độ sâu lội nước cho phép phải lớn hơn 0 cm.")
             elif data.max_allowable_wading_depth_cm > 80.0:
+                data.guardrails_passed = False
                 data.guardrail_warnings.append(
-                    f"Cảnh báo an toàn: Mực nước cho phép {data.max_allowable_wading_depth_cm}cm vượt quá giới hạn lội nước của đa số phương tiện tải nhẹ."
+                    f"Từ chối an toàn: Mực nước cho phép {data.max_allowable_wading_depth_cm}cm vượt quá giới hạn lội nước thủy kích nghiêm trọng (>80cm)."
                 )
+
+        if data.rainfall_override_mm is not None and (data.rainfall_override_mm < 0 or data.rainfall_override_mm > 500.0):
+            data.guardrails_passed = False
+            data.guardrail_warnings.append(
+                f"Từ chối tham số phi vật lý: Lượng mưa giả lập {data.rainfall_override_mm}mm nằm ngoài biên hợp lệ [0, 500] mm."
+            )
+        if data.tide_override_m is not None and (data.tide_override_m < 0 or data.tide_override_m > 3.5):
+            data.guardrails_passed = False
+            data.guardrail_warnings.append(
+                f"Từ chối tham số phi vật lý: Mực triều giả lập {data.tide_override_m}m nằm ngoài biên hợp lệ [0, 3.5] m."
+            )
 
         # 3. Role-based check
         if data.intent == DirectiveIntent.TRIGGER_EMERGENCY_HOLD and role in ("ROLE_VIEWER", "ROLE_AUDITOR"):

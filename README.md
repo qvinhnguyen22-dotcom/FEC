@@ -14,7 +14,7 @@
 [![LightGBM](https://img.shields.io/badge/LightGBM-4.7%20Flood%20AI-059669?style=for-the-badge)](https://lightgbm.readthedocs.io/)
 [![4-Portal SSE](https://img.shields.io/badge/4--Portal%20Sync-SSE%20%3C%2050ms-1D4ED8?style=for-the-badge)](#-2-kiến-trúc-4-cổng-hợp-nhất--bảo-mật-dữ-liệu-2-cấp)
 [![API](https://img.shields.io/badge/OpenAPI-107%20Endpoints-6366F1?style=for-the-badge)](#-9-hướng-dẫn-cài-đặt--demo-4-cổng-trong-3-phút)
-[![Tests](https://img.shields.io/badge/Pytest-157%2F157%20PASSED-16A34A?style=for-the-badge)](#-7-kiến-trúc-kỹ-thuật-kiểm-thử-tự-động--chuẩn-minh-bạch-khoa-học)
+[![Tests](https://img.shields.io/badge/Pytest-165%2F165%20PASSED-16A34A?style=for-the-badge)](#-7-kiến-trúc-kỹ-thuật-kiểm-thử-tự-động--chuẩn-minh-bạch-khoa-học)
 [![Competition](https://img.shields.io/badge/AI%20in%20Economics-2026%20Round%202-EA580C?style=for-the-badge)](https://github.com/qvinhnguyen22-dotcom/FEC)
 [![License](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge)](LICENSE)
 
@@ -285,10 +285,16 @@ Qua kiểm toán trực tiếp trên sổ cái thật (`vip_subscription_subsidy
 | **F08** | Điều Phối Cứu Nạn & Tường Lửa `+100.000` | OR-Tools MILP Triage, OSM Routing, Chat 2 chiều | `app/services/rescue/sos_rescue_service.py` |
 | **F09** | Đồng Bộ 4 Cổng & Quản Lý Trạm `/rescue` | In-Memory SSE Event Bus (`<50ms`), 4-Layer GIS Feed | `app/services/realtime_event_bus.py`, `app/api/v1/rescue_resources.py` |
 
-### 7.2. Kết Quả Kiểm Thử Tự Động & Chuẩn Phân Loại Nguồn Dữ Liệu
-- **Bộ kiểm thử cốt lõi FEC 3.0 (`tests/test_four_portal_sync.py`, `test_sos_rescue.py`, `test_fec3_business_platform.py`, `test_auth.py`):** **`27 / 27` PASSED (100%)**.
-- **Toàn bộ bộ kiểm thử hồi quy toàn dự án (`pytest tests/ -q`):** **`157 / 157` PASSED (`100%`)** — bao gồm bảo mật giao diện (`0` mật khẩu plaintext), RBAC JWT, tối ưu OR-Tools, LightGBM và đồng bộ SSE 4 cổng.
-- **Toàn vẹn tĩnh:** `0` lỗi cú pháp Python (`compileall`), `0` lỗi cú pháp JS trên cả 6 giao diện (`node --check`), **`76 / 76`** lệnh gọi API từ Frontend khớp `100%` với `107` OpenAPI endpoints.
+### 7.2. Kết Quả Kiểm Thử Tự Động, Bảo Mật, ML & LLM Benchmark (Bản Chung Kết)
+- **Toàn bộ bộ kiểm thử hồi quy toàn dự án (`pytest tests/ -q`):** **`165 / 165` PASSED (`100%`)** — bao gồm **6 bài kiểm thử bảo mật tấn công** (`tests/test_security_hardening.py`: Fail-Closed Auth 21+ route B2B/Marketplace, không hardcoded JWT secret, khóa Auth Data Center & SSE, chặn lộ `/uploads` gốc, truyền `GEMINI_API_KEY` qua header `x-goog-api-key` + redaction log, chống Stored XSS bằng `html.escape` + CSP header) và **bộ kiểm chứng ML/LLM Benchmark** (`tests/test_bgk_ml_and_llm_benchmarks.py`).
+- **Benchmark LightGBM v3.1 (`ml_registry/models/lightgbm_v2_1.json` — 21 đặc trưng thủy văn, 5-Fold GroupKFold theo ngày, Leave-One-Date-Out Bayesian Encoding):**
+  - *123 sự kiện ngập đo thực:* **`MAE = 19,32 cm`** (giảm **`-4,24 cm`** so với Median `23,56 cm`, **Paired Bootstrap `p < 0,0001`**; vượt xa Ridge `28,21 cm` & Hydrostatic `55,45 cm`).
+  - *723 mẫu đo thực + đối chứng khô:* **`MAE(q50) = 6,41 cm`** vs Median `8,56 cm` (`p < 0,0001`) & Ridge `11,87 cm` (`p < 0,0001`).
+  - *Phân loại rủi ro (`n = 962`, Inner-OOF F1 Thresholding):* `>20cm` đạt **`ROC-AUC = 0,8561`** / **`F1 = 0,5080`** (vs Logistic `0,7804` / `0,4105`); `>=30cm` đạt **`ROC-AUC = 0,8831`** / **`F1 = 0,5369`** (vs Logistic `0,7858` / `0,3971`).
+- **Benchmark Tầng Gemini LLM (`ml_registry/benchmarks/gemini_llm_benchmark.json` — 24 kịch bản tiếng Việt / 5 nhóm):**
+  - **Tier 1 Gemini LLM (`gemini-flash-lite-latest`):** **`100,0%` Exact Match (`24/24`)** — `100%` Intent, `100%` Entity Grounding, `100%` Param Extraction, `100%` Guardrail/Anti-Hallucination, `100%` JSON Schema Validity (`P50 = 1,95s`, `P95 = 2,17s`).
+  - **Tier 2 Regex Fallback:** `58,3%` (`14/24`) → **Gemini LLM vượt trội `+41,7%`** trên khẩu lệnh tiếng Việt phức tạp & phủ định hỗn hợp.
+- **Toàn vẹn tĩnh:** `0` lỗi cú pháp Python (`compileall`), `0` lỗi cú pháp JS trên cả 6 giao diện (`node --check`).
 - **Minh bạch học thuật (`MEASURED / SIMULATED / ROADMAP`):** Mọi kết quả định lượng trên 10 doanh nghiệp mẫu (`+7,89 tỷ NEB`, `ROI 139,0x`, `6/10 DN chi phí ròng âm`) và benchmark Quận 7 (`-81,5% TEEL`) là **kết quả mô phỏng trên kịch bản thủy văn hiệu chuẩn (`SIMULATED`)** chạy trực tiếp qua bộ giải thực (`MEASURED` latency `< 2s`), trong khi `B2B2I`, `B2G` và 4 Van khóa tài chính được gắn nhãn rõ ràng là **lộ trình thương mại hóa (`ROADMAP — FEC 4.0`)**.
 
 ---

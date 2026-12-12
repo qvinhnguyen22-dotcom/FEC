@@ -8,6 +8,7 @@ Two-Level Economic Audit Report Builder (FEC 3.0):
 """
 
 from datetime import datetime, timezone
+import html
 from typing import Any, Dict, List
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +16,11 @@ from sqlalchemy.orm import Session
 from app.models.schema import EnterpriseTenant
 from app.services.business.enterprise_portal_service import EnterprisePortalService
 from app.services.business.rescue_pricing_engine import RescuePricingEngine
+
+
+def _esc(val: Any) -> str:
+    """Strictly HTML-escape all dynamic text to prevent Stored XSS in audit reports."""
+    return html.escape(str(val if val is not None else ""), quote=True)
 
 
 def _fmt_vnd(val: Any) -> str:
@@ -45,24 +51,24 @@ class EconomicReportBuilder:
 
         fac_rows = "".join(
             f"""<tr>
-              <td><strong>{f['name']}</strong></td>
-              <td>{f['facility_type']}</td>
+              <td><strong>{_esc(f['name'])}</strong></td>
+              <td>{_esc(f['facility_type'])}</td>
               <td class="num">{_fmt_vnd(f['inventory_value_vnd'])}</td>
               <td class="num">{_fmt_vnd(f['hourly_downtime_loss_vnd'])}/h</td>
-              <td class="num">{f['mobile_pumps_capacity']} bơm</td>
-              <td class="num">{f['predicted_water_depth_cm']} cm</td>
+              <td class="num">{_esc(f['mobile_pumps_capacity'])} bơm</td>
+              <td class="num">{_esc(f['predicted_water_depth_cm'])} cm</td>
             </tr>"""
             for f in ws["facilities"]
         )
 
         route_rows = "".join(
             f"""<tr>
-              <td class="mono">{(r.get('plate_no_hash') or '')[:10].upper()}</td>
-              <td>{r.get('vehicle_type')} ({r.get('max_wading_depth_cm')}cm)</td>
-              <td><strong>{r.get('strategy')}</strong></td>
-              <td class="mono">{r.get('planned_departure_clock')}</td>
+              <td class="mono">{_esc((r.get('plate_no_hash') or '')[:10].upper())}</td>
+              <td>{_esc(r.get('vehicle_type'))} ({_esc(r.get('max_wading_depth_cm'))}cm)</td>
+              <td><strong>{_esc(r.get('strategy'))}</strong></td>
+              <td class="mono">{_esc(r.get('planned_departure_clock'))}</td>
               <td class="num">{len(r.get('orders_serviced') or [])} đơn</td>
-              <td class="num">{r.get('total_distance_km')} km</td>
+              <td class="num">{_esc(r.get('total_distance_km'))} km</td>
               <td class="num">{_fmt_vnd(r.get('detour_fuel_cost_vnd'))}</td>
             </tr>"""
             for r in (rt.get("routes") or [])
@@ -70,21 +76,28 @@ class EconomicReportBuilder:
 
         pump_rows = "".join(
             f"""<tr>
-              <td><strong>{a.get('facility_name')}</strong></td>
-              <td class="num">{a.get('water_depth_cm')} cm → {a.get('residual_water_depth_cm')} cm</td>
-              <td class="num">{a.get('pumps_allocated')} bơm • {a.get('workers_allocated')} người</td>
+              <td><strong>{_esc(a.get('facility_name'))}</strong></td>
+              <td class="num">{_esc(a.get('water_depth_cm'))} cm → {_esc(a.get('residual_water_depth_cm'))} cm</td>
+              <td class="num">{_esc(a.get('pumps_allocated'))} bơm • {_esc(a.get('workers_allocated'))} người</td>
               <td class="num">{_fmt_vnd(a.get('total_mitigation_cost_vnd'))}</td>
               <td class="num pos">+{_fmt_vnd(a.get('avoided_inventory_loss_vnd'))}</td>
-              <td class="num">{a.get('benefit_cost_ratio')}x</td>
+              <td class="num">{_esc(a.get('benefit_cost_ratio'))}x</td>
             </tr>"""
             for a in (rs.get("allocations") or [])
         ) or '<tr><td colspan="6" style="text-align:center;color:#64748b">Không yêu cầu bơm khẩn cấp hoặc đang ở gói cơ bản.</td></tr>'
+
+        safe_company = _esc(t['company_name'])
+        safe_tenant_id = _esc(t['id'])
+        safe_tenant_code = _esc(t['tenant_code'])
+        safe_tax_code = _esc(t['tax_code'])
+        safe_tier_label = _esc(spec['short_label'])
+        safe_roi = _esc(eco['roi_multiplier'])
 
         return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <title>Báo Cáo Kinh Tế Vi Mô — {t['company_name']}</title>
+  <title>Báo Cáo Kinh Tế Vi Mô — {safe_company}</title>
   <style>
     body {{ font-family: 'Segoe UI', Inter, Arial, sans-serif; color: #0f172a; background: #f8fafc; margin: 0; padding: 28px; }}
     .sheet {{ max-width: 1020px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 32px; box-shadow: 0 8px 24px rgba(15,23,42,0.06); }}
@@ -111,14 +124,14 @@ class EconomicReportBuilder:
 <body>
   <div class="sheet">
     <div class="print-bar">
-      <a class="btn" style="background:#0284c7" href="/api/v1/enterprise/tenants/{t['id']}/report?format=csv">⬇ Tải Tệp CSV Đơn Vị</a>
+      <a class="btn" style="background:#0284c7" href="/api/v1/enterprise/tenants/{safe_tenant_id}/report?format=csv">⬇ Tải Tệp CSV Đơn Vị</a>
       <button class="btn" onclick="window.print()">🖨️ In / Lưu PDF Kiểm Toán</button>
     </div>
     <div class="hdr">
       <div>
         <span class="tag">BÁO CÁO KINH TẾ VI MÔ ĐỘC LẬP • CHỈ RIÊNG DỮ LIỆU ĐƠN VỊ</span>
-        <h1>{t['company_name']}</h1>
-        <div style="font-size:12.5px;color:#475569">Mã định danh: <strong>{t['tenant_code']}</strong> • MST: <strong>{t['tax_code']}</strong> • Gói: <strong>{spec['short_label']}</strong></div>
+        <h1>{safe_company}</h1>
+        <div style="font-size:12.5px;color:#475569">Mã định danh: <strong>{safe_tenant_code}</strong> • MST: <strong>{safe_tax_code}</strong> • Gói: <strong>{safe_tier_label}</strong></div>
       </div>
       <div style="text-align:right;font-size:12px;color:#475569">
         <div><strong>FLOOD ECONOMIC COMMANDER 3.0</strong></div>
@@ -146,15 +159,15 @@ class EconomicReportBuilder:
       </div>
     </div>
 
-    <h2>1. Hạch Toán Kinh Tế Vi Mô &amp; Hiệu Quả Gói Thuê Bao ({spec['short_label']})</h2>
+    <h2>1. Hạch Toán Kinh Tế Vi Mô &amp; Hiệu Quả Gói Thuê Bao ({safe_tier_label})</h2>
     <table>
       <tr><th>Chỉ tiêu Tài chính Kiểm toán</th><th class="num">Giá trị (VNĐ)</th><th>Ghi chú Hạch toán</th></tr>
       <tr><td>Rủi ro thủy kích đội xe (nếu không điều phối né ngập)</td><td class="num neg">{_fmt_vnd(eco['baseline_stall_cost_vnd'])}</td><td>Định mức đại tu 35.000.000đ/xe</td></tr>
       <tr><td>Phạt trễ hạn hợp đồng SLA (thụ động)</td><td class="num neg">{_fmt_vnd(eco['baseline_sla_cost_vnd'])}</td><td>Theo cam kết giao hàng của đơn vị</td></tr>
       <tr><td>Rủi ro hư hại tồn kho &amp; dừng chuyền nhà máy (thụ động)</td><td class="num neg">{_fmt_vnd(eco['baseline_inventory_loss_vnd'])}</td><td>Đường cong hư hại Depth-Damage</td></tr>
-      <tr><td><strong>Tổng Thiệt Hại Tránh Được (Gross Avoided Loss)</strong></td><td class="num pos"><strong>+{_fmt_vnd(eco['gross_avoided_loss_vnd'])}</strong></td><td>Tỷ lệ giảm thiểu: {eco['gross_savings_rate_pct']}%</td></tr>
+      <tr><td><strong>Tổng Thiệt Hại Tránh Được (Gross Avoided Loss)</strong></td><td class="num pos"><strong>+{_fmt_vnd(eco['gross_avoided_loss_vnd'])}</strong></td><td>Tỷ lệ giảm thiểu: {_esc(eco['gross_savings_rate_pct'])}%</td></tr>
       <tr><td>Chi phí can thiệp bơm &amp; nhân lực phòng hộ</td><td class="num">{_fmt_vnd(eco['mitigation_cost_vnd'])}</td><td>Tối ưu bằng SCIP MILP</td></tr>
-      <tr><td><strong>Lợi Ích Kinh Tế Ròng (Net Economic Benefit - NEB)</strong></td><td class="num pos"><strong>+{_fmt_vnd(eco['net_economic_benefit_vnd'])}</strong></td><td>Hệ số hoàn vốn ROI: <strong>{eco['roi_multiplier']}</strong></td></tr>
+      <tr><td><strong>Lợi Ích Kinh Tế Ròng (Net Economic Benefit - NEB)</strong></td><td class="num pos"><strong>+{_fmt_vnd(eco['net_economic_benefit_vnd'])}</strong></td><td>Hệ số hoàn vốn ROI: <strong>{safe_roi}</strong></td></tr>
       <tr><td>Doanh thu cho thuê chéo máy bơm Mutual-Aid lũy kế</td><td class="num pos">+{_fmt_vnd(t['mutual_aid_earned_vnd'])}</td><td>Hưởng 88%–92% phí ca ứng cứu</td></tr>
     </table>
 
@@ -236,24 +249,24 @@ class EconomicReportBuilder:
 
             ent_rows_html.append(
                 f"""<tr>
-                  <td><strong>{t.company_name}</strong><br/><span style="font-size:10.5px;color:#64748b">{t.tenant_code} • {t.business_type}</span></td>
-                  <td><strong>{ws['tier_spec']['short_label']}</strong></td>
+                  <td><strong>{_esc(t.company_name)}</strong><br/><span style="font-size:10.5px;color:#64748b">{_esc(t.tenant_code)} • {_esc(t.business_type)}</span></td>
+                  <td><strong>{_esc(ws['tier_spec']['short_label'])}</strong></td>
                   <td class="num">{fcnt} cơ sở • {vcnt} xe</td>
                   <td class="num">{_fmt_vnd(inv_v)}</td>
                   <td class="num neg">{_fmt_vnd(eco['baseline_teel_vnd'])}</td>
                   <td class="num">{_fmt_vnd(eco['optimized_teel_vnd'])}</td>
                   <td class="num pos">+{_fmt_vnd(eco['net_economic_benefit_vnd'])}</td>
-                  <td class="num"><strong>{eco['roi_multiplier']}</strong></td>
+                  <td class="num"><strong>{_esc(eco['roi_multiplier'])}</strong></td>
                 </tr>"""
             )
 
         tx_rows = "".join(
             f"""<tr>
-              <td class="mono">{tx['incident_code']}</td>
-              <td>{tx['requester_name']} ({tx['requester_tier']})</td>
-              <td>{tx['station_name']}</td>
+              <td class="mono">{_esc(tx['incident_code'])}</td>
+              <td>{_esc(tx['requester_name'])} ({_esc(tx['requester_tier'])})</td>
+              <td>{_esc(tx['station_name'])}</td>
               <td class="num">{_fmt_vnd(tx['gross_reference_fare_vnd'])}</td>
-              <td class="num">{tx['platform_take_rate_pct']}%</td>
+              <td class="num">{_esc(tx['platform_take_rate_pct'])}%</td>
               <td class="num pos">+{_fmt_vnd(tx['platform_commission_vnd'])}</td>
               <td class="num">{_fmt_vnd(tx['rescuer_payout_vnd'])}</td>
             </tr>"""

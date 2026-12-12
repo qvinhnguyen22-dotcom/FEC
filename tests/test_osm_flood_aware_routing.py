@@ -227,8 +227,9 @@ def test_vrptw_uses_flood_aware_road_graph_and_persists_exact_polyline(client: T
     assert isinstance(plan_api["route_geometry"], list) and len(plan_api["route_geometry"]) >= 6
 
 
-def test_osm_degree2_chain_contraction_preserves_cycles_and_sync_endpoint_offline(client: TestClient, db_session):
+def test_osm_degree2_chain_contraction_preserves_cycles_and_sync_endpoint_offline(auth_client: TestClient, db_session):
     """Degree-2 contraction merges linear chains along same street while keeping parallel bypass loops intact."""
+    client = auth_client
     edges = [
         {"from_node": "A", "to_node": "B1", "coords": [[106.70, 10.70], [106.71, 10.70]], "distance_km": 0.4, "name": "Nguyễn Văn Linh", "speed_kmh": 50},
         {"from_node": "B1", "to_node": "B2", "coords": [[106.71, 10.70], [106.72, 10.70]], "distance_km": 0.4, "name": "Nguyễn Văn Linh", "speed_kmh": 50},

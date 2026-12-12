@@ -152,15 +152,31 @@ def create_application() -> FastAPI:
     # Include API Routers
     app.include_router(api_v1_router, prefix=settings.API_V1_STR)
 
-    # Mount Static & Uploaded Media Directories
+    # Mount Static Assets only (NEVER expose raw UPLOAD_DIR containing sensitive enterprise Excel files)
     from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import FileResponse
+    from fastapi import HTTPException
     static_dir = os.path.join(os.path.dirname(__file__), "static")
     if os.path.exists(static_dir):
         app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
-    sos_upload_dir = os.path.join(settings.UPLOAD_DIR, "sos")
+    sos_upload_dir = os.path.realpath(os.path.join(settings.UPLOAD_DIR, "sos"))
     os.makedirs(sos_upload_dir, exist_ok=True)
-    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+    allowed_sos_image_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+
+    @app.get("/uploads/sos/{filename}", include_in_schema=False)
+    def serve_sos_incident_photo(filename: str):
+        """Serve ONLY validated SOS scene photos (blocks path traversal and enterprise Excel uploads)."""
+        safe_name = os.path.basename(filename)
+        if not safe_name or safe_name != filename or ".." in filename:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tệp ảnh sự cố.")
+        _, ext = os.path.splitext(safe_name.lower())
+        if ext not in allowed_sos_image_exts:
+            raise HTTPException(status_code=404, detail="Định dạng tệp không được phép truy cập công khai.")
+        full_path = os.path.realpath(os.path.join(sos_upload_dir, safe_name))
+        if not full_path.startswith(sos_upload_dir + os.sep) or not os.path.isfile(full_path):
+            raise HTTPException(status_code=404, detail="Không tìm thấy tệp ảnh sự cố.")
+        return FileResponse(full_path, headers={"X-Content-Type-Options": "nosniff"})
 
     return app
 

@@ -15,6 +15,12 @@ SAMPLE_CSV_PATH = "C:/FEC_PROJECT/sample_data/sample_facilities.csv"
 INVALID_CSV_PATH = "C:/FEC_PROJECT/sample_data/invalid_sample_fleet.csv"
 
 
+@pytest.fixture(autouse=True)
+def _authenticate_datacenter_tests(auth_client):
+    return auth_client
+
+
+
 def test_target_schemas_endpoint(client):
     """Verify standard 7-sheet schemas definition endpoint."""
     resp = client.get("/api/v1/data/schemas/targets")

@@ -161,7 +161,8 @@ def test_rescue_partner_portal_separation_and_map_search_apis(client: TestClient
 def test_grab_three_party_proxy_sos_rescue_partner_dispatch_and_chat(client: TestClient, auth_headers):
     """End-to-end 3-party Grab flow: Proxy booking on /sos -> Rescue Partner login & dispatch -> Live route + 1-on-1 chat -> Resolve."""
     # Trigger ecosystem seeding so cuuho.namsg@fec-rescue.vn demo Rescue Partner exists
-    seed_res = client.get("/api/v1/marketplace/messages", params={"limit": 1})
+    admin_hdrs = auth_headers("admin", "Admin@2026")
+    seed_res = client.get("/api/v1/marketplace/messages", params={"limit": 1}, headers=admin_hdrs)
     assert seed_res.status_code == 200
 
     presets = client.get("/api/v1/sos/presets").json()["presets"]
