@@ -156,9 +156,17 @@ async def submit_sos_report(
     }
 
 
+def _strip_vn_accents(text: str) -> str:
+    """Normalize Vietnamese text by removing diacritics for accent-insensitive landmark matching."""
+    import unicodedata
+
+    nfd = unicodedata.normalize("NFD", (text or "").replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn").lower()
+
+
 @router.get(
     "/geocode",
-    summary="Tìm kiếm địa chỉ / địa điểm cứu hộ tại Việt Nam (OpenStreetMap Nominatim + Mốc nội bộ FEC)",
+    summary="Tìm kiếm địa chỉ / địa điểm cứu hộ tại Việt Nam (Mốc FEC không dấu + Photon OSM + Nominatim)",
 )
 def geocode_sos_location(
     q: str = Query(..., min_length=2, max_length=200),
@@ -170,77 +178,122 @@ def geocode_sos_location(
     from app.models.schema import EmergencyStation, Facility
 
     query = q.strip()
+    q_low = query.lower()
+    q_norm = _strip_vn_accents(query)
     results = []
     seen = set()
 
-    # 1. Fast local DB landmarks (instant 2ms even offline)
-    q_low = query.lower()
-    for fac in db.scalars(select(Facility)).all():
-        if q_low in (fac.name or "").lower():
-            key = (round(float(fac.lat), 4), round(float(fac.lng), 4))
-            if key not in seen:
-                seen.add(key)
-                results.append(
-                    {
-                        "label": fac.name,
-                        "sublabel": f"Cơ sở / KCN FEC • ({fac.lat:.4f}, {fac.lng:.4f})",
-                        "lat": float(fac.lat),
-                        "lng": float(fac.lng),
-                        "source": "FEC_LANDMARK",
-                    }
-                )
-    for st in db.scalars(select(EmergencyStation)).all():
-        if q_low in (st.name or "").lower():
-            key = (round(float(st.lat), 4), round(float(st.lng), 4))
-            if key not in seen:
-                seen.add(key)
-                results.append(
-                    {
-                        "label": st.name,
-                        "sublabel": f"Trạm Cứu Hộ • ({st.lat:.4f}, {st.lng:.4f})",
-                        "lat": float(st.lat),
-                        "lng": float(st.lng),
-                        "source": "FEC_STATION",
-                    }
-                )
+    def _add_candidate(lat_v: float, lng_v: float, label: str, sublabel: str, source: str) -> None:
+        key = (round(lat_v, 4), round(lng_v, 4))
+        if key in seen:
+            return
+        seen.add(key)
+        results.append(
+            {
+                "label": label,
+                "sublabel": sublabel,
+                "lat": float(lat_v),
+                "lng": float(lng_v),
+                "source": source,
+            }
+        )
 
-    # 2. Live OpenStreetMap Nominatim Vietnam Geocoding (Google Maps-style street/address search)
-    try:
-        with httpx.Client(timeout=4.5, headers={"User-Agent": "FEC-Flood-Economic-Commander/3.0 (rescue@fec.vn)"}) as client:
-            resp = client.get(
-                "https://nominatim.openstreetmap.org/search",
-                params={
-                    "q": query,
-                    "format": "json",
-                    "addressdetails": 1,
-                    "countrycodes": "vn",
-                    "accept-language": "vi",
-                    "limit": limit,
-                },
+    # 1. Fast local DB landmarks with accent-insensitive matching (instant offline)
+    for fac in db.scalars(select(Facility)).all():
+        fname = fac.name or ""
+        if q_low in fname.lower() or (q_norm and q_norm in _strip_vn_accents(fname)):
+            _add_candidate(
+                float(fac.lat),
+                float(fac.lng),
+                fname,
+                f"Cơ sở / KCN FEC • ({fac.lat:.4f}, {fac.lng:.4f})",
+                "FEC_LANDMARK",
             )
-            if resp.status_code == 200:
-                for item in resp.json():
-                    lat_v = float(item["lat"])
-                    lng_v = float(item["lon"])
-                    key = (round(lat_v, 4), round(lng_v, 4))
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    disp = str(item.get("display_name") or query)
-                    parts = [p.strip() for p in disp.split(",") if p.strip()]
-                    short_title = ", ".join(parts[:2]) if len(parts) >= 2 else disp
-                    sub = ", ".join(parts[2:5]) if len(parts) > 2 else "Việt Nam"
-                    results.append(
-                        {
-                            "label": short_title,
-                            "sublabel": sub,
-                            "lat": lat_v,
-                            "lng": lng_v,
-                            "source": "OSM_NOMINATIM",
-                        }
-                    )
-    except Exception:
-        pass
+    for st in db.scalars(select(EmergencyStation)).all():
+        sname = st.name or ""
+        if q_low in sname.lower() or (q_norm and q_norm in _strip_vn_accents(sname)):
+            _add_candidate(
+                float(st.lat),
+                float(st.lng),
+                sname,
+                f"Trạm Cứu Hộ • ({st.lat:.4f}, {st.lng:.4f})",
+                "FEC_STATION",
+            )
+
+    headers = {"User-Agent": "FEC-Flood-Economic-Commander/3.0 (rescue@fec.vn)"}
+
+    # 2. Live Photon OSM Autocomplete (handles fuzzy/unaccented names, abbreviations like HCMUTE, malls, hospitals)
+    if len(results) < limit:
+        try:
+            with httpx.Client(timeout=4.0, headers=headers) as client:
+                p_resp = client.get(
+                    "https://photon.komoot.io/api/",
+                    params={
+                        "q": query,
+                        "limit": limit,
+                        "bbox": "102.1,8.1,109.5,23.4",
+                        "lat": 10.7769,
+                        "lon": 106.7009,
+                    },
+                )
+                if p_resp.status_code == 200:
+                    for feat in p_resp.json().get("features", []):
+                        coords = (feat.get("geometry") or {}).get("coordinates") or []
+                        if len(coords) < 2:
+                            continue
+                        lng_v, lat_v = float(coords[0]), float(coords[1])
+                        if not (8.0 <= lat_v <= 24.0 and 102.0 <= lng_v <= 110.0):
+                            continue
+                        props = feat.get("properties") or {}
+                        street_line = " ".join(
+                            p for p in [props.get("housenumber"), props.get("street")] if p
+                        ).strip()
+                        title = str(props.get("name") or street_line or query)
+                        sub_parts = [
+                            str(p)
+                            for p in [
+                                street_line if props.get("name") and street_line != props.get("name") else "",
+                                props.get("district") or props.get("locality"),
+                                props.get("city") or props.get("county") or props.get("state"),
+                            ]
+                            if p
+                        ]
+                        _add_candidate(
+                            lat_v,
+                            lng_v,
+                            title,
+                            ", ".join(sub_parts) or "Việt Nam",
+                            "OSM_PHOTON",
+                        )
+        except Exception:
+            pass
+
+    # 3. Complementary Live OSM Nominatim Vietnam Search (house numbers & structured streets)
+    if len(results) < limit:
+        try:
+            with httpx.Client(timeout=4.5, headers=headers) as client:
+                resp = client.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={
+                        "q": query,
+                        "format": "json",
+                        "addressdetails": 1,
+                        "countrycodes": "vn",
+                        "accept-language": "vi",
+                        "limit": limit,
+                    },
+                )
+                if resp.status_code == 200:
+                    for item in resp.json():
+                        lat_v = float(item["lat"])
+                        lng_v = float(item["lon"])
+                        disp = str(item.get("display_name") or query)
+                        parts = [p.strip() for p in disp.split(",") if p.strip()]
+                        short_title = ", ".join(parts[:2]) if len(parts) >= 2 else disp
+                        sub = ", ".join(parts[2:5]) if len(parts) > 2 else "Việt Nam"
+                        _add_candidate(lat_v, lng_v, short_title, sub, "OSM_NOMINATIM")
+        except Exception:
+            pass
 
     return {"status": "SUCCESS", "query": query, "results": results[:limit]}
 
