@@ -195,6 +195,84 @@ PACK_SPECS: List[Dict[str, Any]] = [
 ]
 
 
+FACILITY_TYPE_VI: Dict[str, str] = {
+    "FACTORY": "Nhà máy",
+    "WAREHOUSE": "Kho hàng",
+    "PORT_DEPOT": "Bãi cảng / ICD",
+}
+
+VEHICLE_TYPE_VI: Dict[str, str] = {
+    "VAN": "Xe van",
+    "LIGHT_TRUCK": "Xe tải nhẹ",
+    "MEDIUM_TRUCK": "Xe tải trung",
+    "HEAVY_TRUCK": "Xe tải nặng / Container",
+}
+
+DESTINATION_NODE_VI: Dict[str, str] = {
+    "CANG_TAN_THUAN_XUAT_KHAU": "Cảng Tân Thuận Xuất Khẩu",
+    "KHO_INTEL_TRUNG_CHUYEN_Q7": "Kho Intel Trung Chuyển Q7",
+    "GA_HANG_HOA_HIEP_PHUOC": "Ga Hàng Hóa Hiệp Phước",
+    "LOTTE_MART_NAM_SAI_GON": "Siêu thị Lotte Mart Nam Sài Gòn",
+    "SIEU_THI_PHU_MY_HUNG": "Siêu thị Phú Mỹ Hưng",
+    "DAI_LY_SUA_TAN_PHONG_Q7": "Đại lý Sữa Tân Phong Q7",
+    "HE_THONG_TRUONG_HOC_NHA_BE": "Hệ thống Trường học Nhà Bè",
+    "BUU_CUC_HUYNH_TAN_PHAT": "Bưu cục Huỳnh Tấn Phát",
+    "SHOP_TMĐT_TAN_KIENG_Q7": "Trung tâm TMĐT Tân Kiểng Q7",
+    "CHUNG_CU_SUNRISE_Q7": "Khu Cư xá Sunrise City Q7",
+    "ICD_SONG_THAN_THU_DUC": "ICD Sóng Thần Thủ Đức",
+    "KCX_LINH_TRUNG_1": "KCX Linh Trung 1",
+    "CANG_CAT_LAI_GATE_B": "Cảng Cát Lái (Cổng B)",
+    "KHO_LINH_KIEN_VO_CHI_CONG": "Kho Linh Kiện Võ Chí Công",
+    "KCN_VINH_LOC_BINH_TAN": "KCN Vĩnh Lộc Bình Tân",
+    "CANG_CONTAINER_HIEP_PHUOC": "Cảng Container Hiệp Phước",
+    "CHO_LON_QUAN_6": "Chợ Lớn Quận 6",
+    "AEON_MALL_BINH_TAN": "Trung tâm TM Aeon Mall Bình Tân",
+    "CANG_CAI_CUI_CAN_THO": "Cảng Cái Cui Cần Thơ",
+    "TRUNG_TAM_NINH_KIEU": "Trung tâm Ninh Kiều Cần Thơ",
+    "CANG_TIEN_SA_DA_NANG": "Cảng Tiên Sa Đà Nẵng",
+    "GA_HANG_HOA_SAN_BAY_DA_NANG": "Ga Hàng Hóa Sân Bay Đà Nẵng",
+}
+
+
+def _to_vietnamese_pack_frames(spec: Dict[str, Any]) -> Dict[str, pd.DataFrame]:
+    """Convert raw English pack definitions into 100% readable Vietnamese Excel sheets."""
+    fac_rows = [
+        {
+            "Tên cơ sở / Kho xưởng": f["name"],
+            "Loại cơ sở": FACILITY_TYPE_VI.get(f["facility_type"], f["facility_type"]),
+            "Vĩ độ (Lat)": f["lat"],
+            "Kinh độ (Lng)": f["lng"],
+            "Giá trị tồn kho (VNĐ)": f["inventory_value_vnd"],
+            "Thiệt hại ngừng hoạt động/giờ (VNĐ)": f["hourly_downtime_loss_vnd"],
+        }
+        for f in spec.get("facilities", [])
+    ]
+    fleet_rows = [
+        {
+            "Biển số xe": v["plate_no"],
+            "Loại phương tiện": VEHICLE_TYPE_VI.get(v["vehicle_type"], v["vehicle_type"]),
+            "Tải trọng tối đa (kg)": v["max_payload_kg"],
+            "Giới hạn lội nước gầm xe (cm)": v["max_wading_depth_cm"],
+        }
+        for v in spec.get("fleet", [])
+    ]
+    order_rows = [
+        {
+            "Điểm giao hàng": DESTINATION_NODE_VI.get(o["destination_node"], o["destination_node"]),
+            "Giá trị đơn hàng (VNĐ)": o["order_value_vnd"],
+            "Khối lượng hàng (kg)": o["weight_kg"],
+            "Vĩ độ điểm giao (Lat)": o["delivery_lat"],
+            "Kinh độ điểm giao (Lng)": o["delivery_lng"],
+        }
+        for o in spec.get("orders", [])
+    ]
+    return {
+        "Kho_va_Nha_May": pd.DataFrame(fac_rows),
+        "Doi_Xe_Van_Tai": pd.DataFrame(fleet_rows),
+        "Don_Hang_Giao": pd.DataFrame(order_rows),
+    }
+
+
 def ensure_enterprise_demo_packs_generated(force: bool = False) -> str:
     """Create all 10 .xlsx test files in `sample_data/enterprise_demo_packs/` if missing (or when forced)."""
     out_dir = os.path.join(settings.PROJECT_ROOT, "sample_data", "enterprise_demo_packs")
@@ -204,10 +282,10 @@ def ensure_enterprise_demo_packs_generated(force: bool = False) -> str:
         fpath = os.path.join(out_dir, spec["filename"])
         if not force and os.path.exists(fpath) and os.path.getsize(fpath) > 500:
             continue
+        frames = _to_vietnamese_pack_frames(spec)
         with pd.ExcelWriter(fpath, engine="openpyxl") as writer:
-            if spec["facilities"]:
-                pd.DataFrame(spec["facilities"]).to_excel(writer, sheet_name="facilities", index=False)
-            pd.DataFrame(spec["fleet"]).to_excel(writer, sheet_name="fleet", index=False)
-            pd.DataFrame(spec["orders"]).to_excel(writer, sheet_name="orders", index=False)
+            for sheet_name, df in frames.items():
+                if not df.empty:
+                    df.to_excel(writer, sheet_name=sheet_name, index=False)
 
     return out_dir

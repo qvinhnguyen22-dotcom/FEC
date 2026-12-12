@@ -4,7 +4,7 @@ API Router for FEC 3.0 Unified Enterprise & Factory Portal (/api/v1/enterprise).
 """
 
 import io
-from typing import Optional
+from typing import Any, Optional
 import pandas as pd
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse, HTMLResponse
@@ -222,23 +222,74 @@ async def upload_enterprise_excel_or_csv(
     else:
         default_dest_node = "NODE_Q7_03"
 
+    def _norm_col(col_name: Any) -> str:
+        import re
+        import unicodedata
+
+        txt = str(col_name or "").replace("đ", "d").replace("Đ", "D")
+        txt = unicodedata.normalize("NFD", txt)
+        txt = "".join(ch for ch in txt if unicodedata.category(ch) != "Mn").lower()
+        return re.sub(r"[^a-z0-9]+", "_", txt).strip("_")
+
+    def _pick_col(cols_map: dict, *candidates: str):
+        for cand in candidates:
+            if cand in cols_map:
+                return cols_map[cand]
+        return None
+
+    def _map_facility_type(raw_val: Any) -> str:
+        norm = _norm_col(raw_val)
+        if any(k in norm for k in ("factory", "nha_may", "xuong")):
+            return "FACTORY"
+        if any(k in norm for k in ("port", "depot", "cang", "bai_cang", "icd")):
+            return "PORT_DEPOT"
+        if any(k in norm for k in ("warehouse", "kho")):
+            return "WAREHOUSE"
+        return str(raw_val).strip().upper() if raw_val else "WAREHOUSE"
+
+    def _map_vehicle_type(raw_val: Any) -> str:
+        norm = _norm_col(raw_val)
+        if "van" in norm:
+            return "VAN"
+        if any(k in norm for k in ("heavy", "nang", "container")):
+            return "HEAVY_TRUCK"
+        if any(k in norm for k in ("medium", "trung")):
+            return "MEDIUM_TRUCK"
+        if any(k in norm for k in ("light", "nhe")):
+            return "LIGHT_TRUCK"
+        return str(raw_val).strip().upper() if raw_val else "LIGHT_TRUCK"
+
     for sname, df in dfs.items():
         if df is None or df.empty:
             continue
-        cols_lower = {str(c).strip().lower(): c for c in df.columns}
+        cols_lower = {}
+        for c in df.columns:
+            cols_lower[str(c).strip().lower()] = c
+            cols_lower.setdefault(_norm_col(c), c)
 
-        # Detect Facility sheet
-        if any(k in cols_lower for k in ("inventory_value_vnd", "gia_tri_ton_kho", "facility_type", "loai_co_so")):
+        # Detect Facility sheet (supports English + Vietnamese columns)
+        if any(
+            k in cols_lower
+            for k in (
+                "inventory_value_vnd",
+                "gia_tri_ton_kho",
+                "gia_tri_ton_kho_vnd",
+                "facility_type",
+                "loai_co_so",
+                "ten_co_so_kho_xuong",
+            )
+        ):
             for _, row in df.head(6).iterrows():
                 q_chk = TierPolicyEngine.check_enterprise_quota(db, tenant, add_facilities=1)
                 if not q_chk["allowed"]:
                     skipped_fac_quota += 1
                     continue
-                name_col = cols_lower.get("name") or cols_lower.get("facility_name") or cols_lower.get("ten_kho")
-                lat_col = cols_lower.get("lat") or cols_lower.get("latitude")
-                lng_col = cols_lower.get("lng") or cols_lower.get("lon") or cols_lower.get("longitude")
-                inv_col = cols_lower.get("inventory_value_vnd") or cols_lower.get("gia_tri_ton_kho")
-                type_col = cols_lower.get("facility_type") or cols_lower.get("loai_co_so")
+                name_col = _pick_col(cols_lower, "name", "facility_name", "ten_co_so_kho_xuong", "ten_kho")
+                lat_col = _pick_col(cols_lower, "lat", "latitude", "vi_do_lat", "vi_do")
+                lng_col = _pick_col(cols_lower, "lng", "lon", "longitude", "kinh_do_lng", "kinh_do")
+                inv_col = _pick_col(cols_lower, "inventory_value_vnd", "gia_tri_ton_kho_vnd", "gia_tri_ton_kho")
+                dt_col = _pick_col(cols_lower, "hourly_downtime_loss_vnd", "thiet_hai_ngung_hoat_dong_gio_vnd")
+                type_col = _pick_col(cols_lower, "facility_type", "loai_co_so")
                 new_lat = float(row[lat_col]) if lat_col and pd.notna(row[lat_col]) else anchor_lat
                 new_lng = float(row[lng_col]) if lng_col and pd.notna(row[lng_col]) else anchor_lng
                 anchor_lat, anchor_lng = new_lat, new_lng
@@ -247,11 +298,11 @@ async def upload_enterprise_excel_or_csv(
                         dataset_version_id=ver_id,
                         tenant_id=tenant.id,
                         name=str(row[name_col]) if name_col else f"Kho {tenant.tenant_code}",
-                        facility_type=str(row[type_col]).upper() if type_col else "WAREHOUSE",
+                        facility_type=_map_facility_type(row[type_col]) if type_col and pd.notna(row[type_col]) else "WAREHOUSE",
                         lat=new_lat,
                         lng=new_lng,
                         inventory_value_vnd=int(float(row[inv_col])) if inv_col and pd.notna(row[inv_col]) else 350000000,
-                        hourly_downtime_loss_vnd=12000000,
+                        hourly_downtime_loss_vnd=int(float(row[dt_col])) if dt_col and pd.notna(row[dt_col]) else 12000000,
                         fixed_pumps=1,
                         mobile_pumps_capacity=2,
                     )
@@ -259,25 +310,37 @@ async def upload_enterprise_excel_or_csv(
                 db.flush()
                 added_fac += 1
 
-        # Detect Fleet sheet
-        elif any(k in cols_lower for k in ("max_wading_depth_cm", "gioi_han_loi_nuoc_cm", "plate_no", "bien_so", "max_payload_kg")):
+        # Detect Fleet sheet (supports English + Vietnamese columns)
+        elif any(
+            k in cols_lower
+            for k in (
+                "max_wading_depth_cm",
+                "gioi_han_loi_nuoc_gam_xe_cm",
+                "gioi_han_loi_nuoc_cm",
+                "plate_no",
+                "bien_so_xe",
+                "bien_so",
+                "max_payload_kg",
+                "tai_trong_toi_da_kg",
+            )
+        ):
             for _, row in df.head(20).iterrows():
                 q_chk = TierPolicyEngine.check_enterprise_quota(db, tenant, add_vehicles=1)
                 if not q_chk["allowed"]:
                     skipped_veh_quota += 1
                     continue
-                plate_col = cols_lower.get("plate_no") or cols_lower.get("bien_so") or cols_lower.get("vehicle_id")
-                wade_col = cols_lower.get("max_wading_depth_cm") or cols_lower.get("gioi_han_loi_nuoc_cm")
-                pay_col = cols_lower.get("max_payload_kg") or cols_lower.get("tai_trong_kg")
-                vtype_col = cols_lower.get("vehicle_type") or cols_lower.get("loai_xe")
-                vlat_col = cols_lower.get("current_lat") or cols_lower.get("lat")
-                vlng_col = cols_lower.get("current_lng") or cols_lower.get("lng")
+                plate_col = _pick_col(cols_lower, "plate_no", "bien_so_xe", "bien_so", "vehicle_id")
+                wade_col = _pick_col(cols_lower, "max_wading_depth_cm", "gioi_han_loi_nuoc_gam_xe_cm", "gioi_han_loi_nuoc_cm")
+                pay_col = _pick_col(cols_lower, "max_payload_kg", "tai_trong_toi_da_kg", "tai_trong_kg")
+                vtype_col = _pick_col(cols_lower, "vehicle_type", "loai_phuong_tien", "loai_xe")
+                vlat_col = _pick_col(cols_lower, "current_lat", "lat", "vi_do_lat", "vi_do")
+                vlng_col = _pick_col(cols_lower, "current_lng", "lng", "kinh_do_lng", "kinh_do")
                 db.add(
                     FleetVehicle(
                         dataset_version_id=ver_id,
                         tenant_id=tenant.id,
                         plate_no_hash=anonymize_plate(str(row[plate_col]) if plate_col else f"{tenant.tenant_code}-{added_veh}"),
-                        vehicle_type=str(row[vtype_col]).upper() if vtype_col and pd.notna(row[vtype_col]) else "LIGHT_TRUCK",
+                        vehicle_type=_map_vehicle_type(row[vtype_col]) if vtype_col and pd.notna(row[vtype_col]) else "LIGHT_TRUCK",
                         max_payload_kg=float(row[pay_col]) if pay_col and pd.notna(row[pay_col]) else 1500.0,
                         capacity_volume_m3=8.5,
                         max_wading_depth_cm=float(row[wade_col]) if wade_col and pd.notna(row[wade_col]) else 35.0,
@@ -289,14 +352,24 @@ async def upload_enterprise_excel_or_csv(
                 db.flush()
                 added_veh += 1
 
-        # Detect Orders sheet
-        elif any(k in cols_lower for k in ("order_value_vnd", "gia_tri_don_hang_vnd", "deadline_hour", "destination_node")):
+        # Detect Orders sheet (supports English + Vietnamese columns)
+        elif any(
+            k in cols_lower
+            for k in (
+                "order_value_vnd",
+                "gia_tri_don_hang_vnd",
+                "deadline_hour",
+                "destination_node",
+                "diem_giao_hang",
+                "diem_giao",
+            )
+        ):
             for _, row in df.head(10).iterrows():
-                dest_col = cols_lower.get("destination_node") or cols_lower.get("diem_giao")
-                val_col = cols_lower.get("order_value_vnd") or cols_lower.get("gia_tri_don_hang_vnd")
-                wt_col = cols_lower.get("weight_kg") or cols_lower.get("khoi_luong_kg")
-                lat_col = cols_lower.get("delivery_lat") or cols_lower.get("lat")
-                lng_col = cols_lower.get("delivery_lng") or cols_lower.get("lng")
+                dest_col = _pick_col(cols_lower, "destination_node", "diem_giao_hang", "diem_giao")
+                val_col = _pick_col(cols_lower, "order_value_vnd", "gia_tri_don_hang_vnd")
+                wt_col = _pick_col(cols_lower, "weight_kg", "khoi_luong_hang_kg", "khoi_luong_kg")
+                lat_col = _pick_col(cols_lower, "delivery_lat", "vi_do_diem_giao_lat", "vi_do_lat", "lat")
+                lng_col = _pick_col(cols_lower, "delivery_lng", "kinh_do_diem_giao_lng", "kinh_do_lng", "lng")
                 db.add(
                     LogisticsOrder(
                         dataset_version_id=ver_id,

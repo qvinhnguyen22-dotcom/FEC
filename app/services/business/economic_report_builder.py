@@ -195,18 +195,20 @@ class EconomicReportBuilder:
     def export_enterprise_csv(self, tenant_id: str) -> str:
         ws = self.portal.get_tenant_workspace(tenant_id)
         t = ws["tenant"]
+        spec = ws.get("tier_spec") or {}
         eco = ws["optimization"]["economics"]
         ins = ws["insurance_certificate"]
+        tier_label = spec.get("short_label") or t["subscription_tier"]
         lines = [
-            "\ufeffHang_Muc,Don_Vi,Chi_Tieu,Gia_Tri_VND,Ghi_Chu",
-            f"Thong_Tin,{t['tenant_code']},Goi_Thue_Bao,{t['monthly_fee_vnd']},{t['subscription_tier']}",
-            f"Kinh_Te_Vi_Mo,{t['tenant_code']},Baseline_TEEL,{eco['baseline_teel_vnd']},Thiet hai thu dong",
-            f"Kinh_Te_Vi_Mo,{t['tenant_code']},Optimized_TEEL,{eco['optimized_teel_vnd']},Sau dieu phoi Trung tam",
-            f"Kinh_Te_Vi_Mo,{t['tenant_code']},Gross_Avoided_Loss,{eco['gross_avoided_loss_vnd']},Thiet hai tranh duoc",
-            f"Kinh_Te_Vi_Mo,{t['tenant_code']},Mitigation_Cost,{eco['mitigation_cost_vnd']},Chi phi may bom va nhan luc",
-            f"Kinh_Te_Vi_Mo,{t['tenant_code']},Net_Economic_Benefit_NEB,{eco['net_economic_benefit_vnd']},ROI {eco['roi_multiplier']}",
-            f"Bao_Hiem_SHA256,{t['tenant_code']},Khau_Tru_Phi_Bao_Hiem_Nam,{ins['estimated_annual_rebate_vnd']},Giam {ins['rebate_percent']}%",
-            f"Mutual_Aid,{t['tenant_code']},Doanh_Thu_Chia_Se_May_Bom,{t['mutual_aid_earned_vnd']},Chia se nguon luc B2B",
+            "\ufeffHạng mục,Mã đơn vị,Chỉ tiêu kinh tế,Giá trị (VNĐ),Ghi chú",
+            f"Thông tin đơn vị,{t['tenant_code']},Gói thuê bao SaaS,{t['monthly_fee_vnd']},{tier_label}",
+            f"Kinh tế vi mô,{t['tenant_code']},Thiệt hại cơ sở khi chưa tối ưu (TEEL cơ sở),{eco['baseline_teel_vnd']},Thiệt hại thụ động nếu không điều phối",
+            f"Kinh tế vi mô,{t['tenant_code']},Thiệt hại sau điều phối tối ưu (TEEL tối ưu),{eco['optimized_teel_vnd']},Sau điều phối LightGBM + OR-Tools + MILP",
+            f"Kinh tế vi mô,{t['tenant_code']},Tổng thiệt hại tránh được,{eco['gross_avoided_loss_vnd']},Giá trị tài sản và đơn hàng được bảo vệ",
+            f"Kinh tế vi mô,{t['tenant_code']},Chi phí máy bơm và nhân lực,{eco['mitigation_cost_vnd']},Chi phí vận hành ứng phó ca ngập",
+            f"Kinh tế vi mô,{t['tenant_code']},Lợi ích kinh tế ròng (NEB),{eco['net_economic_benefit_vnd']},Hiệu suất hoàn vốn ROI {eco['roi_multiplier']}",
+            f"Bảo hiểm SHA-256,{t['tenant_code']},Khấu trừ phí bảo hiểm hàng năm,{ins['estimated_annual_rebate_vnd']},Giảm {ins['rebate_percent']}% phí bảo hiểm kho xưởng/thủy kích",
+            f"Chia sẻ Mutual-Aid,{t['tenant_code']},Doanh thu cho thuê chéo máy bơm,{t['mutual_aid_earned_vnd']},Doanh thu chia sẻ nguồn lực B2B",
         ]
         return "\n".join(lines)
 
