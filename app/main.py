@@ -32,8 +32,10 @@ async def lifespan(app: FastAPI):
     ensure_schema_migrations()
     try:
         from app.core.database import SessionLocal
+        from app.db.cluster_bootstrap import bootstrap_5clusters_if_needed
         from app.services.business.enterprise_portal_service import EnterprisePortalService
         with SessionLocal() as startup_db:
+            bootstrap_5clusters_if_needed(startup_db)
             EnterprisePortalService(startup_db).ensure_ecosystem_seeded()
     except Exception as exc:
         logger.warning(f"Startup ecosystem reconciliation skipped: {exc}")

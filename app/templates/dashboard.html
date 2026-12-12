@@ -895,7 +895,7 @@
                 CHỜ PHÊ DUYỆT
               </span>
             </div>
-            <p class="text-[11px] text-slate-400">Xác nhận của Trưởng Ca / CFO trước khi phát lệnh điều xe thực địa.</p>
+            <p id="gov-subtext" class="text-[11px] text-slate-400">Xác nhận của Trưởng Ca / CFO trước khi phát lệnh điều xe thực địa &amp; đồng bộ sang Cổng Doanh nghiệp.</p>
           </div>
         </div>
 
@@ -2423,24 +2423,11 @@
       if (metrics.latest_optimization) {
         currentRunId = metrics.latest_optimization.run_id;
         const appStatus = metrics.latest_optimization.approval_status || 'PENDING_APPROVAL';
-        const badge = document.getElementById('kpi-approval-badge');
-        const govPill = document.getElementById('gov-status-pill');
-        badge.innerText = appStatus;
-        govPill.innerText = appStatus;
-
-        const statusClasses = {
-          APPROVED: 'bg-emerald-950 text-emerald-400 border-emerald-800',
-          EXECUTED: 'bg-blue-950 text-blue-400 border-blue-800',
-          REJECTED: 'bg-rose-950 text-rose-400 border-rose-800',
-          PENDING_APPROVAL: 'bg-amber-950 text-amber-400 border-amber-800',
-        };
-        const cls = statusClasses[appStatus] || statusClasses.PENDING_APPROVAL;
-        badge.className = `inline-block px-2 py-0.5 rounded text-[10px] font-bold border mt-1 ${cls}`;
-        govPill.className = `text-[10px] px-2 py-0.5 rounded border font-semibold ${cls}`;
-
-        document.getElementById('kpi-approved-by').innerText = metrics.latest_optimization.approved_by
-          ? `Duyệt bởi: ${metrics.latest_optimization.approved_by}`
-          : 'Chờ Trưởng Ca duyệt';
+        syncGovernanceButtons(
+          appStatus,
+          metrics.latest_optimization.approved_by || null,
+          metrics.latest_optimization.approval_notes || null
+        );
       }
 
       // 4. System Counters
@@ -3652,7 +3639,139 @@
       }
     }
 
+    let currentGovernanceStatus = 'PENDING_APPROVAL';
+
+    function syncGovernanceButtons(appStatus, approvedBy = null, approvalNotes = null) {
+      currentGovernanceStatus = appStatus || 'PENDING_APPROVAL';
+      const badge = document.getElementById('kpi-approval-badge');
+      const govPill = document.getElementById('gov-status-pill');
+      const govSub = document.getElementById('gov-subtext');
+      const kpiBy = document.getElementById('kpi-approved-by');
+      const btnApprove = document.getElementById('btn-approve');
+      const btnExec = document.getElementById('btn-execute-plan');
+      const btnReject = document.getElementById('btn-reject');
+
+      const statusLabels = {
+        APPROVED: '✓ ĐÃ PHÊ DUYỆT (APPROVED)',
+        EXECUTED: '🚀 ĐÃ TRIỂN KHAI THỰC ĐỊA (EXECUTED)',
+        REJECTED: '✕ ĐÃ TỪ CHỐI (REJECTED)',
+        PENDING_APPROVAL: '⏳ CHỜ PHÊ DUYỆT',
+      };
+      const statusClasses = {
+        APPROVED: 'bg-emerald-950 text-emerald-400 border-emerald-700',
+        EXECUTED: 'bg-blue-950 text-blue-300 border-blue-600',
+        REJECTED: 'bg-rose-950 text-rose-400 border-rose-800',
+        PENDING_APPROVAL: 'bg-amber-950 text-amber-400 border-amber-800',
+      };
+      const cls = statusClasses[currentGovernanceStatus] || statusClasses.PENDING_APPROVAL;
+      const lbl = statusLabels[currentGovernanceStatus] || currentGovernanceStatus;
+
+      if (badge) {
+        badge.innerText = currentGovernanceStatus;
+        badge.className = `inline-block px-2 py-0.5 rounded text-[10px] font-bold border mt-1 ${cls}`;
+      }
+      if (govPill) {
+        govPill.innerText = lbl;
+        govPill.className = `text-[10px] px-2 py-0.5 rounded border font-semibold ${cls}`;
+      }
+      if (kpiBy) {
+        kpiBy.innerText = approvedBy ? `Duyệt bởi: ${approvedBy}` : 'Chờ Trưởng Ca duyệt';
+      }
+
+      const byLabel = approvedBy || 'Chỉ huy';
+      if (currentGovernanceStatus === 'APPROVED') {
+        if (btnApprove) {
+          btnApprove.disabled = true;
+          btnApprove.className = 'px-3 py-1.5 bg-emerald-950 text-emerald-300 border border-emerald-600/80 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-90';
+          btnApprove.innerHTML = '✓ Đã Phê Duyệt';
+        }
+        if (btnExec) {
+          btnExec.disabled = false;
+          btnExec.className = 'px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 ring-2 ring-blue-400/70 text-white font-bold text-xs rounded-lg shadow-md flex items-center gap-1.5 transition fec-keep-white';
+          btnExec.innerHTML = '🚀 Phát Lệnh Triển Khai';
+        }
+        if (btnReject) {
+          btnReject.disabled = false;
+          btnReject.className = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs rounded-lg flex items-center gap-1.5 transition';
+          btnReject.innerHTML = '✕ Hủy Duyệt';
+        }
+        if (govSub) {
+          govSub.className = 'text-[11px] text-emerald-400 font-medium';
+          govSub.innerText = `✓ Đã phê duyệt bởi ${byLabel} & đồng bộ sang Cổng Doanh nghiệp (/enterprise). Bấm "Phát Lệnh Triển Khai" để kích hoạt xuất bến thực địa!`;
+        }
+      } else if (currentGovernanceStatus === 'EXECUTED') {
+        if (btnApprove) {
+          btnApprove.disabled = true;
+          btnApprove.className = 'px-3 py-1.5 bg-emerald-950/70 text-emerald-400/80 border border-emerald-800/70 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-80';
+          btnApprove.innerHTML = '✓ Đã Phê Duyệt';
+        }
+        if (btnExec) {
+          btnExec.disabled = true;
+          btnExec.className = 'px-3.5 py-1.5 bg-blue-950 text-blue-300 border border-blue-500/80 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-95';
+          btnExec.innerHTML = '🚀 Đã Phát Lệnh Thực Địa';
+        }
+        if (btnReject) {
+          btnReject.disabled = false;
+          btnReject.className = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs rounded-lg flex items-center gap-1.5 transition';
+          btnReject.innerHTML = '✕ Thu Hồi Lệnh';
+        }
+        if (govSub) {
+          govSub.className = 'text-[11px] text-sky-300 font-semibold';
+          govSub.innerText = `🚀 Đã phát lệnh triển khai thực địa bởi ${byLabel} — Toàn bộ Doanh nghiệp trong cụm trên /enterprise đã nhận lệnh xuất bến & điều động máy bơm!`;
+        }
+      } else if (currentGovernanceStatus === 'REJECTED') {
+        if (btnApprove) {
+          btnApprove.disabled = false;
+          btnApprove.className = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition fec-keep-white';
+          btnApprove.innerHTML = '✓ Phê Duyệt Lại';
+        }
+        if (btnExec) {
+          btnExec.disabled = true;
+          btnExec.className = 'px-3 py-1.5 bg-slate-800 text-slate-500 border border-slate-700 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-60';
+          btnExec.innerHTML = '✈ Triển Khai';
+        }
+        if (btnReject) {
+          btnReject.disabled = true;
+          btnReject.className = 'px-3 py-1.5 bg-rose-950 text-rose-300 border border-rose-700/80 font-semibold text-xs rounded-lg flex items-center gap-1.5 cursor-not-allowed opacity-90';
+          btnReject.innerHTML = '✕ Đã Từ Chối';
+        }
+        if (govSub) {
+          govSub.className = 'text-[11px] text-rose-400 font-medium';
+          govSub.innerText = `✕ Đã từ chối bởi ${byLabel}${approvalNotes ? ' (' + approvalNotes + ')' : ''} — Hãy điều chỉnh tham số What-If hoặc khẩu lệnh AI để tái tối ưu.`;
+        }
+      } else {
+        if (btnApprove) {
+          btnApprove.disabled = false;
+          btnApprove.className = 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition fec-keep-white';
+          btnApprove.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i> Phê Duyệt';
+        }
+        if (btnExec) {
+          btnExec.disabled = false;
+          btnExec.className = 'px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition fec-keep-white';
+          btnExec.innerHTML = '<i data-lucide="send" class="w-3.5 h-3.5"></i> Triển Khai';
+        }
+        if (btnReject) {
+          btnReject.disabled = false;
+          btnReject.className = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs rounded-lg flex items-center gap-1.5 transition';
+          btnReject.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5 text-rose-400"></i> Từ Chối';
+        }
+        if (govSub) {
+          govSub.className = 'text-[11px] text-slate-400';
+          govSub.innerText = 'Xác nhận của Trưởng Ca / CFO trước khi phát lệnh điều xe thực địa & đồng bộ sang Cổng Doanh nghiệp.';
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
     function openApprovalModal(action) {
+      if (action === 'APPROVE' && (currentGovernanceStatus === 'APPROVED' || currentGovernanceStatus === 'EXECUTED')) {
+        showStatusBanner('Phương án hiện tại đã được phê duyệt. Hãy bấm "Phát Lệnh Triển Khai" hoặc chạy kịch bản mới.', 'info');
+        return;
+      }
+      if (action === 'EXECUTE' && currentGovernanceStatus === 'EXECUTED') {
+        showStatusBanner('Lệnh điều phối thực địa đã được phát tới các Doanh nghiệp.', 'info');
+        return;
+      }
       return ensureAuthenticated('Vui lòng đăng nhập (Admin / Dispatcher / CFO) để phê duyệt hoặc triển khai kế hoạch.', () => {
         currentApprovalAction = action;
         const modal = document.getElementById('approval-modal');
@@ -3708,7 +3827,21 @@
       const data = await res.json();
       if (res.ok && data.data) {
         closeApprovalModal();
-        showStatusBanner(data.data.message || 'Cập nhật phê duyệt thành công!', 'success');
+        syncGovernanceButtons(
+          data.data.approval_status || currentApprovalAction,
+          data.data.approved_by || null,
+          data.data.approval_notes || notes || null
+        );
+        try {
+          new BroadcastChannel('fec_crm_sync').postMessage({
+            type: 'SCENARIO_UPDATED',
+            source: 'GOVERNANCE_APPROVAL',
+            scenario_id: currentScenarioId,
+            approval_status: data.data.approval_status || currentApprovalAction,
+            approved_by: data.data.approved_by || '',
+          });
+        } catch (_) {}
+        showStatusBanner(data.message || data.data.message || 'Cập nhật phê duyệt & đồng bộ Cổng Doanh nghiệp thành công!', 'success');
         await loadDashboardData(currentScenarioId);
       } else {
         showStatusBanner('Lỗi phê duyệt: ' + (data.detail || data.message || 'Không đủ quyền'), 'error');

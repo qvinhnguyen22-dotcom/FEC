@@ -18,6 +18,7 @@ from app.schemas.governance import (
     DashboardMetricsResponse,
 )
 from app.services.governance_service import GovernanceService
+from app.services.realtime_event_bus import event_bus
 
 router = APIRouter(tags=["F08 - Governance, Approvals & Command Dashboard"])
 
@@ -66,9 +67,19 @@ def approve_optimization_plan_endpoint(
     try:
         user_name = getattr(current_user, "username", "admin")
         result = service.process_approval(req, user_id=user_name)
+        event_bus.publish(
+            "SCENARIO_UPDATED",
+            {
+                "source": "GOVERNANCE_APPROVAL",
+                "run_id": result.run_id,
+                "approval_status": result.approval_status.value,
+                "approved_by": result.approved_by,
+                "approval_notes": result.approval_notes,
+            },
+        )
         return UnifiedResponse[PlanApprovalResponse](
             data=result,
-            message="Đã phê duyệt phương án thành công.",
+            message="Đã phê duyệt phương án & đồng bộ sang Cổng Doanh nghiệp thành công.",
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -91,6 +102,16 @@ def reject_optimization_plan_endpoint(
     try:
         user_name = getattr(current_user, "username", "admin")
         result = service.process_approval(req, user_id=user_name)
+        event_bus.publish(
+            "SCENARIO_UPDATED",
+            {
+                "source": "GOVERNANCE_APPROVAL",
+                "run_id": result.run_id,
+                "approval_status": result.approval_status.value,
+                "approved_by": result.approved_by,
+                "approval_notes": result.approval_notes,
+            },
+        )
         return UnifiedResponse[PlanApprovalResponse](
             data=result,
             message="Đã từ chối phương án điều phối.",
@@ -116,9 +137,19 @@ def execute_optimization_plan_endpoint(
     try:
         user_name = getattr(current_user, "username", "admin")
         result = service.process_approval(req, user_id=user_name)
+        event_bus.publish(
+            "SCENARIO_UPDATED",
+            {
+                "source": "GOVERNANCE_APPROVAL",
+                "run_id": result.run_id,
+                "approval_status": result.approval_status.value,
+                "approved_by": result.approved_by,
+                "approval_notes": result.approval_notes,
+            },
+        )
         return UnifiedResponse[PlanApprovalResponse](
             data=result,
-            message="Đã kích hoạt triển khai phương án thực tế thành công.",
+            message="Đã kích hoạt triển khai thực địa & phát lệnh tới Cổng Doanh nghiệp thành công.",
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

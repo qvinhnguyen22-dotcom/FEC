@@ -41,7 +41,7 @@ RUN mkdir -p storage/uploads/sos storage/exports
 EXPOSE 8000
 
 # Health check probe
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
     CMD sh -c 'curl -f http://localhost:${PORT:-8000}/health || exit 1'
 
 # Launch application with single Uvicorn worker (preserves In-Memory SSE Event Bus)

@@ -2023,8 +2023,23 @@ class EnterprisePortalService:
             except Exception:
                 active_cmd_dir = None
 
-        from app.models.schema import EmergencyStation, SosIncident
+        from app.models.schema import EmergencyStation, OptimizationRun, SosIncident
         from app.services.rescue.sos_rescue_service import SosRescueService
+
+        latest_cluster_run = None
+        if sc:
+            latest_cluster_run = self.db.scalars(
+                select(OptimizationRun)
+                .where(OptimizationRun.scenario_id == sc.id)
+                .order_by(desc(OptimizationRun.created_at))
+            ).first()
+        if not latest_cluster_run:
+            latest_cluster_run = self.db.scalars(
+                select(OptimizationRun)
+                .join(Scenario, OptimizationRun.scenario_id == Scenario.id)
+                .where(Scenario.dataset_version_id == ver_id)
+                .order_by(desc(OptimizationRun.created_at))
+            ).first()
 
         all_st_names = {s.id: s.name for s in self.db.scalars(select(EmergencyStation)).all()}
         tenant_missions_rows = list(
@@ -2058,6 +2073,18 @@ class EnterprisePortalService:
                 "tide_level_m": opt_snapshot["tide_level_m"],
                 "open_exceptions_count": open_exc_count,
                 "latest_command_override": latest_resolved_exc,
+                "run_id": latest_cluster_run.id if latest_cluster_run else None,
+                "approval_status": (
+                    (latest_cluster_run.approval_status if latest_cluster_run else "PENDING_APPROVAL")
+                    or "PENDING_APPROVAL"
+                ),
+                "approved_by": latest_cluster_run.approved_by if latest_cluster_run else None,
+                "approved_at": (
+                    latest_cluster_run.approved_at.isoformat()
+                    if (latest_cluster_run and latest_cluster_run.approved_at)
+                    else None
+                ),
+                "approval_notes": latest_cluster_run.approval_notes if latest_cluster_run else None,
                 "active_command_directive": (
                     {
                         "command_text": active_cmd_dir.get("command_text", ""),

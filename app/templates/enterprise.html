@@ -166,6 +166,7 @@
             📡 ĐỒNG BỘ ĐIỀU PHỐI TỰ ĐỘNG TỪ TRUNG TÂM CHỈ HUY:
           </span>
           <span id="sync-scenario-summary" class="font-semibold ml-1">Đang nhận dữ liệu điều phối...</span>
+          <span id="sync-approval-pill" class="ml-2 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-400 text-[10.5px] font-extrabold">⏳ Chờ Chỉ huy duyệt</span>
           <span id="sync-override-pill" class="hidden ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-400 text-[10.5px] font-bold"></span>
         </div>
       </div>
@@ -270,7 +271,10 @@
       <!-- LEFT 8 COLS: AUTO-DISPATCHED GIS MAP + RESULTS & DATA INGESTION -->
       <div class="xl:col-span-8 space-y-4">
 
-        <!-- 0. LIVE RESCUE & MOBILE PUMP TRACKING CARD (SYNCED WITH /rescue & /dashboard) -->
+        <!-- 0A. LIVE COMMAND CENTER GOVERNANCE APPROVAL / EXECUTION DISPATCH CARD -->
+        <div id="ent-command-approval-card" class="ent-card p-3.5 border-l-4 border-l-emerald-600 space-y-1.5"></div>
+
+        <!-- 0B. LIVE RESCUE & MOBILE PUMP TRACKING CARD (SYNCED WITH /rescue & /dashboard) -->
         <div id="ent-live-rescue-tracker" class="hidden ent-card p-3.5 border-2 border-emerald-500/70 space-y-2.5"></div>
 
         <!-- 1. AUTO-DISPATCHED FLOOD & ROUTE MAP -->
@@ -1108,6 +1112,8 @@
       document.getElementById('sync-scenario-summary').textContent =
         `${sync.active_scenario_name || opt.scenario_name} (Mưa ${Math.round(opt.rainfall_mm)}mm • Đỉnh triều +${Number(opt.tide_level_m).toFixed(2)}m)`;
 
+      renderCommandApprovalCard(sync, opt, eco);
+
       const ovrPill = document.getElementById('sync-override-pill');
       if (sync.active_command_directive && sync.active_command_directive.command_text) {
         const cd = sync.active_command_directive;
@@ -1182,14 +1188,15 @@
       }
 
       renderFacilitiesTable(ws.facilities || []);
-      renderOptimizationTables(opt);
+      renderOptimizationTables(opt, sync);
       renderLiveRescueTracker(ws.active_rescue_missions || []);
       renderExceptions(ws.exceptions || []);
       renderMessages(ws.messages || []);
 
       const cmdTs = (sync.active_command_directive && sync.active_command_directive.updated_at) || '';
+      const govSig = `${sync.approval_status || ''}:${sync.approved_at || ''}`;
       const missionSig = (ws.active_rescue_missions || []).map((m) => `${m.id}:${m.status}:${m.assigned_station_id || ''}`).join(',');
-      const sig = `${t.id}|${opt.scenario_id}|${opt.rainfall_mm}|${opt.tide_level_m}|${cmdTs}|${(ws.facilities || []).length}|${(ws.exceptions || []).map(x => x.status).join(',')}|${missionSig}`;
+      const sig = `${t.id}|${opt.scenario_id}|${opt.rainfall_mm}|${opt.tide_level_m}|${cmdTs}|${govSig}|${(ws.facilities || []).length}|${(ws.exceptions || []).map(x => x.status).join(',')}|${missionSig}`;
       if (sig !== lastScenarioSignature) {
         lastScenarioSignature = sig;
         renderMap(ws, preserveMapViewport);
@@ -1212,11 +1219,99 @@
       }).join('');
     }
 
-    function renderOptimizationTables(opt) {
+    function renderCommandApprovalCard(sync, opt, eco) {
+      const appStatus = (sync && sync.approval_status) || 'PENDING_APPROVAL';
+      const by = (sync && sync.approved_by) || 'Chỉ huy trưởng';
+      const notes = (sync && sync.approval_notes) || '';
+      const pill = document.getElementById('sync-approval-pill');
+      const card = document.getElementById('ent-command-approval-card');
+      const rt = (opt && opt.routing) || {};
+      const rs = (opt && opt.resources) || {};
+      const pumpsCnt = Number(rs.total_pumps_deployed || 0);
+      const nebStr = (eco && eco.net_economic_benefit_vnd >= 0 ? '+' : '') + fmtVnd((eco && eco.net_economic_benefit_vnd) || 0);
+
+      if (appStatus === 'EXECUTED') {
+        if (pill) {
+          pill.className = 'ml-2 px-2.5 py-0.5 rounded-full bg-blue-600 text-white border border-blue-700 text-[10.5px] font-extrabold shadow-sm';
+          pill.textContent = `🚀 ĐÃ PHÁT LỆNH THỰC ĐỊA (${by})`;
+        }
+        if (card) {
+          card.className = 'ent-card p-3.5 border-2 border-blue-600 bg-blue-50/90 text-blue-950 space-y-1.5';
+          card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black uppercase">LỆNH THỰC ĐỊA CHÍNH THỨC • EXECUTED</span>
+                <span class="text-xs font-extrabold">🚀 Trung tâm Chỉ huy đã phát lệnh xuất bến &amp; điều động máy bơm cho đơn vị!</span>
+              </div>
+              <span class="text-[11px] font-bold">Phát lệnh bởi: <strong class="font-mono">${by}</strong></span>
+            </div>
+            <div class="text-xs leading-relaxed">
+              <strong>Kết quả điều hành áp dụng tại đơn vị:</strong> Xuất bến an toàn <strong>${rt.total_vehicles_assigned ?? 0} xe tải</strong> giao <strong>${rt.total_orders_serviced ?? 0} đơn hàng</strong> (tổng lộ trình né ngập <strong class="font-mono">${rt.total_detour_km ?? 0} km</strong> • <strong>0 xe thủy kích</strong>) • Triển khai <strong>${pumpsCnt} máy bơm</strong> bảo vệ kho/nhà máy • Bảo toàn lợi ích ròng <strong class="font-mono text-emerald-700">${nebStr}</strong>.
+              ${notes ? `<span class="block mt-0.5 text-[11px] italic opacity-90">📝 Chỉ thị Chỉ huy: "${notes}"</span>` : ''}
+            </div>
+          `;
+        }
+      } else if (appStatus === 'APPROVED') {
+        if (pill) {
+          pill.className = 'ml-2 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white border border-emerald-700 text-[10.5px] font-extrabold shadow-sm';
+          pill.textContent = `✓ ĐÃ PHÊ DUYỆT BỞI CHỈ HUY (${by})`;
+        }
+        if (card) {
+          card.className = 'ent-card p-3.5 border-2 border-emerald-600 bg-emerald-50/90 text-emerald-950 space-y-1.5';
+          card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase">ĐÃ PHÊ DUYỆT ĐIỀU HÀNH • APPROVED</span>
+                <span class="text-xs font-extrabold">✅ Phương án điều phối của đơn vị đã được Trung tâm Chỉ huy phê duyệt chính thức!</span>
+              </div>
+              <span class="text-[11px] font-bold">Người duyệt: <strong class="font-mono">${by}</strong></span>
+            </div>
+            <div class="text-xs leading-relaxed">
+              <strong>Kết quả điều hành được cấp cho đơn vị:</strong> Điều phối <strong>${rt.total_vehicles_assigned ?? 0} xe tải</strong> phục vụ <strong>${rt.total_orders_serviced ?? 0} đơn hàng</strong> (lộ trình tối ưu <strong class="font-mono">${rt.total_detour_km ?? 0} km</strong> • <strong>0 xe thủy kích</strong>) • Cấp <strong>${pumpsCnt} máy bơm</strong> bảo vệ kho/xưởng • Lợi ích kinh tế ròng <strong class="font-mono text-emerald-800">${nebStr}</strong>.
+              ${notes ? `<span class="block mt-0.5 text-[11px] italic opacity-90">📝 Ghi chú phê duyệt: "${notes}"</span>` : ''}
+            </div>
+          `;
+        }
+      } else if (appStatus === 'REJECTED') {
+        if (pill) {
+          pill.className = 'ml-2 px-2.5 py-0.5 rounded-full bg-rose-600 text-white border border-rose-700 text-[10.5px] font-extrabold';
+          pill.textContent = `✕ CHỈ HUY TẠM TỪ CHỐI (${by})`;
+        }
+        if (card) {
+          card.className = 'ent-card p-3.5 border-2 border-rose-500 bg-rose-50/90 text-rose-950 space-y-1';
+          card.innerHTML = `
+            <div class="text-xs font-extrabold">⛔ Trung tâm Chỉ huy (${by}) tạm dừng phương án hiện tại để hiệu chỉnh lại ràng buộc vận hành.</div>
+            ${notes ? `<div class="text-[11px] italic">Lý do: "${notes}"</div>` : ''}
+          `;
+        }
+      } else {
+        if (pill) {
+          pill.className = 'ml-2 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-400 text-[10.5px] font-extrabold';
+          pill.textContent = '⏳ Phương án AI dự kiến (Chờ Chỉ huy duyệt)';
+        }
+        if (card) {
+          card.className = 'ent-card p-3 border-l-4 border-l-amber-500 flex flex-wrap items-center justify-between gap-2 text-xs';
+          card.innerHTML = `
+            <div>
+              <span class="px-2 py-0.5 rounded bg-amber-100 border border-amber-400 text-amber-900 text-[10px] font-extrabold mr-1.5">DỰ KIẾN TỰ ĐỘNG</span>
+              <span>Hệ thống AI Chỉ huy đã tính sẵn lộ trình <strong>${rt.total_vehicles_assigned ?? 0} xe / ${rt.total_orders_serviced ?? 0} đơn</strong> &amp; <strong>${pumpsCnt} máy bơm</strong> cho đơn vị — đang chờ Trưởng Ca / CFO xác nhận phê duyệt.</span>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function renderOptimizationTables(opt, sync = {}) {
       const rt = opt.routing || {};
       const rs = opt.resources || {};
+      const appStatus = (sync && sync.approval_status) || 'PENDING_APPROVAL';
+      const statusPrefix = appStatus === 'EXECUTED'
+        ? `🚀 <strong>LỆNH THỰC ĐỊA ĐÃ TRIỂN KHAI (${sync.approved_by || 'Chỉ huy'}):</strong>`
+        : (appStatus === 'APPROVED'
+            ? `✅ <strong>PHƯƠNG ÁN ĐÃ ĐƯỢC CHỈ HUY PHÊ DUYỆT (${sync.approved_by || 'Chỉ huy'}):</strong>`
+            : `📡 <strong>Phương án AI Chỉ huy đã tính sẵn:</strong>`);
       document.getElementById('routes-summary-banner').innerHTML =
-        `📡 <strong>Phương án Trung tâm Chỉ huy đã cấp sẵn:</strong> Điều phối <strong>${rt.total_vehicles_assigned} xe</strong> phục vụ <strong>${rt.total_orders_serviced} đơn hàng</strong> • ` +
+        `${statusPrefix} Điều phối <strong>${rt.total_vehicles_assigned} xe</strong> phục vụ <strong>${rt.total_orders_serviced} đơn hàng</strong> • ` +
         `Tổng quãng đường an toàn: <strong class="font-mono text-emerald-700">${rt.total_detour_km} km</strong> • <strong>0 xe bị thủy kích</strong>.`;
 
       document.getElementById('tbl-ent-routes').innerHTML = (rt.routes || []).map((r) => `
@@ -1410,10 +1505,15 @@
         if (r.route_geometry && r.route_geometry.length >= 2 && (r.orders_serviced || []).length > 0) {
           const palette = ['#06b6d4', '#10b981', '#f59e0b', '#38bdf8'];
           L.polyline(r.route_geometry, {
+            color: '#ffffff',
+            weight: 7.5,
+            opacity: 0.8,
+          }).addTo(mapLayers);
+          L.polyline(r.route_geometry, {
             color: palette[idx % palette.length],
-            weight: 4.5,
-            dashArray: '8, 6',
-            opacity: 0.95,
+            weight: 5,
+            dashArray: '10, 6',
+            opacity: 1.0,
           }).bindPopup(`🚛 Xe <b>${(r.plate_no_hash || '').slice(0, 8)}</b> (${r.strategy}) • ${r.total_distance_km} km`).addTo(mapLayers);
         }
       });
@@ -1814,6 +1914,11 @@
         if (!ev.data || !currentTenantId) return;
         const t = ev.data.type;
         if (t === 'SCENARIO_UPDATED' || t === 'STATION_INVENTORY_UPDATED') {
+          if (ev.data.source === 'GOVERNANCE_APPROVAL') {
+            const st = ev.data.approval_status;
+            if (st === 'EXECUTED') showToast(`🚀 Trung tâm Chỉ huy (${ev.data.approved_by || 'Chỉ huy'}) vừa PHÁT LỆNH TRIỂN KHAI THỰC ĐỊA cho đơn vị!`);
+            else if (st === 'APPROVED') showToast(`✅ Trung tâm Chỉ huy (${ev.data.approved_by || 'Chỉ huy'}) vừa PHÊ DUYỆT phương án điều phối!`);
+          }
           switchTenant(currentTenantId);
         } else if (t === 'EXCEPTION_RESOLVED' || t === 'AI_PROPOSAL_READY' || t === 'COMMAND_MESSAGE' || t === 'SOS_DISPATCHED' || t === 'SOS_RESOLVED' || t === 'SOS_CHAT_MESSAGE') {
           if (!ev.data.tenant_id && !ev.data.target || ev.data.tenant_id === currentTenantId || ev.data.target === currentTenantId) {
@@ -1838,6 +1943,10 @@
             if (!msg || !msg.type || msg.type === 'CONNECTED') return;
             const p = msg.payload || {};
             if (msg.type === 'SCENARIO_UPDATED' || msg.type === 'STATION_INVENTORY_UPDATED') {
+              if (p.source === 'GOVERNANCE_APPROVAL') {
+                if (p.approval_status === 'EXECUTED') showToast(`🚀 Trung tâm Chỉ huy (${p.approved_by || 'Chỉ huy'}) vừa PHÁT LỆNH TRIỂN KHAI THỰC ĐỊA cho đơn vị!`);
+                else if (p.approval_status === 'APPROVED') showToast(`✅ Trung tâm Chỉ huy (${p.approved_by || 'Chỉ huy'}) vừa PHÊ DUYỆT phương án điều phối!`);
+              }
               switchTenant(currentTenantId);
             } else if (
               msg.type === 'MISSION_DISPATCHED' ||
