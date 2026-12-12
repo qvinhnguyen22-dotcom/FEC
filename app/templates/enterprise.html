@@ -1480,7 +1480,17 @@
 
     async function exportEnterpriseReport(fmt = 'html') {
       if (!currentTenantId) return;
+      const tok = getEntToken();
+      if (!tok) {
+        openEntAuthModal('login');
+        showToast('Vui lòng đăng nhập Doanh nghiệp để xuất báo cáo đơn vị.', 'error');
+        return;
+      }
       const url = `/api/v1/enterprise/tenants/${encodeURIComponent(currentTenantId)}/report?format=${encodeURIComponent(fmt)}`;
+      if (fmt === 'html') {
+        const win = window.open(url + '&token=' + encodeURIComponent(tok), '_blank');
+        if (win) return;
+      }
       try {
         const res = await entFetch(url);
         if (res.status === 403 || res.status === 401) {
@@ -1493,16 +1503,14 @@
         }
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
-        if (fmt === 'csv') {
-          const a = document.createElement('a');
-          a.href = blobUrl;
-          a.download = `fec_enterprise_report_${currentTenantId.slice(0, 8)}.csv`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-        } else {
-          window.open(blobUrl, '_blank');
-        }
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fmt === 'csv'
+          ? `fec_enterprise_report_${currentTenantId.slice(0, 8)}.csv`
+          : `fec_enterprise_report_${currentTenantId.slice(0, 8)}.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
       } catch (e) {
         showToast('Lỗi xuất báo cáo: ' + e.message, 'error');

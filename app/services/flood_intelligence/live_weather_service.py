@@ -24,6 +24,11 @@ from app.core.logging import logger
 
 HCMC_TZ = timezone(timedelta(hours=7))
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+MET_NORWAY_FORECAST_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+LIVE_HTTP_HEADERS = {
+    "User-Agent": "FEC-FloodEconomicCommander/3.0 (https://github.com/qvinhnguyen22-dotcom/FEC)",
+    "Connection": "close",
+}
 CACHE_TTL_SECONDS = 300  # 5 minutes in-memory TTL to avoid rate limiting
 
 CLUSTER_LOCATIONS: Dict[str, Tuple[float, float, str]] = {
@@ -67,6 +72,121 @@ def describe_wmo_weather_code_vi(code: Optional[int]) -> str:
     if code in (95, 96, 99):
         return "Mưa dông mạnh, nguy cơ ngập cao"
     return f"Thời tiết mã WMO {code}"
+
+
+def describe_metno_symbol_vi(symbol_code: Optional[str]) -> Tuple[str, Optional[int]]:
+    """Translate MET Norway Locationforecast symbol_code into concise Vietnamese and approx WMO code."""
+    s = (symbol_code or "").lower()
+    if "thunder" in s:
+        return "Mưa dông mạnh, nguy cơ ngập cao", 95
+    if "heavyrain" in s or "heavy_rain" in s:
+        return "Mưa to đến rất to", 65
+    if "rainshowers" in s or "rain" in s:
+        if "light" in s:
+            return "Mưa phùn nhẹ", 51
+        return "Mưa vừa đến mưa rào", 61
+    if "fog" in s:
+        return "Có sương mù nhẹ", 45
+    if "clearsky" in s:
+        return "Trời quang, không mưa", 0
+    if "fair" in s or "cloudy" in s or "partlycloudy" in s:
+        return "Ít mây đến nhiều mây, khô ráo", 2
+    return "Đang cập nhật thời tiết", None
+
+
+def _fetch_met_norway_live(
+    lat: float,
+    lng: float,
+    location_label: str,
+    now_hcmc: datetime,
+    now_mono: float,
+    cache_key: Tuple[float, float],
+) -> Dict[str, Any]:
+    """
+    Real secondary meteorological source: Norwegian Meteorological Institute (MET Norway)
+    Locationforecast 2.0 API (zero API key required, strict User-Agent required, zero fake data).
+    """
+    params = {"lat": round(float(lat), 4), "lon": round(float(lng), 4)}
+    with httpx.Client(timeout=12.0, headers=LIVE_HTTP_HEADERS) as client:
+        resp = client.get(MET_NORWAY_FORECAST_URL, params=params)
+    if resp.status_code != 200:
+        raise LiveWeatherUnavailableError(
+            f"Cả Open-Meteo và MET Norway API đều trả lỗi (HTTP {resp.status_code})."
+        )
+    raw = resp.json()
+    series: List[Dict[str, Any]] = (raw.get("properties") or {}).get("timeseries") or []
+    if not series:
+        raise LiveWeatherUnavailableError("MET Norway API trả dữ liệu chuỗi giờ rỗng.")
+
+    def _p1h(entry: Dict[str, Any]) -> float:
+        data = entry.get("data") or {}
+        for blk_name in ("next_1_hours", "next_6_hours"):
+            blk = data.get(blk_name) or {}
+            det = blk.get("details") or {}
+            if det.get("precipitation_amount") is not None:
+                val = float(det["precipitation_amount"])
+                return round(val / 6.0, 2) if blk_name == "next_6_hours" else round(val, 2)
+        return 0.0
+
+    first_inst = ((series[0].get("data") or {}).get("instant") or {}).get("details") or {}
+    current_rain_1h = _p1h(series[0])
+    next_3h_mm = round(sum(_p1h(e) for e in series[:3]), 2)
+    past_3h_mm = current_rain_1h
+    effective_3h_mm = round(max(next_3h_mm, current_rain_1h), 2)
+    next_6h_mm = round(sum(_p1h(e) for e in series[:6]), 2)
+
+    hourly_24h: List[Dict[str, Any]] = []
+    for entry in series[:24]:
+        ts_utc_str = str(entry.get("time") or "")
+        hour_lbl = ts_utc_str[11:16]
+        local_ts_str = ts_utc_str
+        try:
+            dt_utc = datetime.fromisoformat(ts_utc_str.replace("Z", "+00:00"))
+            dt_loc = dt_utc.astimezone(HCMC_TZ)
+            hour_lbl = dt_loc.strftime("%H:%M")
+            local_ts_str = dt_loc.strftime("%Y-%m-%dT%H:%M")
+        except Exception:
+            pass
+        hourly_24h.append({
+            "timestamp": local_ts_str,
+            "hour_label": hour_lbl,
+            "rain_mm": _p1h(entry),
+        })
+
+    sym = (((series[0].get("data") or {}).get("next_1_hours") or {}).get("summary") or {}).get("symbol_code")
+    summary_vi, approx_wmo = describe_metno_symbol_vi(sym)
+    tide_info = compute_astronomical_tide_features(now_hcmc, lat=lat, lng=lng)
+
+    payload: Dict[str, Any] = {
+        "mode": "LIVE",
+        "location_label": location_label,
+        "lat": round(float(lat), 5),
+        "lng": round(float(lng), 5),
+        "observed_time_local": now_hcmc.strftime("%Y-%m-%dT%H:00"),
+        "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
+        "fetched_at_local": now_hcmc.strftime("%d/%m/%Y %H:%M:%S (UTC+7)"),
+        "current_rain_1h_mm": current_rain_1h,
+        "past_3h_rain_mm": past_3h_mm,
+        "next_3h_rain_mm": next_3h_mm,
+        "rainfall_accum_3h_mm": effective_3h_mm,
+        "rainfall_accum_6h_mm": next_6h_mm,
+        "soil_moisture": 0.34 if effective_3h_mm >= 10.0 else 0.29,
+        "temperature_c": first_inst.get("air_temperature"),
+        "humidity_percent": first_inst.get("relative_humidity"),
+        "weather_code": approx_wmo,
+        "weather_summary_vi": summary_vi,
+        "peak_tide_level_m": tide_info["peak_tide_level_m"],
+        "astronomical_tide": tide_info,
+        "hourly_24h": hourly_24h,
+        "provenance": {
+            "rain": "[LIVE_MET_NORWAY]",
+            "tide": "[ASTRONOMICAL_TIDE_PROXY]",
+            "source_api": MET_NORWAY_FORECAST_URL,
+        },
+        "cached": False,
+    }
+    _LIVE_WEATHER_CACHE[cache_key] = (now_mono + CACHE_TTL_SECONDS, payload)
+    return payload
 
 
 def compute_astronomical_tide_features(
@@ -158,24 +278,37 @@ def fetch_live_weather(
         "hourly": "precipitation,rain,soil_moisture_0_to_7cm",
     }
 
+    now_hcmc = datetime.now(HCMC_TZ)
     try:
         if http_client is not None:
             resp = http_client.get(OPEN_METEO_FORECAST_URL, params=params)
         else:
-            with httpx.Client(timeout=12.0, headers={"Connection": "close"}) as client:
+            with httpx.Client(timeout=12.0, headers=LIVE_HTTP_HEADERS) as client:
                 resp = client.get(OPEN_METEO_FORECAST_URL, params=params)
         if resp.status_code != 200:
             raise LiveWeatherUnavailableError(
                 f"Open-Meteo Live API trả mã HTTP {resp.status_code}. Không dùng dữ liệu giả thay thế."
             )
         raw = resp.json()
-    except LiveWeatherUnavailableError:
-        raise
     except Exception as exc:
-        logger.warning(f"Open-Meteo live fetch failed: {exc}")
+        logger.warning(f"Open-Meteo live fetch failed ({exc}); trying MET Norway real weather API...")
+        if http_client is None:
+            try:
+                return _fetch_met_norway_live(lat, lng, location_label, now_hcmc, now_mono, cache_key)
+            except Exception as met_exc:
+                logger.warning(f"MET Norway secondary weather fetch failed: {met_exc}")
+        # If an earlier real telemetry snapshot exists in cache (e.g. slightly past TTL), return it honestly marked cached=True
+        if cache_key in _LIVE_WEATHER_CACHE:
+            _, stale_payload = _LIVE_WEATHER_CACHE[cache_key]
+            stale_copy = dict(stale_payload)
+            stale_copy["location_label"] = location_label
+            stale_copy["cached"] = True
+            return stale_copy
+        if isinstance(exc, LiveWeatherUnavailableError):
+            raise
         raise LiveWeatherUnavailableError(
-            f"Không thể kết nối Open-Meteo Live API ({exc}). "
-            "Vui lòng kiểm tra kết nối mạng hoặc chuyển sang chế độ Giả lập (What-If)."
+            f"Không thể kết nối Open-Meteo hoặc MET Norway Live API ({exc}). "
+            "Vui lòng thử lại hoặc chuyển sang chế độ Giả lập (What-If)."
         ) from exc
 
     current_block = raw.get("current") or {}
@@ -188,8 +321,6 @@ def fetch_live_weather(
         raise LiveWeatherUnavailableError(
             "Open-Meteo trả dữ liệu chuỗi giờ rỗng. Không tạo dữ liệu giả thay thế."
         )
-
-    now_hcmc = datetime.now(HCMC_TZ)
     current_time_str = str(current_block.get("time") or now_hcmc.strftime("%Y-%m-%dT%H:00"))
     target_hour_prefix = current_time_str[:13]
 

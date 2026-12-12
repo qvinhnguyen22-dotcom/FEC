@@ -201,3 +201,77 @@ def test_dashboard_html_dual_mode_and_security(client: TestClient):
     # Strict security check: zero hardcoded demo passwords in client HTML/JS
     for forbidden_secret in ("Admin@2026", "Dispatcher@2026", "Cfo@2026", "Warehouse@2026", "Emergency@2026"):
         assert forbidden_secret not in html
+
+
+def test_live_weather_429_falls_back_to_real_met_norway_or_503(monkeypatch):
+    """When Open-Meteo returns HTTP 429 (e.g. Render shared IP), fetch_live_weather uses MET Norway real API; if both fail, raises 503."""
+    lws.clear_live_weather_cache()
+
+    metno_sample = {
+        "properties": {
+            "timeseries": [
+                {
+                    "time": "2026-12-12T10:00:00Z",
+                    "data": {
+                        "instant": {"details": {"air_temperature": 30.5, "relative_humidity": 75.0}},
+                        "next_1_hours": {"summary": {"symbol_code": "heavyrain"}, "details": {"precipitation_amount": 8.4}},
+                    },
+                },
+                {
+                    "time": "2026-12-12T11:00:00Z",
+                    "data": {
+                        "instant": {"details": {"air_temperature": 29.8, "relative_humidity": 78.0}},
+                        "next_1_hours": {"summary": {"symbol_code": "rain"}, "details": {"precipitation_amount": 4.6}},
+                    },
+                },
+                {
+                    "time": "2026-12-12T12:00:00Z",
+                    "data": {
+                        "instant": {"details": {"air_temperature": 29.0, "relative_humidity": 80.0}},
+                        "next_1_hours": {"summary": {"symbol_code": "lightrain"}, "details": {"precipitation_amount": 1.0}},
+                    },
+                },
+            ]
+        }
+    }
+
+    class _MockClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def get(self, url, params=None):
+            if "open-meteo.com" in url:
+                return _FakeHttpResponse(429, {})
+            if "api.met.no" in url:
+                return _FakeHttpResponse(200, metno_sample)
+            return _FakeHttpResponse(500, {})
+
+    monkeypatch.setattr(lws.httpx, "Client", _MockClient)
+    res = lws.fetch_live_weather(10.742, 106.725, "Cụm 1 Q7", bypass_cache=True)
+    assert res["mode"] == "LIVE"
+    assert res["current_rain_1h_mm"] == 8.4
+    assert res["next_3h_rain_mm"] == 14.0
+    assert res["provenance"]["rain"] == "[LIVE_MET_NORWAY]"
+    assert res["weather_code"] == 65
+
+    # Now simulate BOTH Open-Meteo 429 AND MET Norway 503 with empty cache -> MUST raise LiveWeatherUnavailableError (503)
+    lws.clear_live_weather_cache()
+
+    class _MockBothDown:
+        def __init__(self, *args, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def get(self, url, params=None):
+            if "open-meteo.com" in url:
+                return _FakeHttpResponse(429, {})
+            return _FakeHttpResponse(503, {})
+
+    monkeypatch.setattr(lws.httpx, "Client", _MockBothDown)
+    with pytest.raises(lws.LiveWeatherUnavailableError):
+        lws.fetch_live_weather(10.742, 106.725, "Cụm 1 Q7", bypass_cache=True)

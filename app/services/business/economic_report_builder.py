@@ -124,7 +124,7 @@ class EconomicReportBuilder:
 <body>
   <div class="sheet">
     <div class="print-bar">
-      <a class="btn" style="background:#0284c7" href="/api/v1/enterprise/tenants/{safe_tenant_id}/report?format=csv">⬇ Tải Tệp CSV Đơn Vị</a>
+      <a class="btn" style="background:#0284c7" href="/api/v1/enterprise/tenants/{safe_tenant_id}/report?format=csv" onclick="const t=new URLSearchParams(location.search).get('token');if(t&amp;&amp;!this.href.includes('token=')){{this.href+=(this.href.includes('?')?'&amp;':'?')+'token='+encodeURIComponent(t);}}">⬇ Tải Tệp CSV Đơn Vị</a>
       <button class="btn" onclick="window.print()">🖨️ In / Lưu PDF Kiểm Toán</button>
     </div>
     <div class="hdr">
@@ -305,7 +305,7 @@ class EconomicReportBuilder:
 <body>
   <div class="sheet">
     <div class="print-bar">
-      <a class="btn" style="background:#059669" href="/api/v1/marketplace/consolidated-report?format=csv">⬇ Tải CSV Tổng Hợp Toàn Hệ Thống</a>
+      <a class="btn" style="background:#059669" href="/api/v1/marketplace/consolidated-report?format=csv" onclick="const t=new URLSearchParams(location.search).get('token');if(t&amp;&amp;!this.href.includes('token=')){{this.href+=(this.href.includes('?')?'&amp;':'?')+'token='+encodeURIComponent(t);}}">⬇ Tải CSV Tổng Hợp Toàn Hệ Thống</a>
       <button class="btn" onclick="window.print()">🖨️ In / Lưu PDF Toàn Hệ Thống</button>
     </div>
     <div class="hdr">

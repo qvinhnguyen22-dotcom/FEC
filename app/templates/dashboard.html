@@ -1190,7 +1190,7 @@
   <!-- ========================================================================= -->
 
   <!-- Modal 1: Secure Login & Rescue Registration Modal (Email or Username + JWT) -->
-  <div id="login-modal" onclick="if(event.target === this) closeLoginModal()" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="login-modal" onclick="if(event.target === this) closeLoginModal()" class="hidden fixed inset-0 z-[10060] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-[#0f172a] border border-blue-700/60 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-3.5">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -1662,12 +1662,17 @@
       loadAuditLogs();
     }
 
-    async function authFetch(url, options = {}) {
-      const headers = Object.assign({}, options.headers || {});
+    function getAuthHeaders(extra = {}) {
+      const headers = Object.assign({}, extra || {});
       const token = getAuthToken();
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
+      return headers;
+    }
+
+    async function authFetch(url, options = {}) {
+      const headers = getAuthHeaders(options.headers || {});
       return fetch(url, Object.assign({}, options, { headers }));
     }
 
@@ -1928,8 +1933,12 @@
     // -------------------------------------------------------------------------
     async function loadDatasetsList() {
       const sel = document.getElementById('dataset-version-select');
+      if (!getAuthToken()) {
+        sel.innerHTML = '<option value="">🔒 Đăng nhập Chỉ huy để chọn bộ dữ liệu</option>';
+        return;
+      }
       try {
-        const res = await fetch('/api/v1/data/datasets', { headers: getAuthHeaders() });
+        const res = await authFetch('/api/v1/data/datasets');
         if (res.status === 401) {
           sel.innerHTML = '<option value="">🔒 Đăng nhập Chỉ huy để tải bộ dữ liệu</option>';
           return;
@@ -3775,28 +3784,62 @@
     }
 
     async function downloadProtectedReport(url, filename, openInNewTab) {
-      return ensureAuthenticated('Vui lòng đăng nhập để xuất báo cáo kiểm toán.', async () => {
-        let finalUrl = url;
-        if (currentRunId && !finalUrl.includes('run_id=')) {
-          finalUrl += (finalUrl.includes('?') ? '&' : '?') + `run_id=${encodeURIComponent(currentRunId)}`;
-        }
-        const res = await authFetch(finalUrl);
-        if (!res.ok) {
-          showStatusBanner('Không thể xuất báo cáo (kiểm tra quyền đăng nhập).', 'error');
-          return;
-        }
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        if (openInNewTab) {
-          window.open(blobUrl, '_blank');
-        } else {
-          const a = document.createElement('a');
-          a.href = blobUrl;
-          a.download = filename;
-          a.click();
-        }
+      let finalUrl = url;
+      if (currentRunId && finalUrl.includes('/api/v1/reports/') && !finalUrl.includes('run_id=')) {
+        finalUrl += (finalUrl.includes('?') ? '&' : '?') + `run_id=${encodeURIComponent(currentRunId)}`;
+      }
+      const existingTok = getAuthToken();
+
+      // Synchronous direct open when already authenticated -> avoids Chrome popup blocker AND preserves relative links
+      if (openInNewTab && existingTok) {
+        const authedUrl = finalUrl + (finalUrl.includes('?') ? '&' : '?') + `token=${encodeURIComponent(existingTok)}`;
         closeExportModal();
-      });
+        const win = window.open(authedUrl, '_blank');
+        if (win) return;
+      }
+
+      const executeDownload = async () => {
+        const tok = getAuthToken();
+        try {
+          const res = await authFetch(finalUrl);
+          if (!res.ok) {
+            showStatusBanner('Không thể xuất báo cáo (kiểm tra quyền đăng nhập).', 'error');
+            return;
+          }
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          if (openInNewTab) {
+            const win = window.open(blobUrl, '_blank');
+            if (!win) {
+              const a = document.createElement('a');
+              a.href = blobUrl;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              showStatusBanner(`Đã tải tệp báo cáo '${filename}' (hãy cho phép popup nếu muốn xem trực tiếp trên tab mới).`, 'success');
+            }
+          } else {
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showStatusBanner(`Đã xuất báo cáo '${filename}'.`, 'success');
+          }
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+          closeExportModal();
+        } catch (err) {
+          showStatusBanner(`Lỗi xuất báo cáo: ${err.message}`, 'error');
+        }
+      };
+
+      if (!existingTok) {
+        closeExportModal();
+        return ensureAuthenticated('Vui lòng đăng nhập tài khoản Chỉ huy / CFO để xuất báo cáo kiểm toán.', executeDownload);
+      }
+      return executeDownload();
     }
 
     // -------------------------------------------------------------------------
