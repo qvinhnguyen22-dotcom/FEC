@@ -1635,6 +1635,7 @@
           loadAuditLogs();
           if (typeof loadDatasetsList === 'function') loadDatasetsList();
           if (typeof connectCommandSse === 'function') connectCommandSse();
+          if (typeof window.refreshDashboardRevenueAndInbox === 'function') window.refreshDashboardRevenueAndInbox();
           const cb = pendingAuthCallback;
           pendingAuthCallback = null;
           if (cb) await cb();

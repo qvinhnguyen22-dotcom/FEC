@@ -959,6 +959,7 @@
         if (user.tenant_id) currentTenantId = user.tenant_id;
         closeEntAuthModal();
         renderEntAuthHeader();
+        if (typeof connectEnterpriseSse === 'function') connectEnterpriseSse();
         showToast(`✅ Đăng nhập thành công tài khoản ${user.email} (${user.full_name})!`);
         await loadTenantList(user.tenant_id);
         renderEntAuthHeader();
@@ -1001,6 +1002,7 @@
         if (user.tenant_id) currentTenantId = user.tenant_id;
         closeEntAuthModal();
         renderEntAuthHeader();
+        if (typeof connectEnterpriseSse === 'function') connectEnterpriseSse();
         showToast(`🎉 Đã đăng ký & đăng nhập thành công tài khoản ${user.email}!`);
         await loadTenantList(user.tenant_id);
         renderEntAuthHeader();
@@ -1020,14 +1022,18 @@
     }
 
     async function loadTenantList(preferredId = null) {
-      let res = await entFetch('/api/v1/enterprise/tenants');
-      if (res.status === 401) {
+      const sel = document.getElementById('tenant-select');
+      const res = await entFetch('/api/v1/enterprise/tenants');
+      if (res.status === 401 || !res.ok) {
         clearEntSession();
         renderEntAuthHeader();
-        res = await fetch('/api/v1/enterprise/tenants');
+        if (sel) {
+          sel.innerHTML = '<option value="">🔒 Vui lòng đăng nhập Doanh nghiệp...</option>';
+        }
+        openEntAuthModal('login');
+        return;
       }
       const data = await res.json();
-      const sel = document.getElementById('tenant-select');
       sel.innerHTML = '';
       (data.enterprises || []).forEach((t) => {
         const opt = document.createElement('option');

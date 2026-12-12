@@ -804,6 +804,7 @@
         localStorage.setItem(USER_KEY, JSON.stringify(tokenData.user));
         renderAuthHeader();
         closeAuthModal();
+        setupRealtimeSync();
         showBanner(`✅ Đăng nhập thành công: ${tokenData.user.station_name || tokenData.user.full_name}!`, 'success');
         if (typeof pendingActionAfterLogin === 'function') {
           const fn = pendingActionAfterLogin;
@@ -1751,7 +1752,10 @@
       sub.textContent = `Đang kết nối 1-1 với ${inc.reporter_name} (${inc.reporter_phone}) • Đồng bộ về ${inc.tenant_id ? '/enterprise & /sos' : '/sos'}`;
 
       try {
-        const res = await fetch(`/api/v1/marketplace/messages?channel_type=SOS_RESCUE_CHAT&incident_code=${encodeURIComponent(inc.incident_code)}`);
+        const tok = getRescueToken();
+        const res = await fetch(`/api/v1/marketplace/messages?channel_type=SOS_RESCUE_CHAT&incident_code=${encodeURIComponent(inc.incident_code)}`, {
+          headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+        });
         if (!res.ok) return;
         const data = await res.json();
         const msgs = data.messages || [];
@@ -1801,9 +1805,12 @@
       const btn = document.getElementById('btn-rp-send-chat');
       btn.disabled = true;
       try {
+        const tok = getRescueToken();
+        const headers = { 'Content-Type': 'application/json' };
+        if (tok) headers['Authorization'] = `Bearer ${tok}`;
         const res = await fetch('/api/v1/marketplace/messages', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             channel_type: 'SOS_RESCUE_CHAT',
             incident_code: inc.incident_code,

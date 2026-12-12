@@ -12,8 +12,18 @@
 (function () {
   const fmtVnd = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
 
+  function _getAnyPortalToken() {
+    return (
+      sessionStorage.getItem('fec_access_token') ||
+      localStorage.getItem('fec_ent_token') ||
+      sessionStorage.getItem('fec_ent_token') ||
+      localStorage.getItem('fec_rescue_token') ||
+      ''
+    );
+  }
+
   function cmdFetch(url, opts = {}) {
-    const tok = sessionStorage.getItem('fec_access_token') || '';
+    const tok = _getAnyPortalToken();
     const headers = Object.assign({}, opts.headers || {});
     if (tok) headers['Authorization'] = `Bearer ${tok}`;
     return fetch(url, Object.assign({}, opts, { headers }));
@@ -117,8 +127,9 @@
   async function refreshDatacenterEnterpriseHub() {
     const hubRoot = document.getElementById('fec3-dc-enterprise-hub');
     if (!hubRoot) return;
+    if (!_getAnyPortalToken()) return;
     try {
-      const res = await fetch('/api/v1/enterprise/tenants');
+      const res = await cmdFetch('/api/v1/enterprise/tenants');
       if (!res.ok) return;
       const data = await res.json();
       const k = data.aggregated_kpis || {};
@@ -745,6 +756,7 @@
   async function refreshDashboardRevenueAndInbox() {
     const hasDashboard = document.getElementById('fec3-dashboard-revenue-zone') || document.getElementById('fec3-command-drawer');
     if (!hasDashboard) return;
+    if (!sessionStorage.getItem('fec_access_token')) return;
     try {
       const [revRes, tenRes, msgRes, excRes] = await Promise.all([
         cmdFetch('/api/v1/marketplace/revenue-ledger'),
@@ -864,6 +876,9 @@
     ev.preventDefault();
     await sendCommandReplyFromInputs('fec3-drawer-target-select', 'fec3-drawer-reply-inp');
   };
+
+  window.refreshDashboardRevenueAndInbox = refreshDashboardRevenueAndInbox;
+  window.refreshCommandCrmInbox = refreshDashboardRevenueAndInbox;
 
   let isSyncingFec3Dashboard = false;
   document.addEventListener('DOMContentLoaded', () => {

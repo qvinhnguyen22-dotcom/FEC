@@ -371,7 +371,16 @@
       const urlParams = new URLSearchParams(window.location.search);
       const queryDs = urlParams.get('dataset_version_id');
       try {
-        const res = await fetch('/api/v1/data/datasets');
+        const tok = sessionStorage.getItem('fec_access_token')
+          || localStorage.getItem('fec_ent_token')
+          || localStorage.getItem('fec_rescue_token');
+        const res = await fetch('/api/v1/data/datasets', {
+          headers: tok ? { Authorization: 'Bearer ' + tok } : {},
+        });
+        if (res.status === 401 || !res.ok) {
+          sel.innerHTML = '<option value="">Mặc định hệ thống</option>';
+          return;
+        }
         const json = await res.json();
         const items = json.data || [];
         sel.innerHTML = '';
