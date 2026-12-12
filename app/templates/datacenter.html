@@ -78,9 +78,11 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span>SYSTEM ONLINE</span>
         </div>
-        <div class="text-xs text-slate-400 border-l border-slate-700 pl-3 flex items-center gap-2">
-          <i data-lucide="user-check" class="w-4 h-4 text-blue-400"></i>
-          <span>ROLE_ADMIN</span>
+        <div id="dc-auth-box" class="text-xs text-slate-300 border-l border-slate-700 pl-3 flex items-center gap-2">
+          <button type="button" onclick="openDcLoginModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow transition flex items-center gap-1.5">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+            <span>Đăng nhập</span>
+          </button>
         </div>
       </div>
     </div>
@@ -446,6 +448,61 @@
     </div>
   </div>
 
+  <!-- DATA CENTER LOGIN MODAL (6-ROLE QUICK FILL) -->
+  <div id="dc-login-modal" onclick="if(event.target === this) closeDcLoginModal()" class="hidden fixed inset-0 z-[10060] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-blue-700/60 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-3.5 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4 text-blue-400"></i> Xác Thực Cổng Data Center (F01)
+        </h3>
+        <button type="button" onclick="closeDcLoginModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Chọn nhanh vai trò (tự điền Tài khoản &amp; Mật khẩu) để nạp dữ liệu cụm, kiểm định SHA-256 và đồng bộ 10 Doanh nghiệp.
+      </p>
+
+      <div class="p-2.5 rounded-lg bg-blue-950/40 border border-blue-800/60 space-y-1.5">
+        <div class="text-[10.5px] font-bold text-cyan-300">⚡ Đăng nhập nhanh 1-click theo vai trò:</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
+          <button type="button" onclick="quickFillDcRole('chihuy@fec-command.vn','Command@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+            🛡️ Chỉ huy trưởng<div class="text-[9.5px] text-cyan-300 font-mono truncate">chihuy@fec-command.vn</div>
+          </button>
+          <button type="button" onclick="quickFillDcRole('admin','Admin@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+            👑 Admin tối cao<div class="text-[9.5px] text-amber-300 font-mono truncate">admin</div>
+          </button>
+          <button type="button" onclick="quickFillDcRole('dispatcher_q7','Dispatcher@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+            🚚 Điều vận viên<div class="text-[9.5px] text-slate-300 font-mono truncate">dispatcher_q7</div>
+          </button>
+          <button type="button" onclick="quickFillDcRole('cfo_lead','Cfo@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+            💰 Giám đốc CFO<div class="text-[9.5px] text-emerald-300 font-mono truncate">cfo_lead</div>
+          </button>
+          <button type="button" onclick="quickFillDcRole('wh_mgr_q7','Warehouse@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+            🏭 Quản lý Kho<div class="text-[9.5px] text-slate-300 font-mono truncate">wh_mgr_q7</div>
+          </button>
+          <button type="button" onclick="quickFillDcRole('emergency_op','Emergency@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+            🛟 Trực ban Cứu hộ<div class="text-[9.5px] text-rose-300 font-mono truncate">emergency_op</div>
+          </button>
+        </div>
+      </div>
+
+      <form onsubmit="submitDcLogin(event)" class="space-y-3">
+        <div>
+          <label class="text-slate-400 block mb-1">Email hoặc Tên đăng nhập</label>
+          <input type="text" id="dc-login-username" required autocomplete="username" value="admin" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-blue-500 font-mono" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Mật khẩu</label>
+          <input type="password" id="dc-login-password" required autocomplete="current-password" placeholder="Nhập mật khẩu..." class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-blue-500" />
+        </div>
+        <div id="dc-login-err" class="hidden p-2 rounded bg-rose-950/60 border border-rose-700 text-rose-300 text-[11px]"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeDcLoginModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg">Hủy</button>
+          <button type="submit" id="btn-dc-login-submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow transition">Đăng Nhập</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- SCRIPT LOGIC -->
   <script>
     // Authenticated fetch wrapper for Fail-Closed /api/v1/data endpoints
@@ -477,8 +534,105 @@
     let activeSheetIndex = 0;
     let currentValidation = null;
 
+    function getDcUser() {
+      try {
+        return JSON.parse(sessionStorage.getItem("fec_user_json") || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    function renderDcAuthBox() {
+      const box = document.getElementById("dc-auth-box");
+      if (!box) return;
+      const tok = sessionStorage.getItem("fec_access_token");
+      const u = getDcUser();
+      if (tok && u) {
+        box.innerHTML = `
+          <span class="px-2 py-0.5 rounded bg-blue-950 border border-blue-700/70 text-blue-300 font-bold text-[11px]">${u.role || "USER"}</span>
+          <span class="text-slate-200 font-mono text-[11px]">${u.username || u.email || ""}</span>
+          <button type="button" onclick="openDcLoginModal()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10.5px] font-bold">Đổi TK</button>
+          <button type="button" onclick="logoutDcUser()" class="px-2 py-1 rounded bg-rose-900/70 hover:bg-rose-800 text-rose-200 text-[10.5px] font-bold">Thoát</button>
+        `;
+      } else {
+        box.innerHTML = `
+          <button type="button" onclick="openDcLoginModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow transition flex items-center gap-1.5">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+            <span>Đăng nhập</span>
+          </button>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function openDcLoginModal() {
+      const errEl = document.getElementById("dc-login-err");
+      if (errEl) errEl.classList.add("hidden");
+      document.getElementById("dc-login-modal").classList.remove("hidden");
+    }
+
+    function closeDcLoginModal() {
+      document.getElementById("dc-login-modal").classList.add("hidden");
+    }
+
+    function quickFillDcRole(username, password) {
+      document.getElementById("dc-login-username").value = username || "";
+      document.getElementById("dc-login-password").value = password || "";
+      const errEl = document.getElementById("dc-login-err");
+      if (errEl) errEl.classList.add("hidden");
+      document.getElementById("btn-dc-login-submit").focus();
+    }
+
+    async function submitDcLogin(ev) {
+      ev.preventDefault();
+      const username = document.getElementById("dc-login-username").value.trim();
+      const password = document.getElementById("dc-login-password").value;
+      const errEl = document.getElementById("dc-login-err");
+      const btn = document.getElementById("btn-dc-login-submit");
+      errEl.classList.add("hidden");
+      btn.disabled = true;
+      btn.innerText = "Đang xác thực...";
+      try {
+        const res = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (res.ok && data.data && data.data.access_token) {
+          sessionStorage.setItem("fec_access_token", data.data.access_token);
+          sessionStorage.setItem("fec_user_json", JSON.stringify(data.data.user || { username }));
+          closeDcLoginModal();
+          renderDcAuthBox();
+          showAlert(`Đăng nhập thành công tài khoản ${username} (${data.data.user?.role || ""}).`, "success");
+          if (!selectedFile) {
+            window.location.reload();
+          } else {
+            await fetchTargetSchemas();
+          }
+        } else {
+          errEl.innerText = data.detail || data.message || "Sai tên đăng nhập hoặc mật khẩu.";
+          errEl.classList.remove("hidden");
+        }
+      } catch (err) {
+        errEl.innerText = "Lỗi kết nối máy chủ: " + err.message;
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Đăng Nhập";
+      }
+    }
+
+    function logoutDcUser() {
+      sessionStorage.removeItem("fec_access_token");
+      sessionStorage.removeItem("fec_user_json");
+      renderDcAuthBox();
+      showAlert("Đã đăng xuất phiên Data Center.", "info");
+    }
+
     // Initialize
     document.addEventListener("DOMContentLoaded", async () => {
+      renderDcAuthBox();
       lucide.createIcons();
       await fetchTargetSchemas();
       setupDropzone();

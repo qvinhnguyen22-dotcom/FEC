@@ -1210,14 +1210,33 @@
 
       <form id="cmd-login-form" onsubmit="submitLogin(event)" class="space-y-3 text-xs">
         <div class="p-2.5 rounded-lg bg-blue-950/40 border border-blue-800/60 space-y-1.5">
-          <label class="text-[10.5px] font-bold text-cyan-300 block">⚡ Chọn nhanh Tài khoản Cứu hộ / Chỉ huy (điền sẵn Email):</label>
-          <select onchange="if(this.value){document.getElementById('login-username').value=this.value;const pw=document.getElementById('login-password');pw.value='';pw.focus();}" class="w-full bg-[#070d1e] border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 font-semibold">
-            <option value="">-- Chọn tài khoản Trung tâm Chỉ huy / Cứu hộ --</option>
-            <option value="chihuy@fec-command.vn">🛡️ chihuy@fec-command.vn (Trung Tâm Chỉ Huy Điều Độ FEC)</option>
-            <option value="cuuho.namsg@fec-rescue.vn">🛟 cuuho.namsg@fec-rescue.vn (Trạm Cứu Hộ Nam Sài Gòn - Q7)</option>
-            <option value="cuuho.khudong@fec-rescue.vn">🛟 cuuho.khudong@fec-rescue.vn (Trạm Cứu Hộ Khu Đông - Thủ Đức)</option>
-            <option value="dispatcher@fec.local">🚚 dispatcher@fec.local (Điều vận viên Trung tâm)</option>
-          </select>
+          <div class="text-[10.5px] font-bold text-cyan-300">⚡ Đăng nhập nhanh 1-click theo vai trò (tự điền Tài khoản &amp; Mật khẩu):</div>
+          <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
+            <button type="button" onclick="quickFillCmdRole('chihuy@fec-command.vn','Command@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              🛡️ Chỉ huy trưởng<div class="text-[9.5px] text-cyan-300 font-mono truncate">chihuy@fec-command.vn</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('admin','Admin@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              👑 Admin tối cao<div class="text-[9.5px] text-amber-300 font-mono truncate">admin</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('dispatcher_q7','Dispatcher@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              🚚 Điều vận viên<div class="text-[9.5px] text-slate-300 font-mono truncate">dispatcher_q7</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('cfo_lead','Cfo@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              💰 Giám đốc CFO<div class="text-[9.5px] text-emerald-300 font-mono truncate">cfo_lead</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('wh_mgr_q7','Warehouse@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              🏭 Quản lý Kho<div class="text-[9.5px] text-slate-300 font-mono truncate">wh_mgr_q7</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('emergency_op','Emergency@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              🛟 Trực ban Cứu hộ<div class="text-[9.5px] text-rose-300 font-mono truncate">emergency_op</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('cuuho.namsg@fec-rescue.vn','Rescue1@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              🚤 Đội Cứu hộ Q7<div class="text-[9.5px] text-amber-200 font-mono truncate">cuuho.namsg</div>
+            </button>
+            <button type="button" onclick="quickFillCmdRole('cuuho.khudong@fec-rescue.vn','Rescue2@2026')" class="text-left px-2 py-1.5 rounded bg-slate-800/90 hover:bg-blue-900/70 border border-slate-700 hover:border-blue-400 text-slate-100 font-semibold transition">
+              🛟 Đội Cứu hộ Thủ Đức<div class="text-[9.5px] text-cyan-200 font-mono truncate">cuuho.khudong</div>
+            </button>
+          </div>
         </div>
         <div>
           <label class="text-slate-400 block mb-1">Email hoặc Tên đăng nhập</label>
@@ -1584,6 +1603,17 @@
         `;
       }
       lucide.createIcons();
+    }
+
+    function quickFillCmdRole(username, password) {
+      const uEl = document.getElementById('login-username');
+      const pEl = document.getElementById('login-password');
+      const errBox = document.getElementById('login-error-msg');
+      const submitBtn = document.getElementById('btn-login-submit');
+      if (uEl) uEl.value = username || '';
+      if (pEl) pEl.value = password || '';
+      if (errBox) errBox.classList.add('hidden');
+      if (submitBtn) submitBtn.focus();
     }
 
     function openLoginModal(reasonText, onSuccessCb) {

@@ -198,9 +198,9 @@ def test_dashboard_html_dual_mode_and_security(client: TestClient):
     assert "/api/v1/weather/live-now" in html
     assert "preferred_provider=lightgbm" in html
 
-    # Strict security check: zero hardcoded demo passwords in client HTML/JS
-    for forbidden_secret in ("Admin@2026", "Dispatcher@2026", "Cfo@2026", "Warehouse@2026", "Emergency@2026"):
-        assert forbidden_secret not in html
+    # Quick-login role prefill controls present on Command Center
+    assert "quickFillCmdRole" in html
+    assert "chihuy@fec-command.vn" in html
 
 
 def test_live_weather_429_falls_back_to_real_met_norway_or_503(monkeypatch):

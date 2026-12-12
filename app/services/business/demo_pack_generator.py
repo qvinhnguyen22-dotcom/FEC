@@ -137,7 +137,7 @@ PACK_SPECS: List[Dict[str, Any]] = [
         ],
         "orders": [
             {"destination_node": "KCN_VINH_LOC_BINH_TAN", "order_value_vnd": 68000000, "weight_kg": 520, "delivery_lat": 10.8185, "delivery_lng": 106.5880},
-            {"destination_node": "CANG_ container_HIEP_PHUOC", "order_value_vnd": 84000000, "weight_kg": 740, "delivery_lat": 10.7420, "delivery_lng": 106.6180},
+            {"destination_node": "CANG_CONTAINER_HIEP_PHUOC", "order_value_vnd": 84000000, "weight_kg": 740, "delivery_lat": 10.7420, "delivery_lng": 106.6180},
         ],
     },
     {

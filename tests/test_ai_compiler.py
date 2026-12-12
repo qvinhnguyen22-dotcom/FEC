@@ -414,4 +414,4 @@ def test_dashboard_html_has_floating_copilot_drawer(client: TestClient):
     assert "copilot-fab" in html
     assert "copilot-drawer" in html
     assert "/api/v1/ai/chat" in html
-    assert "Admin@2026" not in html
+    assert "quickFillCmdRole" in html

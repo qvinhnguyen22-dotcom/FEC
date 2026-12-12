@@ -688,7 +688,12 @@
       <!-- TAB 1: LOGIN -->
       <form id="ent-login-form" onsubmit="submitEntLogin(event)" class="space-y-3">
         <div class="ent-sub p-2.5 space-y-1.5">
-          <label class="text-[10.5px] font-bold text-emerald-800 block">⚡ Chọn nhanh 1 trong 10 tài khoản Doanh nghiệp Demo (hoặc tự gõ bên dưới):</label>
+          <label class="text-[10.5px] font-bold text-emerald-800 block">⚡ Đăng nhập nhanh 1-click (3 gói tiêu biểu) hoặc chọn đủ 10 đơn vị bên dưới:</label>
+          <div class="grid grid-cols-3 gap-1 text-[10.5px]">
+            <button type="button" onclick="prefillDemoEntAccount('nidec@fec-enterprise.vn|Nidec@2026')" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 font-extrabold transition">👑 Nidec (ULTRA)</button>
+            <button type="button" onclick="prefillDemoEntAccount('lotte@fec-enterprise.vn|Lotte@2026')" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 text-emerald-950 font-extrabold transition">🏢 Lotte (PRO)</button>
+            <button type="button" onclick="prefillDemoEntAccount('phuthuan@fec-enterprise.vn|PhuThuan@2026')" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 border border-sky-400 text-sky-950 font-extrabold transition">📦 Phú Thuận (PLUS)</button>
+          </div>
           <select onchange="prefillDemoEntAccount(this.value)" class="w-full ent-input rounded-lg px-2 py-1.5 text-[11px] font-semibold">
             <option value="">-- Chọn nhanh tài khoản để điền Email &amp; Mật khẩu --</option>
             <option value="nidec@fec-enterprise.vn|Nidec@2026">1. nidec@fec-enterprise.vn (ULTRA • KCX Tân Thuận)</option>

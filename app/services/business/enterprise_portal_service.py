@@ -652,30 +652,55 @@ class EnterprisePortalService:
             ),
         ]
 
+        seeded_tenant_codes = {
+            "ENT-NIDEC-KCX",
+            "ENT-LOTTE-COLD",
+            "ENT-VINAMILK-SC",
+            "ENT-PHUTHUAN-SME",
+            "ENT-SNP-CATLAI",
+            "ENT-SEHC-SHTP",
+            "ENT-POUYUEN-BT",
+            "ENT-NTL-WEST",
+            "ENT-MINHPHU-CT",
+            "ENT-HOATHO-DN",
+        }
+
         for v in versions:
             dname = v.dataset.name if v.dataset else ""
             if dname == "Bộ Dữ Liệu Mẫu Logistics Quận 7" and cum1_ver is not None and v.id != cum1_ver.id:
                 continue
 
-            unassigned_facs = list(
-                self.db.scalars(
-                    select(Facility).where(Facility.dataset_version_id == v.id, Facility.tenant_id.is_(None))
-                ).all()
-            )
-            unassigned_vehs = list(
-                self.db.scalars(
-                    select(FleetVehicle).where(FleetVehicle.dataset_version_id == v.id, FleetVehicle.tenant_id.is_(None))
-                ).all()
-            )
-            unassigned_ords = list(
-                self.db.scalars(
-                    select(LogisticsOrder).where(LogisticsOrder.dataset_version_id == v.id, LogisticsOrder.tenant_id.is_(None))
-                ).all()
-            )
             cluster_tenants = list(
-                self.db.scalars(select(EnterpriseTenant).where(EnterpriseTenant.dataset_version_id == v.id)).all()
+                self.db.scalars(
+                    select(EnterpriseTenant)
+                    .where(EnterpriseTenant.dataset_version_id == v.id)
+                    .order_by(EnterpriseTenant.tenant_code.asc())
+                ).all()
             )
-            need_assign = bool(unassigned_facs or unassigned_vehs or unassigned_ords or not cluster_tenants)
+            cluster_tids = {ct.id for ct in cluster_tenants}
+            all_v_facs = list(self.db.scalars(select(Facility).where(Facility.dataset_version_id == v.id)).all())
+            all_v_vehs = list(self.db.scalars(select(FleetVehicle).where(FleetVehicle.dataset_version_id == v.id)).all())
+            all_v_ords = list(self.db.scalars(select(LogisticsOrder).where(LogisticsOrder.dataset_version_id == v.id)).all())
+
+            stray_facs = [f for f in all_v_facs if not f.tenant_id or (cluster_tenants and f.tenant_id not in cluster_tids)]
+            stray_vehs = [veh for veh in all_v_vehs if not veh.tenant_id or (cluster_tenants and veh.tenant_id not in cluster_tids)]
+            stray_ords = [o for o in all_v_ords if not o.tenant_id or (cluster_tenants and o.tenant_id not in cluster_tids)]
+
+            seeded_cluster_tenants = [ct for ct in cluster_tenants if ct.tenant_code in seeded_tenant_codes]
+            needs_veh_balance = (
+                len(seeded_cluster_tenants) >= 2
+                and len(all_v_vehs) >= len(seeded_cluster_tenants)
+                and any(sum(1 for veh in all_v_vehs if veh.tenant_id == ct.id) == 0 for ct in seeded_cluster_tenants)
+            )
+            needs_ord_balance = (
+                len(seeded_cluster_tenants) >= 2
+                and len(all_v_ords) >= len(seeded_cluster_tenants)
+                and any(sum(1 for o in all_v_ords if o.tenant_id == ct.id) == 0 for ct in seeded_cluster_tenants)
+            )
+
+            need_assign = bool(
+                stray_facs or stray_vehs or stray_ords or not cluster_tenants or needs_veh_balance or needs_ord_balance
+            )
             if not need_assign:
                 continue
 
@@ -714,20 +739,66 @@ class EnterprisePortalService:
                                 existing_t.dataset_version_id = v.id
                             cluster_tenants.append(existing_t)
                             dirty = True
+                        cluster_tenants.sort(key=lambda x: x.tenant_code)
+                        seeded_cluster_tenants = [ct for ct in cluster_tenants if ct.tenant_code in seeded_tenant_codes]
+                        cluster_tids = {ct.id for ct in cluster_tenants}
+                        stray_facs = [f for f in all_v_facs if not f.tenant_id or f.tenant_id not in cluster_tids]
+                        stray_vehs = [veh for veh in all_v_vehs if not veh.tenant_id or veh.tenant_id not in cluster_tids]
+                        stray_ords = [o for o in all_v_ords if not o.tenant_id or o.tenant_id not in cluster_tids]
                         break
 
-            if cluster_tenants:
-                k = len(cluster_tenants)
-                for idx, f in enumerate(unassigned_facs):
-                    f.tenant_id = cluster_tenants[idx % k].id
-                for idx, veh in enumerate(unassigned_vehs):
-                    veh.tenant_id = cluster_tenants[idx % k].id
-                for idx, o in enumerate(unassigned_ords):
-                    o.tenant_id = cluster_tenants[idx % k].id
-                dirty = True
-                for ct in cluster_tenants:
+            targets = seeded_cluster_tenants or cluster_tenants
+            if targets:
+                k = len(targets)
+                catlai_t = next((ct for ct in targets if ct.tenant_code == "ENT-SNP-CATLAI"), None)
+                if stray_facs:
+                    for idx, f in enumerate(stray_facs):
+                        if catlai_t and "cát lái" in (f.name or "").lower():
+                            f.tenant_id = catlai_t.id
+                        else:
+                            f.tenant_id = targets[idx % k].id
+                    dirty = True
+
+                veh_targets = all_v_vehs if needs_veh_balance else stray_vehs
+                if veh_targets:
+                    for idx, veh in enumerate(veh_targets):
+                        veh.tenant_id = targets[idx % k].id
+                    dirty = True
+
+                ord_targets = all_v_ords if needs_ord_balance else stray_ords
+                if ord_targets:
+                    for idx, o in enumerate(ord_targets):
+                        o.tenant_id = targets[idx % k].id
+                    dirty = True
+
+                self.db.flush()
+                for ct in targets:
                     if ct.mutual_aid_enabled:
                         TierPolicyEngine.sync_mutual_aid_station(self.db, ct)
+
+        # Ensure every active Mutual-Aid station is anchored to its tenant's current cluster & facility coordinates
+        for t in self.db.scalars(select(EnterpriseTenant).where(EnterpriseTenant.mutual_aid_enabled.is_(True))).all():
+            spec = TierPolicyEngine.get_enterprise_spec(t.subscription_tier)
+            if not spec["mutual_aid_allowed"]:
+                continue
+            existing_st = self.db.scalar(
+                select(EmergencyStation).where(EmergencyStation.partner_tenant_id == t.id)
+            )
+            anchor_fac = TierPolicyEngine.get_anchor_facility(self.db, t)
+            needs_station_sync = (
+                existing_st is None
+                or existing_st.dataset_version_id != t.dataset_version_id
+                or (
+                    anchor_fac is not None
+                    and (
+                        abs(float(existing_st.lat) - float(anchor_fac.lat)) > 0.01
+                        or abs(float(existing_st.lng) - float(anchor_fac.lng)) > 0.01
+                    )
+                )
+            )
+            if needs_station_sync:
+                TierPolicyEngine.sync_mutual_aid_station(self.db, t)
+                dirty = True
 
         # 4. Retire redundant empty "Bộ Dữ Liệu Mẫu Logistics Quận 7" when multi-cluster enterprise hub exists
         if cum1_ver is not None and len(versions) >= 2:

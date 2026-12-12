@@ -260,6 +260,33 @@ class TierPolicyEngine:
         }
 
     @classmethod
+    def get_anchor_facility(cls, db: Session, tenant: EnterpriseTenant) -> Optional[Facility]:
+        """Select the canonical anchor facility for a tenant, preferring facilities in its cluster."""
+        facs: List[Facility] = list(
+            db.scalars(select(Facility).where(Facility.tenant_id == tenant.id)).all()
+        )
+        if not facs and tenant.dataset_version_id:
+            facs = list(
+                db.scalars(
+                    select(Facility).where(Facility.dataset_version_id == tenant.dataset_version_id)
+                ).all()
+            )
+        if not facs:
+            return None
+
+        in_cluster = [f for f in facs if f.dataset_version_id == tenant.dataset_version_id] or facs
+        cname = (tenant.company_name or "").lower()
+        if "cát lái" in cname:
+            for f in in_cluster:
+                if "cát lái" in (f.name or "").lower():
+                    return f
+        elif "nidec" in cname or "tân thuận" in cname:
+            for f in in_cluster:
+                if "tân thuận" in (f.name or "").lower():
+                    return f
+        return in_cluster[0]
+
+    @classmethod
     def sync_mutual_aid_station(cls, db: Session, tenant: EnterpriseTenant) -> Optional[EmergencyStation]:
         """
         Synchronize an Enterprise's idle mobile pumps & tow trucks into the cluster's
@@ -281,8 +308,9 @@ class TierPolicyEngine:
         facs: List[Facility] = list(
             db.scalars(select(Facility).where(Facility.tenant_id == tenant.id)).all()
         )
-        anchor_lat = facs[0].lat if facs else 10.7550
-        anchor_lng = facs[0].lng if facs else 106.7230
+        anchor_fac = cls.get_anchor_facility(db, tenant)
+        anchor_lat = anchor_fac.lat if anchor_fac else 10.7550
+        anchor_lng = anchor_fac.lng if anchor_fac else 106.7230
         default_pumps = sum(max(0, int(f.mobile_pumps_capacity or 0)) for f in facs) or 2
 
         pumps_shared = tenant.shared_pumps_count if (tenant.shared_pumps_count or 0) > 0 else min(4, default_pumps)
