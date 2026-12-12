@@ -1973,10 +1973,12 @@ class EnterprisePortalService:
             for v in vehicles
         ]
 
+        from app.services.optimization.vrptw_solver import format_location_name
         ord_items = [
             {
                 "id": o.id,
                 "destination_node": o.destination_node,
+                "location_name": format_location_name(o.destination_node, o.customer_node_code),
                 "customer_code": o.customer_node_code,
                 "order_value_vnd": o.order_value_vnd,
                 "weight_kg": o.weight_kg,

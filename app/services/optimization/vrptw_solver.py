@@ -507,7 +507,16 @@ class VrptwFloodSolver:
     ) -> Dict[str, Any]:
         """Resolve depot coordinates, cluster identity, and corridors for ANY uploaded dataset."""
         primary_fac = None
-        if scenario and getattr(scenario, "dataset_version_id", None):
+        tenant_ids = {getattr(v, "tenant_id", None) for v in (vehicles or []) if getattr(v, "tenant_id", None)}
+        single_tenant_id = next(iter(tenant_ids)) if len(tenant_ids) == 1 else None
+        if single_tenant_id:
+            primary_fac = (
+                self.db.query(Facility)
+                .filter(Facility.tenant_id == single_tenant_id)
+                .order_by(Facility.id.asc())
+                .first()
+            )
+        if not primary_fac and scenario and getattr(scenario, "dataset_version_id", None):
             primary_fac = (
                 self.db.query(Facility)
                 .filter(Facility.dataset_version_id == scenario.dataset_version_id)
@@ -538,6 +547,8 @@ class VrptwFloodSolver:
 
         if cluster_key in CLUSTER_PROFILES:
             profile = dict(CLUSTER_PROFILES[cluster_key])
+            if single_tenant_id and primary_fac and primary_fac.name:
+                profile["depot_label"] = f"{primary_fac.name} ({profile['depot_label']})"
         else:
             hub_name = primary_fac.name if primary_fac else "Kho Trung Tâm"
             profile = {

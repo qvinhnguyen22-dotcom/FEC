@@ -287,12 +287,15 @@
               </h2>
               <p class="text-[11px] ent-muted">Dữ liệu lộ trình xe &amp; bảo vệ kho được Trung tâm Chỉ huy tính toán tự động theo tình trạng thực tế của đơn vị</p>
             </div>
-            <div class="flex items-center gap-1.5 text-[11px]">
+            <div class="flex items-center gap-1.5 text-[11px] flex-wrap">
+              <button type="button" id="ent-route-reset-btn" onclick="selectEntVehicleRoute(null)" class="hidden px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-extrabold shadow-sm">✕ Hiện tất cả tuyến</button>
               <button type="button" id="ent-bm-sat" onclick="setMapStyle('sat')" class="px-2.5 py-1 rounded bg-emerald-700 text-white font-bold">🛰️ Vệ tinh</button>
               <button type="button" id="ent-bm-osm" onclick="setMapStyle('osm')" class="px-2.5 py-1 rounded ent-sub font-semibold">🗺️ Đường phố</button>
               <button type="button" id="ent-bm-dark" onclick="setMapStyle('dark')" class="px-2.5 py-1 rounded ent-sub font-semibold">🌑 Tối GIS</button>
             </div>
           </div>
+
+          <div id="ent-route-focus-bar" class="hidden px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-500/70 text-cyan-100 text-[11px] flex items-center justify-between gap-2"></div>
 
           <div id="ent-map" class="border border-emerald-800/30"></div>
 
@@ -302,11 +305,13 @@
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Cảnh báo (10–25cm)</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Báo động (25–35cm)</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>Nguy cấp (≥35cm)</span>
+              <span class="flex items-center gap-1 font-bold text-amber-600">🚩 Vị trí xuất phát</span>
+              <span class="flex items-center gap-1 font-bold text-cyan-600">🚛 Xe xuất bến</span>
               <span class="flex items-center gap-1">🏭 Kho / Nhà máy của đơn vị</span>
-              <span class="flex items-center gap-1">📦 Điểm giao hàng</span>
+              <span class="flex items-center gap-1 font-bold text-rose-600">📦 Điểm giao hàng (#1, #2...)</span>
               <span class="flex items-center gap-1"><span class="w-4 h-0.5 bg-cyan-500 inline-block"></span>Lộ trình Trung tâm đã cấp</span>
             </div>
-            <span class="font-mono text-[10px]">Tự động làm mới theo Lệnh Chỉ Huy</span>
+            <span class="font-mono text-[10px]">Bấm vào tuyến hoặc hàng xe để lọc chi tiết</span>
           </div>
         </div>
 
@@ -1314,17 +1319,27 @@
         `${statusPrefix} Điều phối <strong>${rt.total_vehicles_assigned} xe</strong> phục vụ <strong>${rt.total_orders_serviced} đơn hàng</strong> • ` +
         `Tổng quãng đường an toàn: <strong class="font-mono text-emerald-700">${rt.total_detour_km} km</strong> • <strong>0 xe bị thủy kích</strong>.`;
 
-      document.getElementById('tbl-ent-routes').innerHTML = (rt.routes || []).map((r) => `
-        <tr>
+      document.getElementById('tbl-ent-routes').innerHTML = (rt.routes || []).map((r) => {
+        const isActive = (r.orders_serviced || []).length > 0;
+        const wps = r.waypoints || [];
+        const originLabel = (wps[0] && wps[0].location_name) || r.depot_label || 'Kho xuất phát đơn vị';
+        const stopNames = wps.filter((w) => w.order_id).map((w, idx) => `#${idx + 1} ${w.location_name || w.node_id} (${w.arrival_clock})`);
+        const isSel = selectedEntVehicleId && selectedEntVehicleId === r.vehicle_id;
+        return `
+        <tr onclick="selectEntVehicleRoute('${isActive ? r.vehicle_id : ''}')" class="${isActive ? 'cursor-pointer hover:bg-emerald-50/70' : ''} ${isSel ? 'bg-cyan-50/90 ring-1 ring-inset ring-cyan-500' : ''}">
           <td class="py-2 px-2 font-mono font-bold text-emerald-700">${(r.plate_no_hash || '').slice(0, 10).toUpperCase()}</td>
           <td class="py-2 px-2">${r.vehicle_type} (gầm ${r.max_wading_depth_cm}cm)</td>
           <td class="py-2 px-2"><span class="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-400 text-emerald-900 font-bold text-[10.5px]">${r.strategy}</span></td>
           <td class="py-2 px-2 font-mono font-bold">${r.planned_departure_clock}</td>
           <td class="py-2 px-2 font-mono font-bold">${(r.orders_serviced || []).length} đơn</td>
-          <td class="py-2 px-2 ent-muted">${r.total_distance_km} km • ${r.bypass_corridor || 'Hành lang OSM né ngập'}</td>
+          <td class="py-2 px-2 ent-muted">
+            <div>${r.total_distance_km} km • ${r.bypass_corridor || 'Hành lang OSM né ngập'}</div>
+            ${isActive ? `<div class="text-[10px] mt-0.5 text-emerald-800"><b>🚩 Xuất phát:</b> ${originLabel} &rarr; <b>📦 Giao:</b> ${stopNames.join(' • ') || (r.orders_serviced || []).length + ' điểm'}</div>` : ''}
+          </td>
           <td class="py-2 px-2 font-mono">${fmtVnd(r.detour_fuel_cost_vnd)}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
 
       const advEl = document.getElementById('pumps-advisory-banner');
       if (!opt.milp_pump_enabled && rs.advisory_notes) {
@@ -1488,43 +1503,169 @@
       }).join('');
     }
 
+    let selectedEntVehicleId = null;
+
+    function selectEntVehicleRoute(vehicleId) {
+      selectedEntVehicleId = (vehicleId && selectedEntVehicleId !== vehicleId) ? vehicleId : null;
+      if (currentWorkspace) {
+        renderOptimizationTables(currentWorkspace.optimization || {}, currentWorkspace.command_center_sync || {});
+        renderMap(currentWorkspace, false);
+      }
+    }
+
+    function pickEntVehicleAnchor(latlngs, idx) {
+      if (!Array.isArray(latlngs) || !latlngs.length) return null;
+      if (latlngs.length === 1) return latlngs[0];
+      const frac = 0.28 + (idx % 3) * 0.14;
+      const pos = Math.max(1, Math.min(latlngs.length - 1, Math.floor((latlngs.length - 1) * frac)));
+      return latlngs[pos];
+    }
+
     function renderMap(ws, preserveViewport = false) {
       if (!mapLayers) return;
       mapLayers.clearLayers();
       const bounds = [];
+      let focusedBounds = [];
+
+      const routes = ((ws.optimization && ws.optimization.routing && ws.optimization.routing.routes) || []);
+      const activeRoutes = routes.filter((r) => (r.orders_serviced || []).length > 0 && Array.isArray(r.route_geometry) && r.route_geometry.length >= 2);
+      if (selectedEntVehicleId && !activeRoutes.some((r) => r.vehicle_id === selectedEntVehicleId)) {
+        selectedEntVehicleId = null;
+      }
+
+      const resetBtn = document.getElementById('ent-route-reset-btn');
+      const focusBar = document.getElementById('ent-route-focus-bar');
+      if (resetBtn) resetBtn.classList.toggle('hidden', !selectedEntVehicleId);
+      if (focusBar) {
+        if (selectedEntVehicleId) {
+          const selR = activeRoutes.find((r) => r.vehicle_id === selectedEntVehicleId);
+          if (selR) {
+            const wps = selR.waypoints || [];
+            const oriName = (wps[0] && wps[0].location_name) || selR.depot_label || 'Kho đơn vị';
+            const stopCount = wps.filter((w) => w.order_id).length || (selR.orders_serviced || []).length;
+            focusBar.classList.remove('hidden');
+            focusBar.innerHTML = `<span>🚛 Đang hiển thị tuyến <b>${(selR.plate_no_hash || '').slice(0, 8).toUpperCase()}</b> (${selR.strategy} • Xuất bến <b>${selR.planned_departure_clock}</b>) | 🚩 Từ: <b>${oriName}</b> &rarr; 📦 <b>${stopCount} điểm giao hàng</b></span><button type="button" onclick="selectEntVehicleRoute(null)" class="px-2 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold shrink-0">Xem tất cả</button>`;
+          }
+        } else {
+          focusBar.classList.add('hidden');
+          focusBar.innerHTML = '';
+        }
+      }
 
       (ws.flood_roads || []).forEach((rd) => {
         const d = rd.depth_cm;
         const col = d >= 35 ? '#ef4444' : (d >= 25 ? '#f97316' : (d >= 10 ? '#eab308' : '#22c55e'));
-        L.polyline(rd.latlngs, { color: col, weight: d >= 25 ? 5 : 3, opacity: 0.8 })
+        L.polyline(rd.latlngs, { color: col, weight: d >= 25 ? 4.5 : 2.5, opacity: selectedEntVehicleId ? 0.45 : 0.78 })
           .bindPopup(`<strong>${rd.road_name}</strong><br/>Độ sâu dự báo: <b>${d} cm</b>`)
           .addTo(mapLayers);
       });
 
-      ((ws.optimization && ws.optimization.routing && ws.optimization.routing.routes) || []).forEach((r, idx) => {
-        if (r.route_geometry && r.route_geometry.length >= 2 && (r.orders_serviced || []).length > 0) {
-          const palette = ['#06b6d4', '#10b981', '#f59e0b', '#38bdf8'];
-          L.polyline(r.route_geometry, {
-            color: '#ffffff',
-            weight: 7.5,
-            opacity: 0.8,
-          }).addTo(mapLayers);
-          L.polyline(r.route_geometry, {
-            color: palette[idx % palette.length],
-            weight: 5,
-            dashArray: '10, 6',
-            opacity: 1.0,
-          }).bindPopup(`🚛 Xe <b>${(r.plate_no_hash || '').slice(0, 8)}</b> (${r.strategy}) • ${r.total_distance_km} km`).addTo(mapLayers);
+      // Build order -> assigned vehicle & stop sequence lookup + track unique departure origins
+      const orderAssignMap = {};
+      const originGroups = new Map();
+
+      activeRoutes.forEach((r, idx) => {
+        const isSel = selectedEntVehicleId === r.vehicle_id;
+        const isDimmed = Boolean(selectedEntVehicleId && !isSel);
+        const palette = ['#06b6d4', '#10b981', '#f59e0b', '#38bdf8'];
+        const routeCol = palette[idx % palette.length];
+        const wps = r.waypoints || [];
+        const depWp = wps[0];
+        const startPt = (depWp && depWp.lat != null && depWp.lng != null) ? [depWp.lat, depWp.lng] : r.route_geometry[0];
+        const originLabel = (depWp && depWp.location_name) || r.depot_label || ((ws.facilities && ws.facilities[0] && ws.facilities[0].name) || 'Bãi xuất phát đơn vị');
+
+        if (startPt && startPt.length >= 2) {
+          const okKey = `${Number(startPt[0]).toFixed(4)},${Number(startPt[1]).toFixed(4)}`;
+          if (!originGroups.has(okKey)) {
+            originGroups.set(okKey, { latlng: startPt, label: originLabel, departures: [] });
+          }
+          originGroups.get(okKey).departures.push({
+            vehicle_id: r.vehicle_id,
+            plate: (r.plate_no_hash || '').slice(0, 8).toUpperCase(),
+            clock: r.planned_departure_clock,
+            strategy: r.strategy,
+            orders_cnt: (r.orders_serviced || []).length,
+            dimmed: isDimmed,
+          });
+        }
+
+        let stopIdx = 0;
+        wps.forEach((wp) => {
+          if (!wp.order_id) return;
+          stopIdx += 1;
+          orderAssignMap[wp.order_id] = {
+            vehicle_id: r.vehicle_id,
+            plate: (r.plate_no_hash || '').slice(0, 8).toUpperCase(),
+            vehicle_type: r.vehicle_type,
+            strategy: r.strategy,
+            dep_clock: r.planned_departure_clock,
+            origin_label: originLabel,
+            arr_clock: wp.arrival_clock,
+            stop_num: stopIdx,
+            water_depth_cm: wp.water_depth_cm,
+            route_col: routeCol,
+            location_name: wp.location_name,
+          };
+        });
+
+        const stopsSummary = wps
+          .filter((w) => w.order_id)
+          .map((w, sIdx) => `<div>#${sIdx + 1} 📦 <b>${w.location_name || w.node_id}</b> (đến ${w.arrival_clock})</div>`)
+          .join('');
+        const routePopupHtml = `
+          <div style="min-width:210px">
+            <strong>🚛 Xe ${(r.plate_no_hash || '').slice(0, 8).toUpperCase()}</strong> (${r.strategy})<br/>
+            <span>🚩 <b>Xuất phát:</b> ${originLabel} (lúc <b>${r.planned_departure_clock}</b>)</span><br/>
+            <span>📏 Quãng đường: <b>${r.total_distance_km} km</b></span>
+            <div style="margin-top:4px;padding-top:4px;border-top:1px solid #cbd5e1">
+              <b>📦 Các điểm giao (${(r.orders_serviced || []).length} đơn):</b>
+              ${stopsSummary}
+            </div>
+          </div>
+        `;
+
+        const halo = L.polyline(r.route_geometry, {
+          color: '#ffffff',
+          weight: isSel ? 8.5 : 7.0,
+          opacity: isDimmed ? 0.15 : 0.85,
+        }).addTo(mapLayers);
+        const line = L.polyline(r.route_geometry, {
+          color: routeCol,
+          weight: isSel ? 5.5 : 4.5,
+          dashArray: '10, 6',
+          opacity: isDimmed ? 0.22 : 1.0,
+        }).bindPopup(routePopupHtml).addTo(mapLayers);
+        halo.on('click', () => selectEntVehicleRoute(r.vehicle_id));
+        line.on('click', () => selectEntVehicleRoute(r.vehicle_id));
+
+        if (isSel) {
+          r.route_geometry.forEach((pt) => focusedBounds.push(pt));
+        }
+
+        // Truck badge moving out from Departure Origin along the route
+        const vehPt = pickEntVehicleAnchor(r.route_geometry, idx);
+        if (vehPt) {
+          const truckHtml = `<div style="opacity:${isDimmed ? 0.25 : 1}; background:#090d16; border:2px solid ${routeCol}; color:#ffffff; border-radius:999px; padding:2px 7px; font-size:10px; font-weight:800; white-space:nowrap; display:inline-flex; align-items:center; gap:3px; box-shadow:0 2px 8px rgba(0,0,0,.85);">🚛 ${r.planned_departure_clock}</div>`;
+          L.marker(vehPt, {
+            icon: L.divIcon({ html: truckHtml, className: '', iconSize: [74, 22], iconAnchor: [37, 11] }),
+            zIndexOffset: isSel ? 850 : 450,
+          })
+            .bindTooltip(`Xe ${(r.plate_no_hash || '').slice(0, 8).toUpperCase()} • Bấm để xem tuyến`, { direction: 'top' })
+            .bindPopup(routePopupHtml)
+            .on('click', () => selectEntVehicleRoute(r.vehicle_id))
+            .addTo(mapLayers);
         }
       });
 
+      // Facilities (Kho / Nhà máy)
       (ws.facilities || []).forEach((f) => {
         bounds.push([f.lat, f.lng]);
         const bgCol = f.facility_type === 'FACTORY' ? '#047857' : '#0f766e';
         const emoji = f.facility_type === 'FACTORY' ? '🏭' : '🏢';
         const iconHtml = `<div style="width:30px;height:30px;background:${bgCol};color:#fff;border:2.5px solid #fff;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.55)">${emoji}</div>`;
         L.marker([f.lat, f.lng], {
-          icon: L.divIcon({ html: iconHtml, className: '', iconSize: [30, 30], iconAnchor: [15, 15] })
+          icon: L.divIcon({ html: iconHtml, className: '', iconSize: [30, 30], iconAnchor: [15, 15] }),
+          zIndexOffset: 500,
         })
           .bindTooltip(`${f.name} (${f.predicted_water_depth_cm}cm)`, { direction: 'top', offset: [0, -14], className: 'ent-fac-tip' })
           .bindPopup(
@@ -1533,15 +1674,60 @@
           .addTo(mapLayers);
       });
 
+      // Explicit Origin / Departure Pins (🚩 Vị trí xuất phát)
+      originGroups.forEach((og) => {
+        const activeDeps = og.departures.filter((d) => !d.dimmed);
+        if (selectedEntVehicleId && activeDeps.length === 0) return;
+        const depPt = [og.latlng[0], og.latlng[1]];
+        bounds.push(depPt);
+        if (selectedEntVehicleId) focusedBounds.push(depPt);
+        const clocks = (activeDeps.length ? activeDeps : og.departures).map((d) => d.clock).join(', ');
+        const originHtml = `<div style="background:#059669; color:#ffffff; border:2px solid #fef08a; border-radius:999px; padding:2px 8px; font-size:10px; font-weight:900; white-space:nowrap; display:inline-flex; align-items:center; gap:3px; box-shadow:0 3px 10px rgba(0,0,0,.85);">🚩 Xuất phát${clocks ? ' • ' + clocks : ''}</div>`;
+        const depLines = og.departures.map((d) => `<div>• 🚛 <b>${d.plate}</b> (${d.strategy}) — Xuất bến <b>${d.clock}</b> • ${d.orders_cnt} đơn</div>`).join('');
+        L.marker(depPt, {
+          icon: L.divIcon({ html: originHtml, className: '', iconSize: [128, 24], iconAnchor: [64, -12] }),
+          zIndexOffset: 750,
+        })
+          .bindTooltip(`🚩 Vị trí xuất phát: ${og.label}`, { direction: 'top', offset: [0, -8] })
+          .bindPopup(`<div><strong>🚩 VỊ TRÍ XUẤT PHÁT ĐỘI XE</strong><br/><b>${og.label}</b><div style="margin-top:4px">${depLines}</div></div>`)
+          .addTo(mapLayers);
+      });
+
+      // Explicit Order Delivery Pins (📦 Điểm giao hàng + Thứ tự #1, #2...)
       (ws.orders || []).forEach((o) => {
         bounds.push([o.lat, o.lng]);
-        L.circleMarker([o.lat, o.lng], {
-          radius: 6,
-          color: '#ffffff',
-          weight: 1.5,
-          fillColor: o.priority === 'CRITICAL' ? '#e11d48' : '#0284c7',
-          fillOpacity: 0.95,
-        }).bindPopup(`📦 Đơn giao <b>${o.destination_node}</b> (${o.priority}) • ${fmtVnd(o.order_value_vnd)}`).addTo(mapLayers);
+        const assign = orderAssignMap[o.id];
+        const isAssignedToSel = !selectedEntVehicleId || (assign && assign.vehicle_id === selectedEntVehicleId);
+        if (selectedEntVehicleId && assign && assign.vehicle_id === selectedEntVehicleId) {
+          focusedBounds.push([o.lat, o.lng]);
+        }
+        const pri = String(o.priority || 'NORMAL').toUpperCase();
+        const bgCol = pri === 'CRITICAL' ? '#e11d48' : (pri === 'HIGH' ? '#f59e0b' : '#0284c7');
+        const txtCol = pri === 'HIGH' ? '#0f172a' : '#ffffff';
+        const badgeTxt = assign ? `#${assign.stop_num}` : '📦';
+        const dispTitle = (assign && assign.location_name) || o.location_name || o.destination_node;
+        const pinOpacity = isAssignedToSel ? 1.0 : 0.22;
+
+        const orderIcon = L.divIcon({
+          html: `<div style="opacity:${pinOpacity}; display:inline-flex; align-items:center; gap:2px; background:${bgCol}; color:${txtCol}; border:2px solid #ffffff; border-radius:999px; padding:1px 6px; font-size:10px; font-weight:900; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,.75);"><span>📦</span><span>${badgeTxt}</span></div>`,
+          className: '',
+          iconSize: [38, 22],
+          iconAnchor: [19, 11],
+        });
+
+        const assignHtml = assign
+          ? `<div style="margin-top:4px;padding-top:4px;border-top:1px solid #cbd5e1;color:#0f766e"><b>🚛 Xe ${assign.plate}</b> (${assign.strategy})<br/>🚩 Từ: ${assign.origin_label}<br/>🕒 Xuất bến ${assign.dep_clock} &rarr; Đến điểm #${assign.stop_num}: <b>${assign.arr_clock}</b></div>`
+          : `<div style="margin-top:4px;color:#64748b">Đang chờ phân tuyến tự động</div>`;
+
+        L.marker([o.lat, o.lng], {
+          icon: orderIcon,
+          zIndexOffset: isAssignedToSel ? (pri === 'CRITICAL' ? 620 : 580) : 200,
+        })
+          .bindTooltip(`📦 ${assign ? 'Điểm giao #' + assign.stop_num + ': ' : 'Điểm giao: '}${dispTitle}`, { direction: 'top', offset: [0, -10] })
+          .bindPopup(
+            `<div style="min-width:205px"><strong>📦 Điểm Giao Hàng${assign ? ' #' + assign.stop_num : ''}</strong><br/><b>${dispTitle}</b> (${pri})<br/>Giá trị: <b>${fmtVnd(o.order_value_vnd)}</b> • Hạn SLA: <b>${o.deadline_hour}h</b>${assignHtml}</div>`
+          )
+          .addTo(mapLayers);
       });
 
       // Overlay live flood-avoiding Rescue / Mobile Pump routes dispatched from /rescue -> this Enterprise!
@@ -1567,8 +1753,9 @@
         }
       });
 
-      if (bounds.length > 0 && !preserveViewport) {
-        entMap.fitBounds(bounds, { padding: [42, 42], maxZoom: 14 });
+      const targetBounds = (selectedEntVehicleId && focusedBounds.length > 0) ? focusedBounds : bounds;
+      if (targetBounds.length > 0 && !preserveViewport) {
+        entMap.fitBounds(targetBounds, { padding: [46, 46], maxZoom: 14 });
       }
       setTimeout(() => entMap.invalidateSize(), 80);
     }
