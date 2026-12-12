@@ -19,6 +19,17 @@ coverage.xml
 .pytest_cache/
 .git
 .gitignore
+.env
+.env.*
+*.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+fec_local.db
 test_fec.db
+tests/
+storage/uploads/*
 scratch*
 f01*
