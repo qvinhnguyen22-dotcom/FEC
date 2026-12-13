@@ -127,6 +127,85 @@
   let dcAllEnterprises = [];
   let dcEntPage = 1;
   const DC_ENT_PAGE_SIZE = 10;
+  let dcUsrPage = 1;
+  let dcUsrTotalPages = 1;
+  let dcUsrDebounceTimer = null;
+
+  window.switchDcHubTab = function (tab) {
+    const isUsers = tab === 'users';
+    document.getElementById('dc-panel-enterprises')?.classList.toggle('hidden', isUsers);
+    document.getElementById('dc-panel-users')?.classList.toggle('hidden', !isUsers);
+    const bEnt = document.getElementById('dc-tab-btn-ents');
+    const bUsr = document.getElementById('dc-tab-btn-users');
+    if (bEnt) bEnt.className = !isUsers ? 'px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-xs' : 'px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs';
+    if (bUsr) bUsr.className = isUsers ? 'px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-xs' : 'px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs';
+    if (isUsers) {
+      loadDcUsersDirectory(dcUsrPage);
+    }
+  };
+
+  window.debouncedLoadDcUsers = function () {
+    if (dcUsrDebounceTimer) clearTimeout(dcUsrDebounceTimer);
+    dcUsrDebounceTimer = setTimeout(() => loadDcUsersDirectory(1), 200);
+  };
+
+  window.stepDcUsrPage = function (delta) {
+    const next = Math.max(1, Math.min(dcUsrTotalPages, dcUsrPage + delta));
+    if (next !== dcUsrPage) loadDcUsersDirectory(next);
+  };
+
+  async function loadDcUsersDirectory(page = 1) {
+    const tbody = document.getElementById('dc-users-tbody');
+    if (!tbody) return;
+    if (!_getAnyPortalToken()) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-amber-300 font-semibold">🔒 Vui lòng bấm "Đăng nhập" (Admin / Chỉ huy) ở góc trên phải để xem Danh bạ Users thực.</td></tr>';
+      return;
+    }
+    dcUsrPage = Math.max(1, Number(page || 1));
+    const qs = new URLSearchParams({
+      page: '1',
+      page_size: '5',
+      user_page: String(dcUsrPage),
+      user_page_size: '15',
+      user_search: (document.getElementById('dc-usr-search')?.value || '').trim(),
+      role: (document.getElementById('dc-usr-role')?.value || '').trim(),
+    });
+    try {
+      const res = await cmdFetch(`/api/v1/enterprise/scale-demo/overview?${qs.toString()}`);
+      if (!res.ok) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-rose-300 font-semibold">Không đủ quyền truy cập danh bạ Users (cần Admin / Chỉ huy).</td></tr>';
+        return;
+      }
+      const d = await res.json();
+      const uDir = d.users_directory || {};
+      const sum = d.summary || {};
+      dcUsrPage = uDir.page || 1;
+      dcUsrTotalPages = uDir.total_pages || 1;
+
+      const sqlPill = document.getElementById('dc-scale-sql-pill');
+      if (sqlPill) sqlPill.textContent = `⚡ SQL Query: ${d.query_latency_ms ?? '--'} ms • ${Number(sum.total_users || 0).toLocaleString('vi-VN')} Users`;
+      const info = document.getElementById('dc-usr-page-info');
+      if (info) info.textContent = `Hiển thị ${(uDir.items || []).length} / ${Number(uDir.total || 0).toLocaleString('vi-VN')} Users • Trang ${dcUsrPage} / ${dcUsrTotalPages}`;
+
+      tbody.innerHTML = (uDir.items || []).map((u) => {
+        const rCls = u.role === 'ROLE_ENTERPRISE'
+          ? 'bg-indigo-950 text-indigo-300 border-indigo-700'
+          : (u.role === 'ROLE_RESCUE'
+              ? 'bg-amber-950 text-amber-300 border-amber-700'
+              : (u.role === 'ROLE_CITIZEN' ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-blue-950 text-blue-300 border-blue-700'));
+        return `<tr class="hover:bg-slate-800/50 transition">
+          <td class="py-2 px-3 font-semibold text-white">${esc(u.full_name)}</td>
+          <td class="py-2 px-3 font-mono text-cyan-300">${esc(u.username)}</td>
+          <td class="py-2 px-3 font-mono text-slate-300">${esc(u.email)}</td>
+          <td class="py-2 px-3"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${rCls}">${esc(u.role)}</span></td>
+          <td class="py-2 px-3 text-emerald-400 font-bold text-[11px]">● Active</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="py-6 text-center text-slate-400">Không tìm thấy người dùng phù hợp.</td></tr>';
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-rose-300">Lỗi tải danh bạ Users: ${esc(err.message)}</td></tr>`;
+    }
+  }
+  window.loadDcUsersDirectory = loadDcUsersDirectory;
 
   function renderDcEnterpriseTablePage() {
     const tbody = document.getElementById('dc-enterprise-tbody');
@@ -211,14 +290,24 @@
       if (scRes && scRes.ok) {
         const scData = await scRes.json();
         const uTot = (scData.summary && scData.summary.total_users) || 0;
-        setTxt('dc-kpi-users', Number(uTot).toLocaleString('vi-VN') + ' Users');
+        const uFmt = Number(uTot).toLocaleString('vi-VN');
+        setTxt('dc-kpi-users', uFmt + ' Users');
+        setTxt('dc-btn-users-cnt', uFmt);
+        setTxt('dc-tab-cnt-users', uFmt);
+        const sqlPill = document.getElementById('dc-scale-sql-pill');
+        if (sqlPill) sqlPill.textContent = `⚡ SQL Query: ${scData.query_latency_ms ?? '--'} ms • ${uFmt} Users`;
       }
       setTxt('dc-kpi-tenants', `${k.total_enterprises || 0} DN`);
+      setTxt('dc-tab-cnt-ents', `${k.total_enterprises || 0}`);
       setTxt('dc-kpi-facilities', `${k.enterprise_facilities_total || 0} (${k.enterprise_factories || 0} NM • ${k.enterprise_warehouses || 0} Kho)`);
       setTxt('dc-kpi-vehicles', `${k.datacenter_all_vehicles || 0} xe`);
       setTxt('dc-kpi-inventory', fmtVnd(k.total_protected_inventory_vnd || 0));
       setTxt('dc-kpi-pumps', `${k.mutual_aid_shared_pumps_pool || 0} máy bơm`);
       renderDcEnterpriseTablePage();
+      const usrPanel = document.getElementById('dc-panel-users');
+      if (usrPanel && !usrPanel.classList.contains('hidden')) {
+        loadDcUsersDirectory(dcUsrPage);
+      }
     } catch (err) {
       console.warn('FEC3 DataCenter Hub sync warning:', err);
     }

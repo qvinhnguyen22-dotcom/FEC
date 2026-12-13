@@ -104,6 +104,9 @@
           <p class="text-xs text-slate-400 mt-0.5">Tự động thu thập, ẩn danh hóa PII (Nghị định 13/2023) và cộng dồn kho hàng, nhà máy, số xe tải từ các đơn vị thành viên gửi lên.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="dc-btn-view-users" onclick="switchDcHubTab('users')" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+            👥 Xem Danh Bạ Users (<span id="dc-btn-users-cnt">--</span>)
+          </button>
           <button type="button" id="dc-btn-scale-activate" onclick="triggerActivateScaleDemo()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
             ⚡ Scale 1.000 Users / 50 DN
           </button>
@@ -117,13 +120,16 @@
         </div>
       </div>
 
-      <!-- 6 Aggregated KPIs (Including Live Total Users Scale Metric) -->
+      <!-- 6 Aggregated KPIs (Including Clickable Live Total Users Scale Metric) -->
       <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
-        <div class="bg-slate-900/80 border border-emerald-700/60 rounded-xl p-3">
-          <div class="text-slate-400 text-[11px]">Tổng Users Hệ Thống</div>
+        <div onclick="switchDcHubTab('users')" title="Bấm để xem toàn bộ danh bạ Users thực" class="cursor-pointer bg-slate-900/80 hover:bg-slate-800/90 border border-emerald-500/70 rounded-xl p-3 transition">
+          <div class="text-emerald-300 text-[11px] font-bold flex items-center justify-between">
+            <span>Tổng Users Hệ Thống</span>
+            <span class="text-[10px] underline">Xem →</span>
+          </div>
           <div id="dc-kpi-users" class="text-xl font-black text-emerald-400 font-mono mt-1">--</div>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+        <div onclick="switchDcHubTab('enterprises')" title="Bấm để xem danh sách Doanh nghiệp" class="cursor-pointer bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 rounded-xl p-3 transition">
           <div class="text-slate-400 text-[11px]">Doanh Nghiệp &amp; Nhà Máy</div>
           <div id="dc-kpi-tenants" class="text-xl font-black text-white font-mono mt-1">--</div>
         </div>
@@ -145,34 +151,84 @@
         </div>
       </div>
 
-      <!-- Search & Pagination Controls for 50 Enterprises -->
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <input id="dc-ent-search" type="text" oninput="filterDcEnterpriseTable()" placeholder="🔍 Tìm nhanh trong 50 Doanh nghiệp (tên công ty, mã DN, email...)" class="w-full sm:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-100 text-xs" />
-        <div class="flex items-center gap-2 text-[11px] text-slate-400">
-          <span id="dc-ent-page-info">Hiển thị 0 doanh nghiệp</span>
-          <button type="button" onclick="stepDcEntPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">← Trước</button>
-          <button type="button" onclick="stepDcEntPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Sau →</button>
+      <!-- Switch Tabs: 50 Enterprises vs 1,000 Real Users -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 text-xs">
+        <div class="flex items-center gap-2">
+          <button type="button" id="dc-tab-btn-ents" onclick="switchDcHubTab('enterprises')" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-xs">
+            🏢 Danh Sách Doanh Nghiệp (<span id="dc-tab-cnt-ents">--</span>)
+          </button>
+          <button type="button" id="dc-tab-btn-users" onclick="switchDcHubTab('users')" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
+            👥 Danh Bạ Người Dùng Thực (<span id="dc-tab-cnt-users">--</span>)
+          </button>
+        </div>
+        <span id="dc-scale-sql-pill" class="text-[11px] font-mono text-cyan-300">⚡ SQL Real-Time Pagination</span>
+      </div>
+
+      <!-- PANEL 1: MULTI-ENTERPRISE TABLE -->
+      <div id="dc-panel-enterprises" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <input id="dc-ent-search" type="text" oninput="filterDcEnterpriseTable()" placeholder="🔍 Tìm nhanh trong 50 Doanh nghiệp (tên công ty, mã DN, email...)" class="w-full sm:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-100 text-xs" />
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span id="dc-ent-page-info">Hiển thị 0 doanh nghiệp</span>
+            <button type="button" onclick="stepDcEntPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">← Trước</button>
+            <button type="button" onclick="stepDcEntPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Sau →</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                <th class="py-2 px-3">Doanh Nghiệp / Nhà Máy Gửi Dữ Liệu</th>
+                <th class="py-2 px-3">Loại Hình</th>
+                <th class="py-2 px-3">Gói Thuê Bao</th>
+                <th class="py-2 px-3">Kho &amp; Xưởng</th>
+                <th class="py-2 px-3">Số Xe Tải</th>
+                <th class="py-2 px-3">Giá Trị Hàng Hóa</th>
+                <th class="py-2 px-3">Chia Sẻ Cứu Hộ</th>
+                <th class="py-2 px-3">Kiểm Toán SHA-256</th>
+                <th class="py-2 px-3 text-right">Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="dc-enterprise-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
         </div>
       </div>
 
-      <!-- Multi-Enterprise Table -->
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs border-collapse">
-          <thead>
-            <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
-              <th class="py-2 px-3">Doanh Nghiệp / Nhà Máy Gửi Dữ Liệu</th>
-              <th class="py-2 px-3">Loại Hình</th>
-              <th class="py-2 px-3">Gói Thuê Bao</th>
-              <th class="py-2 px-3">Kho &amp; Xưởng</th>
-              <th class="py-2 px-3">Số Xe Tải</th>
-              <th class="py-2 px-3">Giá Trị Hàng Hóa</th>
-              <th class="py-2 px-3">Chia Sẻ Cứu Hộ</th>
-              <th class="py-2 px-3">Kiểm Toán SHA-256</th>
-              <th class="py-2 px-3 text-right">Thao Tác</th>
-            </tr>
-          </thead>
-          <tbody id="dc-enterprise-tbody" class="divide-y divide-slate-800/70"></tbody>
-        </table>
+      <!-- PANEL 2: 1,000 REAL USERS DIRECTORY -->
+      <div id="dc-panel-users" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 flex-1">
+            <input id="dc-usr-search" type="text" oninput="debouncedLoadDcUsers()" placeholder="🔍 Tìm người dùng theo tên, username, email (VD: user0500, dn011, cuuho...)" class="flex-1 min-w-[220px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-100 text-xs" />
+            <select id="dc-usr-role" onchange="loadDcUsersDirectory(1)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs">
+              <option value="">Tất cả Vai trò</option>
+              <option value="ROLE_CITIZEN">Người dân / Tài xế (ROLE_CITIZEN)</option>
+              <option value="ROLE_ENTERPRISE">Quản trị Doanh nghiệp (ROLE_ENTERPRISE)</option>
+              <option value="ROLE_RESCUE">Đội Cứu hộ Đối tác (ROLE_RESCUE)</option>
+              <option value="COMMAND_STAFF">Ban Chỉ huy / Admin / CFO</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span id="dc-usr-page-info">Trang 1 / 1</span>
+            <button type="button" onclick="stepDcUsrPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">← Trước</button>
+            <button type="button" onclick="stepDcUsrPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Sau →</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                <th class="py-2 px-3">Họ Tên / Chức Danh</th>
+                <th class="py-2 px-3">Username</th>
+                <th class="py-2 px-3">Email Đăng Nhập</th>
+                <th class="py-2 px-3">Vai Trò RBAC</th>
+                <th class="py-2 px-3">Trạng Thái</th>
+              </tr>
+            </thead>
+            <tbody id="dc-users-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -1349,6 +1405,6 @@
       }
     }
   </script>
-  <script src="/static/js/fec3_platform.js?v=20261213scale"></script>
+  <script src="/static/js/fec3_platform.js?v=20261213users"></script>
 </body>
 </html>
