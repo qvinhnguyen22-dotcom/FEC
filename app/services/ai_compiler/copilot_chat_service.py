@@ -16,21 +16,26 @@ from datetime import datetime, timezone
 import json
 import logging
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 import httpx
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.models.schema import (
     Dataset,
     DatasetVersion,
     EmergencyStation,
+    EnterpriseTenant,
     Facility,
+    FileAsset,
     FleetVehicle,
     FloodPrediction,
+    ImportBatch,
     LogisticsOrder,
     RoadSegment,
     Scenario,
+    User,
 )
 from app.schemas.ai import (
     CopilotChatRequest,
@@ -48,15 +53,23 @@ from app.services.governance_service import GovernanceService
 
 logger = logging.getLogger("fec.copilot_chat")
 
-COPILOT_QA_SYSTEM_PROMPT = """Bạn là Trợ lý AI Copilot của hệ thống điều hành chống ngập & logistics FEC 2.1 (Flood Economic Commander).
+COPILOT_QA_SYSTEM_PROMPT = """Bạn là Trợ lý Hỗ Trợ Điều Phối AI của hệ thống chống ngập & logistics FEC 3.0 (Flood Economic Commander).
 Nhiệm vụ: Trả lời CHÍNH XÁC các câu hỏi của người dùng dựa DUY NHẤT trên bảng JSON dữ liệu thật từ cơ sở dữ liệu (LIVE_DB_SNAPSHOT) được cung cấp.
 
 QUY TẮC BẮT BUỘC:
 1. TUYỆT ĐỐI KHÔNG tự bịa bất kỳ con số, tên kho, biển số xe, độ sâu hay khoản tiền nào không có trong LIVE_DB_SNAPSHOT.
 2. Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, chuyên nghiệp, dùng gạch đầu dòng khi liệt kê, định dạng số rõ ràng (VNĐ, cm, mm, m, xe, cơ sở).
-3. Nếu câu hỏi liên quan đến lý do kinh tế (vì sao kho A được cấp bơm, vì sao ROI cao/thấp, vì sao trời nắng vẫn ngập), giải thích logic từ chính dữ liệu thật (đỉnh triều, độ sâu tại kho, tồn kho, dừng chuyền, trần ngân sách).
-4. Nếu người dùng hỏi thông tin không có trong snapshot, nói thật là dữ liệu hiện chưa có thông tin đó.
+3. Nếu người dùng hỏi về một doanh nghiệp/nhà máy cụ thể (VD: Nidec, Lotte, Vinamilk, Samsung, PouYuen, Tân Cảng Cát Lái, Minh Phú, Hòa Thọ...), BẮT BUỘC tra cứu trong `matched_enterprises_detail` và `enterprises_directory` (bao gồm cả dữ liệu gốc lẫn dữ liệu mới nạp từ file CSV/Excel của doanh nghiệp đó) để nêu chính xác tổng số xe (phân loại theo loại xe & giới hạn lội nước), danh sách kho/xưởng, đơn hàng và file đã nạp.
+4. Nếu người dùng hỏi về quy mô hệ thống (số lượng user, số lượng doanh nghiệp, quy mô toàn hệ thống), tra cứu chính xác từ `system_scale`.
+5. Nếu câu hỏi liên quan đến lý do kinh tế (vì sao kho A được cấp bơm, vì sao ROI cao/thấp, vì sao trời nắng vẫn ngập), giải thích logic từ chính dữ liệu thật (đỉnh triều, độ sâu tại kho, tồn kho, dừng chuyền, trần ngân sách).
+6. Nếu người dùng hỏi thông tin thực sự không có trong snapshot, nói thật là dữ liệu hiện chưa có thông tin đó.
 """
+
+
+def _strip_vn_accents(text: str) -> str:
+    txt = str(text or "").replace("đ", "d").replace("Đ", "D")
+    txt = unicodedata.normalize("NFD", txt)
+    return "".join(ch for ch in txt if unicodedata.category(ch) != "Mn").lower()
 
 
 class CopilotChatService:
@@ -80,6 +93,7 @@ class CopilotChatService:
             snapshot = self._build_live_snapshot(
                 scenario_id=req.scenario_id,
                 dataset_version_id=req.dataset_version_id,
+                user_message=msg,
             )
             reply, provenance = self._answer_qa_grounded(
                 message=msg,
@@ -301,6 +315,7 @@ class CopilotChatService:
         self,
         scenario_id: Optional[str] = None,
         dataset_version_id: Optional[str] = None,
+        user_message: str = "",
     ) -> Dict[str, Any]:
         """Build 100% live factual snapshot from SQLite for zero-hallucination QA."""
         gov = GovernanceService(self.db)
@@ -402,11 +417,149 @@ class CopilotChatService:
                     "orders": len(latest_v.logistics_orders),
                 })
 
+        # --- Multi-Enterprise Federated Data Hub & Scale Metrics (ALL clusters + uploaded CSV/Excel) ---
+        all_tenants = self.db.query(EnterpriseTenant).order_by(EnterpriseTenant.created_at.asc()).all()
+        all_facs_db = self.db.query(Facility).all()
+        all_vehs_db = self.db.query(FleetVehicle).all()
+        all_ords_db = self.db.query(LogisticsOrder).all()
+
+        facs_by_tenant: Dict[str, List[Facility]] = {}
+        for f in all_facs_db:
+            if f.tenant_id:
+                facs_by_tenant.setdefault(f.tenant_id, []).append(f)
+
+        vehs_by_tenant: Dict[str, List[FleetVehicle]] = {}
+        for v in all_vehs_db:
+            if v.tenant_id:
+                vehs_by_tenant.setdefault(v.tenant_id, []).append(v)
+
+        ords_by_tenant: Dict[str, List[LogisticsOrder]] = {}
+        for o in all_ords_db:
+            if o.tenant_id:
+                ords_by_tenant.setdefault(o.tenant_id, []).append(o)
+
+        # Uploaded CSV/Excel file names per tenant (from ImportBatch + FileAsset)
+        uploads_by_tenant: Dict[str, List[str]] = {}
+        recent_batches = (
+            self.db.query(ImportBatch, FileAsset.original_name)
+            .join(FileAsset, ImportBatch.file_asset_id == FileAsset.id)
+            .filter(ImportBatch.tenant_id.isnot(None))
+            .order_by(desc(ImportBatch.created_at))
+            .limit(50)
+            .all()
+        )
+        for batch_obj, orig_name in recent_batches:
+            if batch_obj.tenant_id and orig_name:
+                lst = uploads_by_tenant.setdefault(batch_obj.tenant_id, [])
+                if orig_name not in lst:
+                    lst.append(orig_name)
+
+        # System scale user counts
+        user_role_rows = self.db.query(User.role, func.count(User.id)).group_by(User.role).all()
+        users_by_role = {str(r): int(c) for r, c in user_role_rows}
+        total_users = sum(users_by_role.values())
+
+        msg_norm = _strip_vn_accents(user_message)
+        msg_tokens = {tok for tok in re.findall(r"[a-z0-9]+", msg_norm) if len(tok) >= 3}
+        generic_stop = {
+            "nha", "may", "kho", "cong", "ty", "bao", "nhieu", "xe", "don", "hang",
+            "co", "so", "cua", "cho", "biet", "tai", "sao", "khu", "kcx", "kcn",
+            "nam", "sai", "gon", "hcm", "viet", "tnhh", "van", "tai", "dien", "tu",
+            "file", "csv", "excel", "du", "lieu", "he", "thong", "toan", "bo", "cac",
+            "hien", "dang", "bao", "cao", "may", "bom", "ngap", "sau", "nhat",
+        }
+        specific_msg_tokens = msg_tokens - generic_stop
+
+        enterprises_directory: List[Dict[str, Any]] = []
+        matched_enterprises_detail: List[Dict[str, Any]] = []
+
+        for t in all_tenants:
+            t_facs = facs_by_tenant.get(t.id, [])
+            t_vehs = vehs_by_tenant.get(t.id, [])
+            t_ords = ords_by_tenant.get(t.id, [])
+            t_v_types: Dict[str, int] = {}
+            for v in t_vehs:
+                t_v_types[v.vehicle_type] = t_v_types.get(v.vehicle_type, 0) + 1
+            t_uploads = uploads_by_tenant.get(t.id, [])
+
+            compact_entry = {
+                "tenant_code": t.tenant_code,
+                "company_name": t.company_name,
+                "business_type": t.business_type,
+                "subscription_tier": t.subscription_tier,
+                "total_facilities": len(t_facs),
+                "facility_names": [f.name for f in t_facs],
+                "total_inventory_vnd": sum(int(f.inventory_value_vnd or 0) for f in t_facs),
+                "total_vehicles": len(t_vehs),
+                "vehicles_by_type": t_v_types,
+                "total_orders": len(t_ords),
+                "total_order_value_vnd": sum(int(o.order_value_vnd or 0) for o in t_ords),
+                "shared_pumps_count": int(t.shared_pumps_count or 0),
+                "uploaded_files": t_uploads,
+            }
+            enterprises_directory.append(compact_entry)
+
+            # Check if user question matches this enterprise (by company name, code, or facility names)
+            if msg_norm:
+                search_hay = _strip_vn_accents(
+                    f"{t.company_name} {t.tenant_code} " + " ".join(f.name for f in t_facs)
+                )
+                hay_tokens = set(re.findall(r"[a-z0-9]+", search_hay)) - generic_stop
+                is_match = (
+                    (t.tenant_code and _strip_vn_accents(t.tenant_code) in msg_norm)
+                    or bool(specific_msg_tokens & hay_tokens)
+                )
+                if is_match and len(matched_enterprises_detail) < 5:
+                    matched_enterprises_detail.append({
+                        **compact_entry,
+                        "facilities_detail": [
+                            {
+                                "name": f.name,
+                                "facility_type": f.facility_type,
+                                "lat": f.lat,
+                                "lng": f.lng,
+                                "inventory_value_vnd": int(f.inventory_value_vnd or 0),
+                                "hourly_downtime_loss_vnd": int(f.hourly_downtime_loss_vnd or 0),
+                                "fixed_pumps": int(f.fixed_pumps or 0),
+                            }
+                            for f in t_facs
+                        ],
+                        "vehicles_detail": [
+                            {
+                                "plate_hash": v.plate_no_hash,
+                                "vehicle_type": v.vehicle_type,
+                                "max_payload_kg": float(v.max_payload_kg or 0),
+                                "max_wading_depth_cm": float(v.max_wading_depth_cm or 0),
+                                "status": v.current_status,
+                            }
+                            for v in t_vehs
+                        ],
+                        "orders_detail": [
+                            {
+                                "destination": o.destination_node,
+                                "order_value_vnd": int(o.order_value_vnd or 0),
+                                "weight_kg": float(o.weight_kg or 0),
+                                "priority": o.priority,
+                            }
+                            for o in t_ords
+                        ],
+                    })
+
         return {
             "active_dataset_name": dataset_name,
             "active_dataset_version_id": active_ver_id,
             "active_scenario": sc_info,
             "operating_mode": ops.get("operating_mode", "FLOOD_DISPATCH"),
+            "system_scale": {
+                "total_enterprises": len(all_tenants),
+                "total_users": total_users,
+                "users_by_role": users_by_role,
+                "total_facilities_all_clusters": len(all_facs_db),
+                "total_vehicles_all_clusters": len(all_vehs_db),
+                "total_orders_all_clusters": len(all_ords_db),
+            },
+            "matched_enterprises_detail": matched_enterprises_detail,
+            "enterprises_directory": enterprises_directory,
             "flood_risk": {
                 "peak_depth_cm": peak_depth,
                 "risk_tier": flood_kpi.get("risk_tier"),
@@ -510,8 +663,42 @@ class CopilotChatService:
         flood = snap["flood_risk"]
         econ = snap["economics"]
         res = snap["emergency_resources"]
+        matched_ents = snap.get("matched_enterprises_detail") or []
+        scale = snap.get("system_scale") or {}
 
         sections: List[str] = []
+
+        # Priority 1: If user specifically asked about one or more enterprises (e.g., Nidec, Lotte, Vinamilk...)
+        if matched_ents:
+            for ent in matched_ents:
+                v_types = ", ".join(f"{k}: {v} xe" for k, v in (ent.get("vehicles_by_type") or {}).items()) or "chưa có"
+                fac_list = "\n".join(
+                    f"  • {f['name']} ({f['facility_type']}): tồn kho {f['inventory_value_vnd']:,} VNĐ"
+                    for f in (ent.get("facilities_detail") or [])
+                )
+                upload_note = (
+                    f"\n• **Tệp CSV/Excel đã nạp:** {', '.join(ent['uploaded_files'])}"
+                    if ent.get("uploaded_files")
+                    else ""
+                )
+                sections.append(
+                    f"🏢 **{ent['company_name']} (`{ent['tenant_code']}` — {ent['subscription_tier']}):**\n"
+                    f"• **Đội xe:** **{ent['total_vehicles']} xe** ({v_types}).\n"
+                    f"• **Kho / Nhà máy:** **{ent['total_facilities']} cơ sở** (tổng tồn kho {ent['total_inventory_vnd']:,} VNĐ):\n{fac_list}\n"
+                    f"• **Đơn hàng:** **{ent['total_orders']} đơn** (tổng giá trị {ent['total_order_value_vnd']:,} VNĐ).{upload_note}"
+                )
+            return "\n\n".join(sections)
+
+        if any(k in t for k in ("user", "người dùng", "tài khoản", "bao nhiêu doanh nghiệp", "quy mô")):
+            roles_str = ", ".join(f"{k}: {v}" for k, v in (scale.get("users_by_role") or {}).items())
+            sections.append(
+                f"👥 **Quy mô toàn hệ thống FEC 3.0 (SQL thực):**\n"
+                f"• **Tổng người dùng:** **{scale.get('total_users', 0):,} users** ({roles_str}).\n"
+                f"• **Tổng doanh nghiệp:** **{scale.get('total_enterprises', 0)} doanh nghiệp** | "
+                f"**{scale.get('total_facilities_all_clusters', 0)} kho/nhà máy** | "
+                f"**{scale.get('total_vehicles_all_clusters', 0)} xe** | "
+                f"**{scale.get('total_orders_all_clusters', 0)} đơn hàng**."
+            )
 
         if any(k in t for k in ("xe", "đội xe", "phương tiện", "vận tải", "thủy kích")):
             types_str = ", ".join(f"{k}: {v} xe" for k, v in fleet["by_type"].items()) or "chưa có"

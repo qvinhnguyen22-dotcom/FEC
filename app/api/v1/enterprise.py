@@ -183,7 +183,9 @@ async def upload_enterprise_excel_or_csv(
     dfs = {}
     try:
         if fname_lower.endswith(".csv"):
-            dfs["sheet1"] = pd.read_csv(io.BytesIO(raw_bytes))
+            from app.services.data_profiler import parse_csv_to_named_dataframes
+            for sname, sdf in parse_csv_to_named_dataframes(raw_bytes, default_sheet_name="sheet1").items():
+                dfs[sname.lower()] = sdf
         else:
             xls = pd.ExcelFile(io.BytesIO(raw_bytes))
             for sname in xls.sheet_names:

@@ -5,6 +5,10 @@ Handles Excel & CSV parsing, SHA-256 calculation, column profiling, type inferen
 """
 
 import os
+import csv
+import io
+import re
+import unicodedata
 import hashlib
 import json
 from typing import Dict, List, Any, Tuple
@@ -16,6 +20,108 @@ from app.core.exceptions import ValidationException
 from app.models.schema import FileAsset, ImportBatch, SheetImport
 from app.schemas.data_center import ColumnProfile, SheetProfile
 from app.services.column_mapper import auto_detect_sheet_type, suggest_column_mappings
+
+
+def _norm_csv_col_token(col_name: Any) -> str:
+    txt = str(col_name or "").replace("đ", "d").replace("Đ", "D")
+    txt = unicodedata.normalize("NFD", txt)
+    txt = "".join(ch for ch in txt if unicodedata.category(ch) != "Mn").lower()
+    return re.sub(r"[^a-z0-9]+", "_", txt).strip("_")
+
+
+def _detect_csv_section_kind(row_cells: List[str]) -> str:
+    tokens = {_norm_csv_col_token(c) for c in row_cells if str(c or "").strip()}
+    if not tokens:
+        return ""
+    if tokens & {
+        "ten_co_so_kho_xuong",
+        "facility_type",
+        "loai_co_so",
+        "inventory_value_vnd",
+        "gia_tri_ton_kho_vnd",
+        "gia_tri_ton_kho",
+        "facility_name",
+    }:
+        return "Facilities"
+    if tokens & {
+        "bien_so_xe",
+        "bien_so",
+        "plate_no",
+        "vehicle_type",
+        "loai_phuong_tien",
+        "max_wading_depth_cm",
+        "gioi_han_loi_nuoc_gam_xe_cm",
+        "gioi_han_loi_nuoc_cm",
+        "max_payload_kg",
+        "tai_trong_toi_da_kg",
+    }:
+        return "Fleet"
+    if tokens & {
+        "diem_giao_hang",
+        "diem_giao",
+        "destination_node",
+        "order_value_vnd",
+        "gia_tri_don_hang_vnd",
+        "khoi_luong_hang_kg",
+        "deadline_hour",
+    }:
+        return "Orders"
+    return ""
+
+
+def parse_csv_to_named_dataframes(raw_bytes: bytes, default_sheet_name: str = "sheet1") -> Dict[str, pd.DataFrame]:
+    """Parse single-table CSV or multi-section Vietnamese/English enterprise CSV into named DataFrames."""
+    text = None
+    for enc in ("utf-8-sig", "utf-8", "cp1258", "latin-1"):
+        try:
+            text = raw_bytes.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if text is None:
+        text = raw_bytes.decode("utf-8", errors="replace")
+
+    all_rows = [
+        [c.strip() for c in r]
+        for r in csv.reader(io.StringIO(text))
+        if any(str(c or "").strip() for c in r)
+    ]
+
+    sections: List[Tuple[str, List[str], List[List[str]]]] = []
+    cur_kind = ""
+    cur_header: List[str] = []
+    cur_data: List[List[str]] = []
+
+    for row in all_rows:
+        kind = _detect_csv_section_kind(row)
+        if kind:
+            if cur_header and cur_data:
+                sections.append((cur_kind, cur_header, cur_data))
+            cur_kind = kind
+            cur_header = [c for c in row if c != ""] or row
+            cur_data = []
+        elif cur_header:
+            # Normalize row width to match current section header
+            width = len(cur_header)
+            padded = (row + [""] * width)[:width]
+            cur_data.append(padded)
+
+    if cur_header and cur_data:
+        sections.append((cur_kind, cur_header, cur_data))
+
+    if len(sections) >= 2:
+        out: Dict[str, pd.DataFrame] = {}
+        for idx, (kind, header, rows) in enumerate(sections):
+            sname = kind if kind not in out else f"{kind}_{idx}"
+            df = pd.DataFrame(rows, columns=header)
+            for col in df.columns:
+                num_col = pd.to_numeric(df[col], errors="coerce")
+                if num_col.notna().sum() == len(df) and len(df) > 0:
+                    df[col] = num_col
+            out[sname] = df
+        return out
+
+    return {default_sheet_name: pd.read_csv(io.BytesIO(raw_bytes))}
 
 
 def calculate_sha256(content: bytes) -> str:
@@ -227,9 +333,8 @@ class DataProfilerService:
                     df = pd.read_excel(excel_file, sheet_name=sheet_name)
                     sheets_dict[sheet_name] = df
             elif ext == ".csv":
-                df = pd.read_csv(storage_path)
                 default_name = os.path.splitext(filename)[0]
-                sheets_dict[default_name] = df
+                sheets_dict.update(parse_csv_to_named_dataframes(content, default_sheet_name=default_name))
         except Exception as e:
             import_batch.status = "REJECTED"
             self.db.commit()
