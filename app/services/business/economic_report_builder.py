@@ -234,11 +234,11 @@ class EconomicReportBuilder:
         sum_veh = 0
 
         for t in tenants:
-            ws = self.portal.get_tenant_workspace(t.id)
-            eco = ws["optimization"]["economics"]
-            inv_v = sum(int(f["inventory_value_vnd"] or 0) for f in ws["facilities"])
-            fcnt = len(ws["facilities"])
-            vcnt = len(ws["vehicles"])
+            snap = self.portal.get_tenant_macro_economics(t)
+            eco = snap["economics"]
+            inv_v = snap["inventory_value_vnd"]
+            fcnt = snap["facilities_count"]
+            vcnt = snap["vehicles_count"]
 
             sum_inv += inv_v
             sum_base += int(eco["baseline_teel_vnd"])
@@ -252,7 +252,7 @@ class EconomicReportBuilder:
             ent_rows_html.append(
                 f"""<tr>
                   <td><strong>{_esc(t.company_name)}</strong><br/><span style="font-size:10.5px;color:#64748b">{_esc(t.tenant_code)} • {_esc(t.business_type)}</span></td>
-                  <td><strong>{_esc(ws['tier_spec']['short_label'])}</strong></td>
+                  <td><strong>{_esc(snap['tier_spec']['short_label'])}</strong></td>
                   <td class="num">{fcnt} cơ sở • {vcnt} xe</td>
                   <td class="num">{_fmt_vnd(inv_v)}</td>
                   <td class="num neg">{_fmt_vnd(eco['baseline_teel_vnd'])}</td>
@@ -397,13 +397,13 @@ class EconomicReportBuilder:
             "\ufeffMa_DN,Ten_Doanh_Nghiep,Loai_Hinh,Goi_Thue_Bao,Phi_Thang_VND,So_Co_So,So_Xe,Ton_Kho_VND,Baseline_TEEL_VND,Optimized_TEEL_VND,Net_Benefit_NEB_VND,ROI"
         ]
         for t in tenants:
-            ws = self.portal.get_tenant_workspace(t.id)
-            eco = ws["optimization"]["economics"]
-            inv_v = sum(int(f["inventory_value_vnd"] or 0) for f in ws["facilities"])
+            snap = self.portal.get_tenant_macro_economics(t)
+            eco = snap["economics"]
+            inv_v = snap["inventory_value_vnd"]
             safe_name = t.company_name.replace(",", " -")
             lines.append(
                 f"{t.tenant_code},{safe_name},{t.business_type},{t.subscription_tier},{t.monthly_fee_vnd},"
-                f"{len(ws['facilities'])},{len(ws['vehicles'])},{inv_v},"
+                f"{snap['facilities_count']},{snap['vehicles_count']},{inv_v},"
                 f"{eco['baseline_teel_vnd']},{eco['optimized_teel_vnd']},{eco['net_economic_benefit_vnd']},{eco['roi_multiplier']}"
             )
         return "\n".join(lines)

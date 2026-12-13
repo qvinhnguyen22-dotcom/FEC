@@ -30,6 +30,7 @@ from app.schemas.business import (
 )
 from app.services.business.economic_report_builder import EconomicReportBuilder
 from app.services.business.enterprise_portal_service import EnterprisePortalService
+from app.services.business.scale_demo_service import ScaleDemoService
 from app.services.business.tier_policy_engine import TierPolicyEngine
 from app.services.data_profiler import DataProfilerService
 from app.services.dataset_service import anonymize_customer, anonymize_plate
@@ -542,3 +543,63 @@ def export_single_enterprise_economic_report(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get(
+    "/scale-demo/overview",
+    summary="Kiểm chứng quy mô hệ sinh thái thực (1.000 Users / 50 Doanh nghiệp) với tìm kiếm & phân trang SQL",
+)
+def get_ecosystem_scale_overview(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=5, le=50),
+    search: str = Query(default=""),
+    tier: str = Query(default=""),
+    cluster_version_id: str = Query(default=""),
+    user_page: int = Query(default=1, ge=1),
+    user_page_size: int = Query(default=15, ge=5, le=50),
+    user_search: str = Query(default=""),
+    role: str = Query(default=""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enforce_command_center_access(current_user)
+    return ScaleDemoService(db).get_scale_overview(
+        page=page,
+        page_size=page_size,
+        search=search,
+        role=role,
+        tier=tier,
+        cluster_version_id=cluster_version_id,
+        user_page=user_page,
+        user_page_size=user_page_size,
+        user_search=user_search,
+    )
+
+
+@router.post(
+    "/scale-demo/activate",
+    summary="Kích hoạt Scale Demo 50 Doanh nghiệp & 1.000 Users thực trong Database (< 0.5s)",
+)
+def activate_ecosystem_scale_demo(
+    target_enterprises: int = Query(default=50, ge=10, le=100),
+    target_users: int = Query(default=1000, ge=50, le=5000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enforce_command_center_access(current_user)
+    return ScaleDemoService(db).activate_scale_demo(
+        target_enterprises=target_enterprises,
+        target_users=target_users,
+    )
+
+
+@router.post(
+    "/scale-demo/reset",
+    summary="Thu gọn dữ liệu Scale Demo về lại 10 Doanh nghiệp chuẩn (an toàn 100%)",
+)
+def reset_ecosystem_scale_demo(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enforce_command_center_access(current_user)
+    return ScaleDemoService(db).reset_scale_demo()

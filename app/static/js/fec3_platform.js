@@ -122,62 +122,103 @@
   }
 
   // =========================================================================
-  // A. MULTI-ENTERPRISE AGGREGATED DATA HUB (/datacenter)
+  // A. MULTI-ENTERPRISE AGGREGATED DATA HUB (/datacenter) — PAGINATED 50+ DN
   // =========================================================================
+  let dcAllEnterprises = [];
+  let dcEntPage = 1;
+  const DC_ENT_PAGE_SIZE = 10;
+
+  function renderDcEnterpriseTablePage() {
+    const tbody = document.getElementById('dc-enterprise-tbody');
+    if (!tbody) return;
+    const kw = (document.getElementById('dc-ent-search')?.value || '').trim().toLowerCase();
+    const filtered = kw
+      ? dcAllEnterprises.filter((t) =>
+          String(t.company_name || '').toLowerCase().includes(kw) ||
+          String(t.tenant_code || '').toLowerCase().includes(kw) ||
+          String(t.login_email || '').toLowerCase().includes(kw)
+        )
+      : dcAllEnterprises;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / DC_ENT_PAGE_SIZE));
+    dcEntPage = Math.max(1, Math.min(dcEntPage, totalPages));
+    const slice = filtered.slice((dcEntPage - 1) * DC_ENT_PAGE_SIZE, dcEntPage * DC_ENT_PAGE_SIZE);
+
+    const infoEl = document.getElementById('dc-ent-page-info');
+    if (infoEl) {
+      infoEl.textContent = `Hiển thị ${slice.length} / ${filtered.length} DN (Trang ${dcEntPage}/${totalPages})`;
+    }
+
+    tbody.innerHTML = slice.map((t) => {
+      const tierColor = t.subscription_tier === 'ENT_ULTRA'
+        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+        : (t.subscription_tier === 'ENT_PRO'
+            ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50'
+            : 'bg-slate-700/60 text-slate-300 border-slate-600');
+      return `<tr class="hover:bg-slate-800/50 transition">
+        <td class="py-2.5 px-3">
+          <div class="font-bold text-white">${esc(t.company_name)}</div>
+          <div class="text-[10.5px] text-slate-400 font-mono">${esc(t.tenant_code)} • ${esc(t.login_email || ('MST: ' + t.tax_code))}</div>
+        </td>
+        <td class="py-2.5 px-3">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 border border-slate-700 text-cyan-300">${esc(t.business_type)}</span>
+        </td>
+        <td class="py-2.5 px-3 whitespace-nowrap">
+          <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold whitespace-nowrap ${tierColor}">${esc(t.tier_label)}</span>
+        </td>
+        <td class="py-2.5 px-3 font-mono font-bold text-white whitespace-nowrap">${t.total_facilities_count} cơ sở <span class="text-[10px] text-slate-400 font-normal">(${t.factories_count} NM, ${t.warehouses_count} Kho)</span></td>
+        <td class="py-2.5 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">${t.vehicles_count} xe tải</td>
+        <td class="py-2.5 px-3 font-mono text-emerald-400 font-semibold whitespace-nowrap">${fmtVnd(t.total_inventory_value_vnd)}</td>
+        <td class="py-2.5 px-3 font-mono text-xs whitespace-nowrap ${t.mutual_aid_enabled ? 'text-amber-300 font-bold' : 'text-slate-500'}">
+          ${t.mutual_aid_enabled ? `⚡ Chia sẻ ${t.shared_pumps_count} bơm` : 'Nội bộ'}
+        </td>
+        <td class="py-2.5 px-3 font-mono text-[10.5px] text-slate-400 whitespace-nowrap">${esc(t.checksum_sha256 || 'SHA-256')}</td>
+        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+          <a href="/enterprise?tenant_id=${encodeURIComponent(t.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-block whitespace-nowrap fec-keep-white">Mở Cổng DN →</a>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  window.filterDcEnterpriseTable = function () {
+    dcEntPage = 1;
+    renderDcEnterpriseTablePage();
+  };
+
+  window.stepDcEntPage = function (delta) {
+    dcEntPage += delta;
+    renderDcEnterpriseTablePage();
+  };
+
   async function refreshDatacenterEnterpriseHub() {
     const hubRoot = document.getElementById('fec3-dc-enterprise-hub');
     if (!hubRoot) return;
     if (!_getAnyPortalToken()) return;
     try {
-      const res = await cmdFetch('/api/v1/enterprise/tenants');
+      const [res, scRes] = await Promise.all([
+        cmdFetch('/api/v1/enterprise/tenants'),
+        cmdFetch('/api/v1/enterprise/scale-demo/overview?page_size=5&user_page_size=5'),
+      ]);
       if (!res.ok) return;
       const data = await res.json();
       const k = data.aggregated_kpis || {};
-      const list = data.enterprises || [];
+      dcAllEnterprises = data.enterprises || [];
 
       const setTxt = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.textContent = val;
       };
 
-      setTxt('dc-kpi-tenants', k.total_enterprises || 0);
+      if (scRes && scRes.ok) {
+        const scData = await scRes.json();
+        const uTot = (scData.summary && scData.summary.total_users) || 0;
+        setTxt('dc-kpi-users', Number(uTot).toLocaleString('vi-VN') + ' Users');
+      }
+      setTxt('dc-kpi-tenants', `${k.total_enterprises || 0} DN`);
       setTxt('dc-kpi-facilities', `${k.enterprise_facilities_total || 0} (${k.enterprise_factories || 0} NM • ${k.enterprise_warehouses || 0} Kho)`);
       setTxt('dc-kpi-vehicles', `${k.datacenter_all_vehicles || 0} xe`);
       setTxt('dc-kpi-inventory', fmtVnd(k.total_protected_inventory_vnd || 0));
       setTxt('dc-kpi-pumps', `${k.mutual_aid_shared_pumps_pool || 0} máy bơm`);
-
-      const tbody = document.getElementById('dc-enterprise-tbody');
-      if (tbody) {
-        tbody.innerHTML = list.map((t) => {
-          const tierColor = t.subscription_tier === 'ENT_ULTRA'
-            ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-            : (t.subscription_tier === 'ENT_PRO'
-                ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50'
-                : 'bg-slate-700/60 text-slate-300 border-slate-600');
-          return `<tr class="hover:bg-slate-800/50 transition">
-            <td class="py-2.5 px-3">
-              <div class="font-bold text-white">${esc(t.company_name)}</div>
-              <div class="text-[10.5px] text-slate-400 font-mono">${esc(t.tenant_code)} • ${esc(t.login_email || ('MST: ' + t.tax_code))}</div>
-            </td>
-            <td class="py-2.5 px-3">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 border border-slate-700 text-cyan-300">${esc(t.business_type)}</span>
-            </td>
-            <td class="py-2.5 px-3 whitespace-nowrap">
-              <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold whitespace-nowrap ${tierColor}">${esc(t.tier_label)}</span>
-            </td>
-            <td class="py-2.5 px-3 font-mono font-bold text-white whitespace-nowrap">${t.total_facilities_count} cơ sở <span class="text-[10px] text-slate-400 font-normal">(${t.factories_count} NM, ${t.warehouses_count} Kho)</span></td>
-            <td class="py-2.5 px-3 font-mono font-bold text-cyan-300 whitespace-nowrap">${t.vehicles_count} xe tải</td>
-            <td class="py-2.5 px-3 font-mono text-emerald-400 font-semibold whitespace-nowrap">${fmtVnd(t.total_inventory_value_vnd)}</td>
-            <td class="py-2.5 px-3 font-mono text-xs whitespace-nowrap ${t.mutual_aid_enabled ? 'text-amber-300 font-bold' : 'text-slate-500'}">
-              ${t.mutual_aid_enabled ? `⚡ Chia sẻ ${t.shared_pumps_count} bơm` : 'Nội bộ'}
-            </td>
-            <td class="py-2.5 px-3 font-mono text-[10.5px] text-slate-400 whitespace-nowrap">${esc(t.checksum_sha256 || 'SHA-256')}</td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap">
-              <a href="/enterprise?tenant_id=${encodeURIComponent(t.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-block whitespace-nowrap fec-keep-white">Mở Cổng DN →</a>
-            </td>
-          </tr>`;
-        }).join('');
-      }
+      renderDcEnterpriseTablePage();
     } catch (err) {
       console.warn('FEC3 DataCenter Hub sync warning:', err);
     }
@@ -877,20 +918,283 @@
     await sendCommandReplyFromInputs('fec3-drawer-target-select', 'fec3-drawer-reply-inp');
   };
 
-  window.refreshDashboardRevenueAndInbox = refreshDashboardRevenueAndInbox;
-  window.refreshCommandCrmInbox = refreshDashboardRevenueAndInbox;
+  // =========================================================================
+  // D. ECOSYSTEM SCALE MONITOR (1,000 USERS / 50 ENTERPRISES REAL DB DEMO)
+  // =========================================================================
+  let scaleState = {
+    page: 1,
+    totalEntPages: 1,
+    userPage: 1,
+    totalUsrPages: 1,
+    clustersPopulated: false,
+  };
+  let scaleDebounceTimer = null;
+
+  function showScaleBanner(msg, kind = 'success') {
+    const el = document.getElementById('scale-banner-msg');
+    if (el) {
+      el.className = 'p-2.5 rounded-xl border text-xs font-bold ' + (
+        kind === 'error'
+          ? 'bg-rose-950/70 border-rose-500/70 text-rose-200'
+          : 'bg-emerald-950/70 border-emerald-500/70 text-emerald-200'
+      );
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    if (typeof window.showStatusBanner === 'function') {
+      window.showStatusBanner(msg, kind === 'error' ? 'error' : 'success');
+    } else if (typeof window.showAlert === 'function') {
+      window.showAlert(msg, kind === 'error' ? 'error' : 'success');
+    }
+  }
+
+  async function refreshScaleHeaderBadge() {
+    const lbl = document.getElementById('hdr-scale-label');
+    if (!lbl || !_getAnyPortalToken()) return;
+    try {
+      const res = await cmdFetch('/api/v1/enterprise/scale-demo/overview?page_size=5&user_page_size=5');
+      if (!res.ok) return;
+      const d = await res.json();
+      const s = d.summary || {};
+      lbl.textContent = `Quy Mô: ${s.total_enterprises || 0} DN / ${Number(s.total_users || 0).toLocaleString('vi-VN')} Users`;
+    } catch (_) {}
+  }
+
+  window.openScaleDemoModal = function () {
+    const runOpen = async () => {
+      const m = document.getElementById('scale-demo-modal');
+      if (!m) return;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      await loadScaleOverview();
+    };
+    if (typeof window.ensureAuthenticated === 'function') {
+      return window.ensureAuthenticated('Vui lòng đăng nhập tài khoản Chỉ huy / Admin để xem & kích hoạt Scale 1.000 Users / 50 Doanh nghiệp.', runOpen);
+    }
+    runOpen();
+  };
+
+  window.closeScaleDemoModal = function () {
+    const m = document.getElementById('scale-demo-modal');
+    if (!m) return;
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  };
+
+  window.switchScaleTab = function (tab) {
+    const isEnt = tab === 'enterprises';
+    document.getElementById('sc-panel-enterprises')?.classList.toggle('hidden', !isEnt);
+    document.getElementById('sc-panel-users')?.classList.toggle('hidden', isEnt);
+    const bEnt = document.getElementById('sc-tab-btn-ents');
+    const bUsr = document.getElementById('sc-tab-btn-users');
+    if (bEnt) bEnt.className = isEnt ? 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-xs fec-keep-white' : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs';
+    if (bUsr) bUsr.className = !isEnt ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-xs fec-keep-white' : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs';
+  };
+
+  window.debouncedLoadScaleOverview = function () {
+    if (scaleDebounceTimer) clearTimeout(scaleDebounceTimer);
+    scaleDebounceTimer = setTimeout(() => loadScaleOverview({ page: 1, user_page: 1 }), 220);
+  };
+
+  window.stepScaleEntPage = function (delta) {
+    const next = Math.max(1, Math.min(scaleState.totalEntPages, scaleState.page + delta));
+    if (next !== scaleState.page) loadScaleOverview({ page: next });
+  };
+
+  window.stepScaleUsrPage = function (delta) {
+    const next = Math.max(1, Math.min(scaleState.totalUsrPages, scaleState.userPage + delta));
+    if (next !== scaleState.userPage) loadScaleOverview({ user_page: next });
+  };
+
+  async function loadScaleOverview(overrides = {}) {
+    if (overrides.page != null) scaleState.page = overrides.page;
+    if (overrides.user_page != null) scaleState.userPage = overrides.user_page;
+
+    const qs = new URLSearchParams({
+      page: String(scaleState.page),
+      page_size: '10',
+      search: (document.getElementById('sc-ent-search')?.value || '').trim(),
+      tier: (document.getElementById('sc-ent-tier')?.value || '').trim(),
+      cluster_version_id: (document.getElementById('sc-ent-cluster')?.value || '').trim(),
+      user_page: String(scaleState.userPage),
+      user_page_size: '15',
+      user_search: (document.getElementById('sc-usr-search')?.value || '').trim(),
+      role: (document.getElementById('sc-usr-role')?.value || '').trim(),
+    });
+
+    try {
+      const res = await cmdFetch(`/api/v1/enterprise/scale-demo/overview?${qs.toString()}`);
+      if (!res.ok) {
+        showScaleBanner('Cần đăng nhập tài khoản Chỉ huy / Admin để xem quy mô toàn hệ thống.', 'error');
+        return;
+      }
+      const d = await res.json();
+      renderScaleOverviewData(d);
+    } catch (err) {
+      showScaleBanner('Lỗi tải dữ liệu Scale Monitor: ' + err.message, 'error');
+    }
+  }
+  window.loadScaleOverview = loadScaleOverview;
+
+  function renderScaleOverviewData(d) {
+    const s = d.summary || {};
+    const rb = d.role_breakdown || {};
+    const tb = d.tier_breakdown || {};
+    const clusters = d.cluster_breakdown || [];
+    const entDir = d.enterprises_directory || {};
+    const usrDir = d.users_directory || {};
+
+    scaleState.page = entDir.page || 1;
+    scaleState.totalEntPages = entDir.total_pages || 1;
+    scaleState.userPage = usrDir.page || 1;
+    scaleState.totalUsrPages = usrDir.total_pages || 1;
+
+    const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setT('hdr-scale-label', `Quy Mô: ${s.total_enterprises || 0} DN / ${Number(s.total_users || 0).toLocaleString('vi-VN')} Users`);
+    setT('scale-latency-pill', `⚡ SQL: ${d.query_latency_ms ?? '--'} ms`);
+    setT('sc-kpi-users', Number(s.total_users || 0).toLocaleString('vi-VN'));
+    setT('sc-kpi-users-sub', `${Number(s.total_memberships || 0).toLocaleString('vi-VN')} hội viên Rescue Pass`);
+    setT('sc-kpi-ents', `${s.total_enterprises || 0} DN`);
+    setT('sc-kpi-tiers-sub', `ULTRA ${tb.ENT_ULTRA || 0} • PRO ${tb.ENT_PRO || 0} • PLUS ${tb.ENT_PLUS || 0}`);
+    setT('sc-kpi-assets', `${s.total_facilities || 0} kho • ${s.total_vehicles || 0} xe • ${s.total_orders || 0} đơn`);
+    setT('sc-kpi-inv', (Number(s.total_inventory_vnd || 0) / 1e9).toFixed(2) + ' Tỷ đ');
+    setT('sc-kpi-mrr', (Number(s.total_mrr_vnd || 0) / 1e6).toFixed(1) + ' Tr/tháng');
+    setT('sc-kpi-mrr-sub', `B2B ${(Number(s.total_b2b_mrr_vnd || 0) / 1e6).toFixed(1)}tr + B2C ${(Number(s.total_b2c_mrr_vnd || 0) / 1e6).toFixed(1)}tr`);
+    setT('sc-tab-cnt-ents', s.total_enterprises || 0);
+    setT('sc-tab-cnt-users', Number(s.total_users || 0).toLocaleString('vi-VN'));
+
+    const roleBox = document.getElementById('sc-role-bars');
+    if (roleBox) {
+      roleBox.innerHTML = [
+        { lbl: 'Ban Chỉ Huy', val: rb.COMMAND_STAFF || 0, cls: 'border-blue-600/60 text-blue-300' },
+        { lbl: 'Đội Cứu Hộ', val: rb.ROLE_RESCUE || 0, cls: 'border-amber-600/60 text-amber-300' },
+        { lbl: 'Doanh Nghiệp', val: rb.ROLE_ENTERPRISE || 0, cls: 'border-indigo-500/60 text-indigo-300' },
+        { lbl: 'Người Dân / Tài Xế', val: rb.ROLE_CITIZEN || 0, cls: 'border-emerald-500/60 text-emerald-300' },
+      ].map((r) => `<div class="p-2 rounded-lg bg-[#070d1e] border ${r.cls}"><div class="text-lg font-black font-mono">${Number(r.val).toLocaleString('vi-VN')}</div><div class="text-[10px] text-slate-400">${r.lbl}</div></div>`).join('');
+    }
+
+    const clBox = document.getElementById('sc-cluster-bars');
+    if (clBox) {
+      clBox.innerHTML = clusters.map((c) => {
+        const shortName = String(c.cluster_name || '').split('(')[0].replace(/^Cụm \d+:\s*/, '').trim();
+        return `<div class="p-2 rounded-lg bg-[#070d1e] border border-slate-700/80"><div class="text-sm font-black text-cyan-300 font-mono">${c.enterprises_count} DN</div><div class="text-[9.5px] font-bold text-white truncate" title="${esc(c.cluster_name)}">${esc(shortName)}</div><div class="text-[9px] text-slate-400">${c.facilities_count} kho • ${c.vehicles_count} xe</div></div>`;
+      }).join('');
+    }
+
+    const clSel = document.getElementById('sc-ent-cluster');
+    if (clSel && !scaleState.clustersPopulated && clusters.length > 0) {
+      scaleState.clustersPopulated = true;
+      clusters.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.dataset_version_id;
+        opt.textContent = `${c.cluster_name.split('(')[0].trim()} (${c.enterprises_count} DN)`;
+        clSel.appendChild(opt);
+      });
+    }
+
+    const entTbody = document.getElementById('sc-ent-tbody');
+    if (entTbody) {
+      entTbody.innerHTML = (entDir.items || []).map((t) => {
+        const tierCls = t.subscription_tier === 'ENT_ULTRA'
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+          : (t.subscription_tier === 'ENT_PRO' ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50' : 'bg-slate-800 text-slate-300 border-slate-600');
+        return `<tr class="hover:bg-slate-800/50">
+          <td class="py-2 px-2"><div class="font-bold text-white">${esc(t.company_name)}</div><div class="text-[10px] font-mono text-slate-400">${esc(t.tenant_code)} • ${esc(t.login_email || '--')}</div></td>
+          <td class="py-2 px-2 text-slate-300 text-[11px]">${esc(String(t.cluster_name || '').split('(')[0].trim())}</td>
+          <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded border text-[10px] font-extrabold ${tierCls}">${esc(t.tier_label)}</span></td>
+          <td class="py-2 px-2 font-mono text-cyan-300">${t.facilities_count} kho • ${t.vehicles_count} xe • ${t.orders_count} đơn</td>
+          <td class="py-2 px-2 text-right font-mono text-emerald-400">${fmtVnd(t.inventory_value_vnd)}</td>
+          <td class="py-2 px-2 text-right font-mono text-slate-200">${fmtVnd(t.monthly_fee_vnd)}</td>
+          <td class="py-2 px-2 text-right"><a href="/enterprise?tenant_id=${encodeURIComponent(t.id)}" target="_blank" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold fec-keep-white">Mở DN ↗</a></td>
+        </tr>`;
+      }).join('');
+    }
+    setT('sc-ent-page-info', `Hiển thị ${(entDir.items || []).length} / ${entDir.total || 0} Doanh nghiệp • Trang ${scaleState.page} / ${scaleState.totalEntPages}`);
+
+    const usrTbody = document.getElementById('sc-usr-tbody');
+    if (usrTbody) {
+      usrTbody.innerHTML = (usrDir.items || []).map((u) => {
+        const rCls = u.role === 'ROLE_ENTERPRISE'
+          ? 'bg-indigo-950 text-indigo-300 border-indigo-700'
+          : (u.role === 'ROLE_RESCUE'
+              ? 'bg-amber-950 text-amber-300 border-amber-700'
+              : (u.role === 'ROLE_CITIZEN' ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-blue-950 text-blue-300 border-blue-700'));
+        return `<tr class="hover:bg-slate-800/50">
+          <td class="py-1.5 px-2 font-semibold text-white">${esc(u.full_name)}</td>
+          <td class="py-1.5 px-2 font-mono text-cyan-300">${esc(u.username)}</td>
+          <td class="py-1.5 px-2 font-mono text-slate-300">${esc(u.email)}</td>
+          <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${rCls}">${esc(u.role)}</span></td>
+          <td class="py-1.5 px-2 text-emerald-400 font-bold text-[10.5px]">● Active</td>
+        </tr>`;
+      }).join('');
+    }
+    setT('sc-usr-page-info', `Hiển thị ${(usrDir.items || []).length} / ${Number(usrDir.total || 0).toLocaleString('vi-VN')} Users • Trang ${scaleState.userPage} / ${scaleState.totalUsrPages}`);
+  }
+
+  window.triggerActivateScaleDemo = async function () {
+    if (!_getAnyPortalToken()) {
+      if (typeof window.openLoginModal === 'function') window.openLoginModal();
+      else if (typeof window.openDcLoginModal === 'function') window.openDcLoginModal();
+      return;
+    }
+    const btns = [document.getElementById('btn-scale-activate'), document.getElementById('dc-btn-scale-activate')].filter(Boolean);
+    btns.forEach((b) => { b.disabled = true; b.textContent = '⏳ Đang nạp 1.000 Users & 50 DN...'; });
+    try {
+      const res = await cmdFetch('/api/v1/enterprise/scale-demo/activate?target_enterprises=50&target_users=1000', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        showScaleBanner(data.detail || 'Không đủ quyền (cần tài khoản Admin / Chỉ huy).', 'error');
+        return;
+      }
+      const tel = data.activation_telemetry || {};
+      renderScaleOverviewData(data);
+      showScaleBanner(`⚡ Scale thành công! Hệ thống đang vận hành ${data.summary.total_enterprises} Doanh nghiệp & ${Number(data.summary.total_users).toLocaleString('vi-VN')} Users thực trong DB (Thời gian xử lý: ${tel.elapsed_ms ?? '--'} ms • Truy vấn SQL: ${data.query_latency_ms} ms).`, 'success');
+      await refreshDatacenterEnterpriseHub();
+      if (typeof window.loadDatasetsList === 'function') await window.loadDatasetsList();
+    } catch (err) {
+      showScaleBanner('Lỗi kích hoạt Scale Demo: ' + err.message, 'error');
+    } finally {
+      btns.forEach((b) => { b.disabled = false; b.textContent = '⚡ Kích Hoạt 1.000 Users / 50 DN'; });
+    }
+  };
+
+  window.triggerResetScaleDemo = async function () {
+    if (!_getAnyPortalToken()) return;
+    try {
+      const res = await cmdFetch('/api/v1/enterprise/scale-demo/reset', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        showScaleBanner(data.detail || 'Không thể thu gọn dữ liệu.', 'error');
+        return;
+      }
+      renderScaleOverviewData(data);
+      showScaleBanner(`↺ Đã thu gọn an toàn về ${data.summary.total_enterprises} Doanh nghiệp gốc & ${data.summary.total_users} tài khoản chuẩn (${data.reset_elapsed_ms ?? '--'} ms).`, 'success');
+      await refreshDatacenterEnterpriseHub();
+      if (typeof window.loadDatasetsList === 'function') await window.loadDatasetsList();
+    } catch (err) {
+      showScaleBanner('Lỗi thu gọn Scale Demo: ' + err.message, 'error');
+    }
+  };
+
+  window.refreshDashboardRevenueAndInbox = async function () {
+    await refreshDashboardRevenueAndInbox();
+    await refreshScaleHeaderBadge();
+  };
+  window.refreshCommandCrmInbox = window.refreshDashboardRevenueAndInbox;
 
   let isSyncingFec3Dashboard = false;
   document.addEventListener('DOMContentLoaded', () => {
     refreshDatacenterEnterpriseHub();
     refreshDashboardRevenueAndInbox();
+    refreshScaleHeaderBadge();
     setInterval(updateAllSlaClocks, 1000);
     setInterval(async () => {
       if (document.hidden || isSyncingFec3Dashboard) return;
       isSyncingFec3Dashboard = true;
       try {
         await refreshDashboardRevenueAndInbox();
-        if (document.getElementById('fec3-dc-enterprise-tbody')) {
+        await refreshScaleHeaderBadge();
+        if (document.getElementById('dc-enterprise-tbody')) {
           await refreshDatacenterEnterpriseHub();
         }
       } finally {

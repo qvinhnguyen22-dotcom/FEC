@@ -103,14 +103,26 @@
           </div>
           <p class="text-xs text-slate-400 mt-0.5">Tự động thu thập, ẩn danh hóa PII (Nghị định 13/2023) và cộng dồn kho hàng, nhà máy, số xe tải từ các đơn vị thành viên gửi lên.</p>
         </div>
-        <a href="/enterprise" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
-          <i data-lucide="plus-circle" class="w-4 h-4"></i>
-          <span>Nạp Thêm Từ Cổng Doanh Nghiệp</span>
-        </a>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="dc-btn-scale-activate" onclick="triggerActivateScaleDemo()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+            ⚡ Scale 1.000 Users / 50 DN
+          </button>
+          <button type="button" id="dc-btn-scale-reset" onclick="triggerResetScaleDemo()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold">
+            ↺ Về 10 DN gốc
+          </button>
+          <a href="/enterprise" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Nạp Thêm Từ Cổng Doanh Nghiệp</span>
+          </a>
+        </div>
       </div>
 
-      <!-- 5 Aggregated KPIs -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+      <!-- 6 Aggregated KPIs (Including Live Total Users Scale Metric) -->
+      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+        <div class="bg-slate-900/80 border border-emerald-700/60 rounded-xl p-3">
+          <div class="text-slate-400 text-[11px]">Tổng Users Hệ Thống</div>
+          <div id="dc-kpi-users" class="text-xl font-black text-emerald-400 font-mono mt-1">--</div>
+        </div>
         <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
           <div class="text-slate-400 text-[11px]">Doanh Nghiệp &amp; Nhà Máy</div>
           <div id="dc-kpi-tenants" class="text-xl font-black text-white font-mono mt-1">--</div>
@@ -130,6 +142,16 @@
         <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
           <div class="text-slate-400 text-[11px]">Bể Máy Bơm Chia Sẻ (Mutual-Aid)</div>
           <div id="dc-kpi-pumps" class="text-xl font-black text-amber-400 font-mono mt-1">--</div>
+        </div>
+      </div>
+
+      <!-- Search & Pagination Controls for 50 Enterprises -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <input id="dc-ent-search" type="text" oninput="filterDcEnterpriseTable()" placeholder="🔍 Tìm nhanh trong 50 Doanh nghiệp (tên công ty, mã DN, email...)" class="w-full sm:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-100 text-xs" />
+        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+          <span id="dc-ent-page-info">Hiển thị 0 doanh nghiệp</span>
+          <button type="button" onclick="stepDcEntPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">← Trước</button>
+          <button type="button" onclick="stepDcEntPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Sau →</button>
         </div>
       </div>
 

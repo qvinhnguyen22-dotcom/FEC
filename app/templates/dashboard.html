@@ -382,6 +382,11 @@
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refresh-icon"></i>
         </button>
 
+        <button onclick="openScaleDemoModal()" id="btn-scale-monitor" title="Kiểm chứng Quy Mô Hệ Sinh Thái Thực (1.000 Users / 50 Doanh Nghiệp)" class="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/70 text-emerald-200 font-bold text-[11px] flex items-center gap-1.5 transition">
+          <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span id="hdr-scale-label">Quy Mô: -- DN / -- Users</span>
+        </button>
+
         <button onclick="openCommandExceptionDrawer()" title="Xử lý Sự cố Ngoại lệ &amp; Nhắn tin trực tiếp với các Doanh nghiệp" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/70 text-rose-200 font-bold text-[11px] flex items-center gap-1.5 transition">
           <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-rose-400"></i>
           <span class="hidden lg:inline">Ngoại Lệ &amp; Chat DN</span>
@@ -1432,6 +1437,169 @@
 
       <div class="flex items-center justify-end pt-3 border-t border-slate-800/80 text-[11px]">
         <button onclick="closeExportModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-lg border border-slate-700 transition">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- ECOSYSTEM SCALE MONITOR MODAL (1,000 USERS / 50 ENTERPRISES REAL DB DEMO) -->
+  <!-- ========================================================================= -->
+  <div id="scale-demo-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[10055] hidden items-center justify-center p-3">
+    <div class="bg-[#0d162c] border border-emerald-500/50 rounded-2xl w-full max-w-6xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-[#081022]">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase fec-keep-white">LIVE SCALE MONITOR • REAL SQL DB</span>
+            <h3 class="text-sm font-black text-white uppercase tracking-wide">Kiểm Chứng Quy Mô Hệ Sinh Thái — 1.000 Users &amp; 50 Doanh Nghiệp (5 Cụm)</h3>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Dữ liệu thực lưu trong Database SQL kèm truy vấn phân trang &amp; tổng hợp `GROUP BY` tốc độ cao (không treo giao diện / bộ giải).</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="scale-latency-pill" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-cyan-500/50 text-cyan-300 font-mono text-[11px] font-bold">⚡ SQL: -- ms</span>
+          <button type="button" id="btn-scale-activate" onclick="triggerActivateScaleDemo()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow flex items-center gap-1.5 fec-keep-white">
+            ⚡ Kích Hoạt 1.000 Users / 50 DN
+          </button>
+          <button type="button" id="btn-scale-reset" onclick="triggerResetScaleDemo()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">
+            ↺ Thu Gọn Về 10 DN Gốc
+          </button>
+          <button type="button" onclick="closeScaleDemoModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="p-4 overflow-y-auto space-y-4 flex-1 text-xs">
+        <div id="scale-banner-msg" class="hidden p-2.5 rounded-xl border text-xs font-bold"></div>
+
+        <!-- 5 Live Scale KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-emerald-700/60">
+            <div class="text-[10.5px] text-slate-400">Tổng Users Thực (Bảng users)</div>
+            <div id="sc-kpi-users" class="text-2xl font-black text-emerald-400 font-mono mt-0.5">--</div>
+            <div id="sc-kpi-users-sub" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-indigo-700/60">
+            <div class="text-[10.5px] text-slate-400">Doanh Nghiệp B2B (5 Cụm)</div>
+            <div id="sc-kpi-ents" class="text-2xl font-black text-indigo-300 font-mono mt-0.5">--</div>
+            <div id="sc-kpi-tiers-sub" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-cyan-700/60">
+            <div class="text-[10.5px] text-slate-400">Tài Sản Kho / Xe / Đơn</div>
+            <div id="sc-kpi-assets" class="text-sm font-black text-cyan-300 font-mono mt-1.5">--</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Phân tải đều trên 5 Cụm GIS</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-amber-700/60">
+            <div class="text-[10.5px] text-slate-400">Tổng Tồn Kho Bảo Vệ</div>
+            <div id="sc-kpi-inv" class="text-lg font-black text-amber-300 font-mono mt-1">--</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Cộng dồn 100% đơn vị</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-blue-700/60 col-span-2 lg:col-span-1">
+            <div class="text-[10.5px] text-slate-400">Tổng Doanh Thu MRR (B2B+B2C)</div>
+            <div id="sc-kpi-mrr" class="text-lg font-black text-blue-300 font-mono mt-1">--</div>
+            <div id="sc-kpi-mrr-sub" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+        </div>
+
+        <!-- Role & Cluster Distribution Bars -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <div class="text-[11px] font-extrabold text-white uppercase">👥 Phân Bổ 1.000 Users Theo Vai Trò RBAC</div>
+            <div id="sc-role-bars" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <div class="text-[11px] font-extrabold text-white uppercase">🗺️ Phân Tải 50 Doanh Nghiệp Trên 5 Cụm Toàn Quốc</div>
+            <div id="sc-cluster-bars" class="grid grid-cols-1 sm:grid-cols-5 gap-1.5 text-center"></div>
+          </div>
+        </div>
+
+        <!-- Tabs: 50 Enterprises vs 1,000 Users -->
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <div class="flex items-center gap-2">
+              <button type="button" id="sc-tab-btn-ents" onclick="switchScaleTab('enterprises')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-xs fec-keep-white">
+                🏢 Danh Sách Doanh Nghiệp (<span id="sc-tab-cnt-ents">0</span>)
+              </button>
+              <button type="button" id="sc-tab-btn-users" onclick="switchScaleTab('users')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">
+                👥 Danh Bạ Người Dùng Thực (<span id="sc-tab-cnt-users">0</span>)
+              </button>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono">Mật khẩu tài khoản Scale Demo: <strong class="text-emerald-300">Scale@2026</strong></div>
+          </div>
+
+          <!-- TAB 1: 50 ENTERPRISES DIRECTORY -->
+          <div id="sc-panel-enterprises" class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="sc-ent-search" type="text" oninput="debouncedLoadScaleOverview()" placeholder="🔍 Tìm tên công ty, mã DN (VD: Intel, Gemadept, ENT-SCALE...)" class="flex-1 min-w-[220px] bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-1.5 text-slate-100 text-xs" />
+              <select id="sc-ent-tier" onchange="loadScaleOverview({ page: 1 })" class="bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs">
+                <option value="">Tất cả gói</option>
+                <option value="ENT_ULTRA">ULTRA</option>
+                <option value="ENT_PRO">PRO</option>
+                <option value="ENT_PLUS">PLUS</option>
+              </select>
+              <select id="sc-ent-cluster" onchange="loadScaleOverview({ page: 1 })" class="bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs">
+                <option value="">Tất cả 5 Cụm</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                    <th class="py-2 px-2">Doanh Nghiệp &amp; Email Đăng Nhập</th>
+                    <th class="py-2 px-2">Cụm Vùng</th>
+                    <th class="py-2 px-2">Gói</th>
+                    <th class="py-2 px-2">Kho / Xe / Đơn</th>
+                    <th class="py-2 px-2 text-right">Tồn Kho</th>
+                    <th class="py-2 px-2 text-right">Phí Tháng</th>
+                    <th class="py-2 px-2 text-right">Kiểm Chứng</th>
+                  </tr>
+                </thead>
+                <tbody id="sc-ent-tbody" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+              <span id="sc-ent-page-info">Trang 1 / 1</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="stepScaleEntPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">← Trước</button>
+                <button type="button" onclick="stepScaleEntPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Sau →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: 1,000 USERS DIRECTORY -->
+          <div id="sc-panel-users" class="hidden space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="sc-usr-search" type="text" oninput="debouncedLoadScaleOverview()" placeholder="🔍 Tìm tên người dùng, username, email (VD: user0500, dn025, cuuho...)" class="flex-1 min-w-[220px] bg-[#070d1e] border border-slate-700 rounded-lg px-3 py-1.5 text-slate-100 text-xs" />
+              <select id="sc-usr-role" onchange="loadScaleOverview({ user_page: 1 })" class="bg-[#070d1e] border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs">
+                <option value="">Tất cả Vai trò (1.000 Users)</option>
+                <option value="ROLE_CITIZEN">Người dân / Tài xế (ROLE_CITIZEN)</option>
+                <option value="ROLE_ENTERPRISE">Quản trị Doanh nghiệp (ROLE_ENTERPRISE)</option>
+                <option value="ROLE_RESCUE">Đội Cứu hộ Đối tác (ROLE_RESCUE)</option>
+                <option value="COMMAND_STAFF">Ban Chỉ huy / Admin / CFO</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                    <th class="py-2 px-2">Họ Tên / Chức Danh</th>
+                    <th class="py-2 px-2">Username</th>
+                    <th class="py-2 px-2">Email Đăng Nhập</th>
+                    <th class="py-2 px-2">Vai Trò RBAC</th>
+                    <th class="py-2 px-2">Trạng Thái</th>
+                  </tr>
+                </thead>
+                <tbody id="sc-usr-tbody" class="divide-y divide-slate-800/70"></tbody>
+              </table>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+              <span id="sc-usr-page-info">Trang 1 / 1</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="stepScaleUsrPage(-1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">← Trước</button>
+                <button type="button" onclick="stepScaleUsrPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Sau →</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
